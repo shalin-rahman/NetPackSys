@@ -46,21 +46,30 @@ public final class PacketProcessor {
 
         addDelaySummary(ctx);
 
-        boolean filter = protocols.contains("ALL");
-        if (!filter) {
-            Map<String, String> appLayer = ctx.layers().get("APP");
-            if (appLayer != null) {
-                String appProto = appLayer.get("AppProto");
-                filter = protocols.contains(appProto);
-            }
-        }
-        if (!filter) return;
+        if (!matchesFilter(ctx)) return;
 
         filteredPacketCount.incrementAndGet();
 
         List<String> rows = formatter.format(ctx);
         consoleWriter.writeRows(rows);
         fileWriter.writeRows(rows);
+    }
+
+    /**
+     * A packet matches if the filter names its application protocol (HTTP, DNS, TLS)
+     * or its network/transport protocol (TCP, UDP, ICMP).
+     */
+    private boolean matchesFilter(PacketContext ctx) {
+        if (protocols.contains("ALL")) return true;
+
+        Map<String, String> app = ctx.layers().get("APP");
+        if (app != null && protocols.contains(app.get("AppProto"))) return true;
+
+        Map<String, String> network = ctx.layers().get("NETWORK");
+        if (network != null && protocols.contains(network.get("ProtoName"))) return true;
+
+        TransportInfo t = ctx.transport();
+        return t != null && protocols.contains(t.proto());
     }
 
     private void addDelaySummary(PacketContext ctx) {

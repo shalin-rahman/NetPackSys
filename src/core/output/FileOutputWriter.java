@@ -10,7 +10,8 @@ public final class FileOutputWriter implements OutputWriter {
 
     public FileOutputWriter(String path) {
         try {
-            this.out = new PrintWriter(new FileWriter(path, true));
+            // Overwrite: each capture starts a fresh log, so the viewer never mixes runs.
+            this.out = new PrintWriter(new FileWriter(path, false));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

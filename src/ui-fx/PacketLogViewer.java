@@ -206,7 +206,7 @@ public class PacketLogViewer extends Application {
             // Inputs
             TextField durationTextField = new TextField("10");
             TextField protocolTextField = new TextField("ALL");
-            protocolTextField.setPromptText("TCP, UDP, HTTP... or ALL");
+            protocolTextField.setPromptText("HTTP, DNS, TLS, TCP, UDP or ALL");
             TextField outputFileTextField = new TextField("packet_analysis_log.txt");
 
             dialogGridPane.add(new Label("Interface:"), 0, 0);

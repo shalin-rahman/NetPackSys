@@ -59,11 +59,18 @@ public class ConfigTest {
     }
     
     @Test
-    public void testConfigTLSNormalization() {
-        Set<String> protocols = Set.of("HTTP", "TLS", "DNS");
+    public void testConfigHttpsNormalizedToTls() {
+        Set<String> protocols = Set.of("HTTP", "HTTPS", "DNS");
         Config config = new Config("eth0", "SIMULATED", 10, protocols, "output.txt");
-        
-        assertTrue(config.protocols().contains("HTTPS"));
-        assertFalse(config.protocols().contains("TLS"));
+
+        assertTrue(config.protocols().contains("TLS"), "HTTPS must map to the TLS label TlsParser emits");
+        assertFalse(config.protocols().contains("HTTPS"));
+        assertEquals(3, config.protocols().size());
+    }
+
+    @Test
+    public void testConfigTlsKeptAsIs() {
+        Config config = new Config("eth0", "SIMULATED", 10, Set.of("TLS"), "output.txt");
+        assertEquals(Set.of("TLS"), config.protocols());
     }
 }

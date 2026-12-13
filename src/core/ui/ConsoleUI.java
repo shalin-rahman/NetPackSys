@@ -58,7 +58,7 @@ public final class ConsoleUI implements AutoCloseable {
                 }
             }
 
-            out.print("-> Enter protocols to capture (e.g., HTTP,DNS,HTTPS, or ALL): ");
+            out.print("-> Enter protocols to capture (e.g., HTTP,DNS,TLS,TCP,UDP, or ALL): ");
             protocolsCSV = scanner.nextLine().trim();
             if (protocolsCSV.isEmpty()) protocolsCSV = "ALL";
         } catch (NumberFormatException e) {
