@@ -87,7 +87,7 @@ The project has been refactored for clarity and modularity (replacing the old `n
 
 # User Manual
 
-See [USER_MANUAL.md](USER_MANUAL.md) for every current and planned feature. The viewer also shows it: click **User Manual** in the toolbar or press F1.
+See [docs/USER_MANUAL.md](docs/USER_MANUAL.md) for every current and planned feature. The viewer also shows it: click **User Manual** in the toolbar or press F1.
 
 # Building & Testing
 

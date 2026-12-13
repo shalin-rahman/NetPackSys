@@ -220,9 +220,14 @@ public final class GroundedAnswerEvaluator {
         return items;
     }
 
-    /** Real run: needs NPS_LLM_URL/NPS_LLM_MODEL/NPS_LLM_API_KEY and cases.jsonl; user-triggered. */
+    /**
+     * Real run: needs the LLM config (llm.properties / NPS_LLM_*) and cases.jsonl; user-triggered.
+     * Args: [repoRoot] [repeats, default 3]. Each run makes up to 2 LLM calls, so 52 cases x 3 conditions x repeats
+     * needs ~312 x repeats requests; lower repeats to fit a free tier's daily request cap.
+     */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
+        int repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
         Path casesFile = repoRoot.resolve("eval/grounded-answer/cases.jsonl");
         Path dbFile = Files.createTempFile("grounded-answer-eval", ".db");
 
@@ -248,7 +253,7 @@ public final class GroundedAnswerEvaluator {
                     new ClaimVerifier(), llm);
 
             GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator();
-            Summary summary = evaluator.run(cases, scenarios, service, 3);
+            Summary summary = evaluator.run(cases, scenarios, service, repeats);
 
             Path resultsDir = repoRoot.resolve("eval/grounded-answer/results");
             Files.createDirectories(resultsDir);

@@ -65,6 +65,7 @@ final class ViewFormat {   // package presenter, all static, no JavaFX imports
   static String relativeTime(String ts, String firstTs); // ISO-8601 instants -> seconds since first, "+12.345678 s";
                                                          // unparseable -> ts unchanged
   static String protocolsCsv(Set<String> checked);       // empty or contains "ALL" -> "ALL", else sorted CSV for Config.parseProtocols
+  static long motionMillis(long ms, boolean animationsOn); // animationsOn ? max(ms, 0) : 0  (see "Motion")
 }
 final class UserMessages {   // package presenter, pure, no JavaFX types
   enum Operation { STARTUP, LOAD_LOG, LIST_INTERFACES, CAPTURE, OPEN_EXTERNAL, EXPORT, SECURITY_SCAN, STATS, ASK }
@@ -137,6 +138,22 @@ format)". Skipped > 0 → WARNING "Loaded n packets, skipped k unreadable blocks
   - No confirmation for actions that lose nothing (loading another log, running a scan, asking a question), to avoid confirmation fatigue.
 - **Wording:** plain language and the user's terms ("log file", "capture", not "IOException"/"Task"). Say what happened, then what to
   do. Never blame the user, and never use "Error: null".
+
+## Motion (conventions for T13b and every later UI task; added 2026-12-13)
+Animation is used only to show where something went or how real data unfolds. It never stands in for progress the app can't
+measure, and it never decorates.
+- **One switch:** View → "Animations" (a `CheckMenuItem`, default on, stored with `java.util.prefs.Preferences`). JavaFX 21 has no
+  OS reduced-motion API, so this toggle is the only control. Every duration goes through `ViewFormat.motionMillis(ms, on)`.
+  With animations off, a view jumps straight to its final frame: no information may exist only inside an animation.
+- **Budgets:** UI feedback ≤ 300 ms (fades, flashes); data reveals ≤ 1.5 s; anything longer is a replay that the user starts
+  and can pause (T13f). Use only `Timeline`/`FadeTransition`/`ScaleTransition` from javafx-graphics, with no new dependency.
+- **Never block input:** an animation never disables a control, and a new action stops the running animation (`stop()`) and
+  jumps to the end state.
+- **Applied in T13b:** (1) `selectFrame` flashes the selected row with the `.row-flash` class, then fades it over 600 ms (the only
+  feedback over 300 ms, because the user must find the row after a tab switch); (2) status-bar messages fade in over 150 ms, and
+  the 8 s auto-clear fades out over 300 ms. Later UI tasks reuse the switch and budgets; T13f adds the data visualizations.
+
+```java
 final class SecurityScanPresenter {
   record ScanResult(List<SecurityAlert> alerts, String error /* null when ok */) {}
   ScanResult scan(String minPorts, String minHosts, String windowMinutes, String watchlist, List<PacketEvidence> rows);
@@ -149,8 +166,8 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
 - **Stylesheet:** the Scene loads `/app.css`; PacketLogViewer has no `setStyle(` calls left. Palette: neutral greys,
   one accent (`#1565c0`) for `.button-primary` (New Capture, Run Security Scan, later T13's Ask), and red only for errors.
   Classes: `.mono`, `.status-bar`, `.section-title`, `.proto-*` (subtle row tints, selection color still wins),
-  `.badge`, and `.badge-ok|warn|error|muted` (defined now; T13 uses them).
-- **Menu bar** above the toolbar: File (Open Log…, Recent ▸, Export packets (CSV)…, Exit), Capture (New Capture…), View (Absolute/Relative time),
+  `.badge`, `.badge-ok|warn|error|muted` (defined now; T13 uses them), and `.row-flash` (the accent at low opacity, see "Motion").
+- **Menu bar** above the toolbar: File (Open Log…, Recent ▸, Export packets (CSV)…, Exit), Capture (New Capture…), View (Absolute/Relative time, Animations),
   Help (About: app name, version and the core artifact version). Every toolbar action also appears in a menu.
 - **Toolbar** (left to right): New Capture (Ctrl+N) · Open Log… (Ctrl+O, `*.txt`) · Reload (F5) · View Log File · spacer ·
   filter field (Ctrl+F, prompt "Filter: IP, protocol, text…", clear button or Esc to clear). Each button has a tooltip.
@@ -159,7 +176,7 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
   tooltip with the full text; the row factory adds `protocolStyleClass`. Placeholder:
   "No packets loaded — use New Capture (Ctrl+N) or Open Log (Ctrl+O)". Filtering to zero rows shows "No packets match the filter".
 - **Shared helper** `void selectFrame(long frameNo)`: switch to the Packets tab; if the row is filtered out, clear the filter;
-  then select the row and `scrollTo` it. T13 reuses this helper for citations.
+  then select the row and `scrollTo` it, then flash it (see "Motion"). T13 reuses this helper for citations.
 - **Status bar** (bottom) shows `statusLine(...)` and updates on load and on filter change. Window title: `NetPackSys — <file name>`.
 - **Details and Delay** text areas use `.mono`; section labels use `.section-title`.
 - **Security tab:** calls `SecurityScanPresenter`; an error shows the message inline in red below the form, not as a modal.
@@ -192,6 +209,7 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
 6. `toCsv`: a plain row; a field holding `,` and `"` is quoted with doubled quotes; an embedded newline is quoted; a header-only call gives one line.
 7. `relativeTime`: the first packet gives "+0.000000 s"; 1.5 s later gives "+1.500000 s"; an unparseable ts comes back unchanged.
    `protocolsCsv`: {} and {"ALL","TCP"} give "ALL"; {"TLS","DNS"} gives "DNS,TLS".
+8. `motionMillis`: (300, true) → 300; (300, false) → 0; (-5, true) → 0.
 
 `UserMessagesTest`
 1. One case per row of the mapping table (parameterized): the expected level and title. A `RuntimeException` wrapping a
@@ -212,7 +230,7 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
 
 ## Done when
 - [ ] `mvn -q test -Dtest=ViewFormatTest+SecurityScanPresenterTest+UserMessagesTest+LogPresenterTest` green (in `src/ui-fx`)
-- [ ] `mvn -q test` in `src/ui-fx`: the pre-task total plus every new case (at least 18; UserMessagesTest is parameterized), no failures; root `mvn test` unchanged (156)
+- [ ] `mvn -q test` in `src/ui-fx`: the pre-task total plus every new case (at least 19; UserMessagesTest is parameterized), no failures; root `mvn test` unchanged (156)
 - [ ] `mvn verify` in `src/ui-fx` passes the 90% gate with the view excluded. If JaCoCo 0.8.11 *errors* on JDK 25
       rather than reporting coverage, stop and ask the user before bumping it (T00 Handoff)
 - [ ] `grep -c "setStyle(" src/ui-fx/PacketLogViewer.java` = 0
@@ -224,6 +242,8 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
       (e) the capture dialog counts down 1..10 s then shows "Finishing"; (f) live capture without Npcap/admin → the pre-flight
       dialog names Npcap/Administrator, no capture starts; (g) a thrown test exception in a handler → error dialog, app
       keeps running, stack trace in `~/.netpacksys/ui.log`; (h) no message anywhere shows "null" or a stack frame
+- [ ] Manual, motion: double-clicking an alert flashes the target row; status messages fade; with View → Animations off, both
+      happen instantly, and the setting survives a restart
 
 ## Context
 `src/ui-fx/PacketLogViewer.java` (read it whole: this task restructures it), `src/ui-fx/presenter/LogPresenter.java`,
@@ -239,3 +259,7 @@ and grep for the `PortScanDetector`/`SuspiciousTrafficDetector` constructors, `c
   (an exception → message mapping table that later UI tasks share), the "Feedback, errors and progress" conventions
   (channels, logging to `~/.netpacksys/ui.log`, global handler, async load, determinate capture progress, confirmations
   C1/C2) and `UserMessagesTest`. The capture pre-flight works around core reporting a failed live capture only to stderr.
+- 2026-12-13 (motion pass, spec-only): the user asked for small animations that help users visualize. Added the "Motion"
+  conventions (View → Animations toggle, duration budgets, no information that exists only inside an animation),
+  `ViewFormat.motionMillis` plus test 8, the `selectFrame` row flash and the status-bar fades. The data visualizations are in T13f.
+  Also fixed a missing opening fence before `SecurityScanPresenter`, which had made the rest of this spec render as code.

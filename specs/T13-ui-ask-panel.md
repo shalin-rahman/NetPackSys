@@ -73,7 +73,7 @@ final class EvidenceSession implements AutoCloseable {
 - **Layout (Ask tab):** at the top, a question `TextField` (prompt "Ask about this capture — e.g. Which hosts contacted port 22?")
   and an **Ask** button (`.button-primary`, the default button, so Enter submits). Below them, 3 example questions as
   `Hyperlink`s that fill the field. Then a scrollable result area, and a footer with `timingText` (muted, right-aligned).
-- **Result header:** a status badge: OK → `badge-ok` "Answered", REJECTED → `badge-warn` "Couldn't answer",
+- **Result header** (the badge and result card fade in over 200 ms, per T13b's "Motion"; T13f later adds the pipeline strip here): a status badge: OK → `badge-ok` "Answered", REJECTED → `badge-warn` "Couldn't answer",
   ERROR → `badge-error` "Error". When the status is REJECTED or ERROR, `rejectionText` appears under the badge.
 - **Sections:** "Facts (n)", "Interpretations (n)", "Insufficient evidence (n)", each with a `.section-title` header.
   An empty Interpretations or Insufficient section is hidden; an empty Facts section shows "No factual claims".
@@ -152,3 +152,4 @@ final class EvidenceSession implements AutoCloseable {
 - 2026-12-13 (third pass): added `RecordingLlmClient` (core's `NlQueryService`/`GroundedAnswerService` swallow
   `LlmException`, so without it a bad key, rate limit or outage would look like "malformed query"), the elapsed counter,
   the once-per-session privacy confirmation for Analyst, discarding stale answers, and acceptance tests 9–11.
+- 2026-12-13 (motion pass, spec-only): the result card and badge fade in (T13b "Motion"). The answer-pipeline strip is in T13f.

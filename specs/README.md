@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T13b, T13, T13c, T13d, T13e, T14, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T13b, T13, T13c, T13d, T13e, T13f, T13g, T14, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -94,11 +94,17 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | TODO |
 | T13d | UI "Load demo scenario" | T03,T13c | – | S | TODO |
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | IN_PROGRESS |
+| T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
+| T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
-T02, T03, T04, T13e, T14 can run in any order once their deps are met. T13b → T13 → T13c → T13d are last (UI coverage gate is 90%).
+T02, T03, T04, T13e, T14 can run in any order once their deps are met. T13b → T13 → T13c → T13d → T13f → T13g are last (UI coverage gate is 90%).
+T13f and T13g were added on 2026-12-13 when the user asked for small animated views that help users visualize: T13b now defines
+the "Motion" conventions (View → Animations toggle, duration budgets, nothing shown only inside an animation) plus a row flash and
+status fades; T13 and T13c gained fade-ins and animated charts; T13f adds the packet journey, encapsulation boxes and answer-pipeline
+strip, and T13g a replay of an alert's or demo scenario's evidence. All of it is plain JavaFX animation, with no new dependency.
 T13b was added on 2026-12-13 after a review of the whole UI: it polishes the existing viewer (stylesheet, toolbar, status bar, filter,
 numeric sort, Open Log, load and capture fixes, Security tab presenter) and excludes the JavaFX view classes from the
 JaCoCo gate (user decision). T13 depends on it, so the Ask panel reuses its styling and `selectFrame(long)`.
@@ -138,8 +144,9 @@ src/tests/core/...         mirrors the above
 ui-fx (separate Maven project, `src/ui-fx/`; JavaFX types only in the view):
 ```
 presenter/   LogPresenter, ViewFormat, SecurityScanPresenter, UserMessages (T13b); AskPresenter, EvidenceSession,
-             RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d)
-view/        AskPane (T13), StatsPane (T13c)        -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
+             RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d);
+             VisualModels (T13f); ReplayModel (T13g)
+view/        AskPane (T13), StatsPane (T13c), PacketVisuals, PipelineStrip (T13f), ReplayPane (T13g)  -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
 resources/   app.css, nps_icon.png (T13b)
 tests/presenter/...  one test class per presenter
 ```

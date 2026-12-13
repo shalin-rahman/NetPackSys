@@ -59,9 +59,9 @@
         <sourceDirectory>.</sourceDirectory>
         <testSourceDirectory>tests</testSourceDirectory>
         <resources>
-            <!-- The repository's user manual, shown by the viewer's "User Manual" window (presenter.UserManual). -->
+            <!-- The repository's user manual (docs/USER_MANUAL.md), shown by the viewer's "User Manual" window (presenter.UserManual). -->
             <resource>
-                <directory>${project.basedir}/../..</directory>
+                <directory>${project.basedir}/../../docs</directory>
                 <includes>
                     <include>USER_MANUAL.md</include>
                 </includes>

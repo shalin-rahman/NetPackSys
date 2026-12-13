@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * The user manual shown by the viewer's "User Manual" window. The text is the repository's
- * {@code USER_MANUAL.md}, which the ui-fx build copies onto the classpath. This class splits it into
+ * {@code docs/USER_MANUAL.md}, which the ui-fx build copies onto the classpath. This class splits it into
  * sections at each {@code ## } heading and turns light Markdown into plain text. It uses no JavaFX types.
  */
 public final class UserManual {
@@ -20,7 +20,7 @@ public final class UserManual {
     static final String INTRO_TITLE = "Introduction";
     static final String MISSING_TITLE = "Manual not available";
     static final String MISSING_BODY = "The user manual could not be found in this build.\n\n"
-            + "Rebuild the viewer (mvn -q compile in src/ui-fx), or open USER_MANUAL.md in the project folder.";
+            + "Rebuild the viewer (mvn -q compile in src/ui-fx), or open docs/USER_MANUAL.md in the project folder.";
 
     private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)\\]\\(([^)]+)\\)");
 

@@ -185,3 +185,13 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   root, then compare the rejection counts with the two earlier runs. If they drop sharply, the 429 hypothesis is
   confirmed: correct T08's and T12's earlier "model reliability" findings, then annotate. If they don't drop,
   investigate `QueryPrompt`/`QueryValidator`.
+- 2026-12-13 (later session): user picked **(a) Anthropic Haiku** over the free Groq re-run. Still blocked:
+  `ANTHROPIC_API_KEY` is not set at User scope (`NPS_LLM_API_KEY`/`NPS_LLM_MODEL` still are, and would override
+  the file). `llm.properties` is still on Groq. Next session: confirm the key exists, then swap the Anthropic block in
+  and run with the two Groq env vars unset in that process only.
+- 2026-12-13 (same session): user switched to **(b), the best free setup**: re-run on Groq `openai/gpt-oss-120b` (existing
+  `llm.properties` + User-scope `NPS_LLM_*`), now with T04d's 429 retry in place. Haiku plan shelved (no paid key).
+  Groq free-tier limits for this key (read from response headers): 1000 requests/day, 8000 tokens/min. A full 3-rep run
+  (~936 requests) exceeds the daily cap, so tail rows would fail as fake rejections. Stopped the 3-rep run; added an optional
+  `repeats` arg to `GroundedAnswerEvaluator.main` (`[repoRoot] [repeats=3]`) and ran `-Dexec.args=". 1"` with
+  `NPS_LLM_MAX_ATTEMPTS=10` (process only). Reps 2-3 would need another day's quota.

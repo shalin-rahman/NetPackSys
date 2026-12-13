@@ -42,7 +42,8 @@ final class PacketDetailPresenter {  // pure, static
 ## View rules (manual check)
 - **Statistics tab:** a left list of the 5 views. Selecting one shows a chart above its table: PROTOCOL_BREAKDOWN → `PieChart`;
   TOP_TALKERS and PORT_ACTIVITY → horizontal `BarChart` (top 10); LIST_HOSTS and DELAY_STATS → table only. Load runs in a `Task`
-  and refreshes whenever a new log loads; a stats error shows inline in red.
+  and refreshes whenever a new log loads; a stats error shows inline in red. Charts call `setAnimated(animationsOn)` (the View → Animations setting),
+  so slices and bars grow in and switching views animates the change (T13b "Motion"); the delay strip's bars grow from 0 over 300 ms.
 - **Drill-down:** double-clicking a stats row sets T13b's packet filter to that row's key (IP, protocol or port) and switches
   to Packets. A row with exactly one `frameNo` calls `selectFrame`.
 - **Packets table:** new "Src Port" and "Dst Port" columns after Source/Destination, numeric and right-aligned (T13b's
@@ -85,3 +86,5 @@ from core, the signatures of `QuerySpec`, `Filter`, `QueryValidator` (field whit
 `QueryResult` (grep, don't read whole).
 
 ## Handoff
+- 2026-12-13 (motion pass, spec-only): charts and the delay strip animate in, following T13b's "Motion" switch. T13f builds the
+  packet-journey and encapsulation views on top of `PacketDetailPresenter.delays/layers`, so keep those signatures as specified.
