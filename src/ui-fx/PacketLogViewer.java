@@ -95,9 +95,14 @@ public class PacketLogViewer extends Application {
                 LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
                 .show(primaryStage));
 
+        UserManualWindow userManualWindow = new UserManualWindow();
+        Button userManualButton = new Button("User Manual");
+        userManualButton.setTooltip(new Tooltip("Read how every feature works (F1)"));
+        userManualButton.setOnAction(event -> userManualWindow.show(primaryStage));
+
         HBox topControlBar = new HBox(10);
         topControlBar.setPadding(new Insets(10));
-        topControlBar.getChildren().addAll(newCaptureButton, llmSettingsButton);
+        topControlBar.getChildren().addAll(newCaptureButton, llmSettingsButton, userManualButton);
 
         SplitPane mainSplitPane = new SplitPane();
         mainSplitPane.setOrientation(javafx.geometry.Orientation.VERTICAL);
@@ -125,6 +130,8 @@ public class PacketLogViewer extends Application {
 
         Scene mainScene = new Scene(mainLayout, 1000, 800);
         primaryStage.setTitle("NetPackSys - Network Packet Capture and Delay Analysis System");
+        mainScene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.F1),
+                () -> userManualWindow.show(primaryStage));
         primaryStage.setScene(mainScene);
         primaryStage.show();
         

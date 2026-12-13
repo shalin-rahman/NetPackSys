@@ -85,6 +85,10 @@ The project has been refactored for clarity and modularity (replacing the old `n
 *   **`src/tests/`**: Unit tests for the core analyzer (Package: `core`).
 *   **`src/ui-fx/`**: JavaFX Log Viewer module (Packages: `model`, `processor`, `presenter`, `service`; `view` is planned in T13).
 
+# User Manual
+
+See [USER_MANUAL.md](USER_MANUAL.md) for every current and planned feature. The viewer also shows it: click **User Manual** in the toolbar or press F1.
+
 # Building & Testing
 
 ## Core module

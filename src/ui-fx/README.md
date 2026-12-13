@@ -18,6 +18,8 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
     -   Runs port-scan (`PortScanDetector`, vertical and horizontal) and suspicious-port (`SuspiciousTrafficDetector`) detection over the currently loaded log's parsed packet evidence.
     -   Configurable thresholds: minimum distinct ports/hosts, detection window (minutes), and a comma-separated suspicious-port watchlist.
     -   Results table: alert ID, type, source/target IP, observed fact, explanation, and confidence.
+-   **User Manual** (toolbar button or F1):
+    -   Opens the repository's `USER_MANUAL.md` (copied onto the classpath by `pom.xml`), with a contents list and one section at a time.
 -   **Log Management**:
     -   Automatically loads the latest capture.
     -   "View Log File" button to open the raw text log in your system editor.

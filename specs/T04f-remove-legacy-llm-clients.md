@@ -48,4 +48,4 @@ No new tests. The full suite must stay green with exactly the 12 deleted cases r
 - Deleted (`git rm`): `GroqLlmClient`, `HttpLlmClient` and their two test classes (8 + 4 cases). Updated the
   `src/core/llm/` line in `specs/README.md` package layout. Closed specs left as written (per Scope).
 - `grep -rn "GroqLlmClient\|HttpLlmClient" src eval` → empty. `mvn clean test` → 171/171, 0 failures.
-- Not committed yet: waits on the user's go-ahead.
+- Committed by the user in 5491d8b.

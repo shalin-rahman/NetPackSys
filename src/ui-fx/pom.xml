@@ -58,6 +58,15 @@
     <build>
         <sourceDirectory>.</sourceDirectory>
         <testSourceDirectory>tests</testSourceDirectory>
+        <resources>
+            <!-- The repository's user manual, shown by the viewer's "User Manual" window (presenter.UserManual). -->
+            <resource>
+                <directory>${project.basedir}/../..</directory>
+                <includes>
+                    <include>USER_MANUAL.md</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
