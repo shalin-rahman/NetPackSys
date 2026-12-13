@@ -5,10 +5,19 @@ One file = one task = one Claude Code session. A task is **done** only when its
 
 ## Session protocol (token-optimised)
 
-0. **Session start — always ask first.** Before any work, read this README's Task index and the
-   Handoff of the last DONE task, then ask the user (AskUserQuestion) with detailed options:
-   which task to run (next ready task first, marked Recommended, with deps/size/what it delivers),
-   and any open decision from Handoffs (each option with its trade-off). Never start a task unasked.
+0. **Session start.** Before any work, read this README's Task index and the Handoff of the last
+   DONE task, then determine the next task with the **Next-task ordering** rule below — do not ask
+   the user to pick among several ready tasks, the rule already makes that choice. If the last DONE
+   task's Handoff raised an open decision, ask the user about that decision (AskUserQuestion, each
+   option with its trade-off). State the task the rule picked and get the user's go-ahead before
+   starting it; never start a task unasked.
+
+   **Next-task ordering** — the next task is the first match, in order:
+   1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
+      `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T13, T14, any `T0Xb`) that is `TODO` and
+      whose `Depends` are all `DONE`.
+   3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
    `Do specs/T0X-<name>.md. Follow specs/README.md protocol.`
 2. **Load only what the spec lists** under *Context*. Do not open `docs/`, generated
@@ -69,19 +78,25 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
-| T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | TODO |
+| T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | IN_PROGRESS |
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | TODO |
 | T10 | `ClaimVerifier` | T09 | 2 | M | TODO |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | TODO |
 | T12 | RQ2 evaluation harness + scenario set | T03,T11 | 2 | M | TODO |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11 | 1,2 | M | TODO |
+| T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (RQ1 result) → T09 → T10 → T11 → T12 (RQ2 result).
-T02, T03, T04 can run in any order once their deps are met. T13 is last (UI coverage gate is 90%).
+T02, T03, T04, T14 can run in any order once their deps are met. T13 is last (UI coverage gate is 90%).
+T14 is a side branch (proposal's "Security Analysis" requirement): it does not block the RQ1/RQ2
+critical path above, but querying or grounding on its alerts needs a follow-up — see T14's Handoff
+when closed for what that follow-up should cover.
 
 ## Package layout (all in core, so it is testable without JavaFX)
 ```
 src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporter
+src/core/security/         AlertType, SecurityAlert, SecurityDetector, PortScanDetector,
+                           SuspiciousTrafficDetector, SqliteAlertStore
 src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test), HttpLlmClient
 src/core/llm/query/        QuerySpec, QueryIntent, QueryValidator, AccessPolicy, Role,
                            QueryCompiler, ReadOnlyExecutor, NlQueryService

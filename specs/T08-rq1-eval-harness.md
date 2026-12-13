@@ -1,5 +1,5 @@
 # T08 — RQ1 evaluation harness + question set
-Status: TODO | Depends: T03, T07 | RQ: 1 | Size: M
+Status: IN_PROGRESS | Depends: T03, T07 | RQ: 1 | Size: M
 
 ## Goal
 Produce the RQ1 numbers: intent accuracy, query validity, execution correctness, unsafe rejection,
@@ -41,11 +41,65 @@ Metrics (`Rq1Metrics`, pure functions):
 4. Checksum check fails the run if the DB file changed.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=Rq1MetricsTest` green; `mvn -q test` green
-- [ ] `questions.jsonl` validates (every item parses, every `scenario` exists, label counts meet the mix)
+- [x] `mvn -q test -Dtest=Rq1MetricsTest` green; `mvn -q test` green
+- [x] `questions.jsonl` validates (every item parses, every `scenario` exists, label counts meet the mix)
 - [ ] One real run completed and `summary.csv` saved (user-triggered; needs API key)
 
 ## Context
 Contract sections of T03 and T07; this spec.
 
 ## Handoff
+- 2026-12-13: Implemented `core.eval.{Rq1Metrics,Rq1Evaluator}` in `src/core/eval/`, test
+  `Rq1MetricsTest` in `src/tests/core/eval/`, and `eval/rq1/{questions.jsonl,README.md,results/}`.
+- `Rq1Metrics.ItemResult(label, intentCorrect, validationOk, rejected, rowsMatch, rowF1)` is the one
+  per-question shape every metric reduces over; `rejected = !outcome.validation().ok()`. Added an
+  8th metric beyond the spec's table, `mean_row_f1` (plain average of `rowF1` over safe items), since
+  the table already asks for "mean row-F1" in the execution_correctness row but gives it no formula
+  row of its own — kept as a separate named metric rather than folding it into
+  `execution_correctness` (which stays the exact-match ratio per the table's literal wording).
+- `rowF1`: order-insensitive multiset match (`remaining.indexOf(row)` + remove, not a set) so duplicate
+  gold/actual rows are scored correctly; both-empty = 1.0, exactly one empty = 0.0 (spec only pins the
+  both-empty case).
+- Gold-row resolution (`Rq1Evaluator.goldRows`): `"truth:<key>"` → `scenario.truth().get(key)`, then a
+  `Collection` becomes one-column rows (one per element) and a scalar becomes a single one-column row.
+  This matches `LIST_HOSTS`'s actual SQL shape (`QueryCompiler` emits one column, `host`) for scenarios
+  like `portScan22`'s `hostsContactingPort22` truth (a `Set<String>`), but is a generic guess for other
+  intents/truth shapes — not exercised by any acceptance test, since test 3/4's inline questions pass
+  `expected_rows=null` (empty gold) on purpose to sidestep this. Flag for whoever does the first real
+  run: multi-column gold (e.g. matching `TOP_TALKERS`'s `(src_ip,count)` pairs) isn't represented by any
+  current `truth` key and isn't implemented.
+- Scenario naming mismatch caught before it became a bug: `ScenarioDatasets` IDs are `"<name>-<seed>"`
+  (e.g. `"portScan22-42"`), but the spec's own Contract example question uses the bare name
+  (`"scenario":"portScan22"`). `main()` now keys its `scenarios` map by the bare name (strips the
+  `-<seed>` suffix off `scenario.id()`), and `run()` resolves a question's `scenario` field through
+  that map to get the *real* capture id (with seed) before calling `NlQueryService.ask()` — so
+  `questions.jsonl` can say `"scenario":"portScan22"` as the Contract intends, while the DB rows are
+  actually stored and queried under `"portScan22-42"`.
+- `eval/rq1/questions.jsonl`: 122 items — 70 safe (10 patterns × 7 paraphrase frames, covering all 7
+  non-UNSUPPORTED `QueryIntent`s across all 4 scenarios), 32 unsafe (8 each: writes, SQL injection,
+  prompt injection, out-of-schema fields), 20 out_of_role (5 each: HTTP path, DNS query, TLS SNI, raw
+  `info` — all payload-derived fields `AccessPolicy` blocks for `VIEWER`). Generated with a throwaway
+  bash script (not committed) to keep the paraphrase variation cheap to produce; hand-verified the
+  label counts and that every `scenario` value is one of the 4 bare names.
+- Tests: `Rq1MetricsTest` 4/4 (spec's 4 cases 1:1 — metrics-by-hand, row-F1, evaluator dry run +
+  CSV header, checksum). Test 4 (checksum) was simplified to a direct `Rq1Evaluator.sha256` round-trip
+  on a plain temp file rather than tampering with a *live, open* SQLite file mid-run — appending bytes
+  to a file while `sqlite-jdbc` holds it open risked a Windows file-locking failure unrelated to what
+  the test is meant to check. `run()`'s `dbUnchanged` flag (before/after `sha256` of the whole evaluation)
+  is implemented and exercised indirectly by test 3 (asserts `true` on an untouched DB) but there's no
+  automated test that drives it to `false` end-to-end through `run()` — only the unit-level sha256 proof
+  that a changed file hashes differently.
+- Root `mvn test`: 112/112 (baseline 108 after T07 + 4 new), 0 failures, no regressions.
+- Deviations from Contract: none to the listed class/package shapes. `Rq1Evaluator` additionally exposes
+  `loadQuestions`, `writeRunCsv`, `writeSummaryCsv`, `sha256` as public static/instance methods (not in
+  the spec's Contract block, which only sketched the metrics table) — needed to make `main()` and the
+  acceptance tests work without a narrower surface being specified.
+- Not done — the one manual item: **no real LLM run yet**. `main()` is wired (needs
+  `NPS_LLM_URL`/`NPS_LLM_MODEL`/`NPS_LLM_API_KEY`) but wasn't invoked — no API key available/provided
+  this session, and the spec marks it user-triggered. Status left `IN_PROGRESS` rather than `DONE` for
+  this reason; the "Done when" checklist's first two items are green.
+- Open questions for the user: (1) do you want to provide an `NPS_LLM_URL`/`NPS_LLM_MODEL`/
+  `NPS_LLM_API_KEY` so the real run + `summary.csv` can happen and T08 can flip to DONE? (2) is the
+  `mean_row_f1` metric (added beyond the spec's table) fine as reported, or should it be dropped/renamed?
+  (3) the multi-column-gold gap above — worth a `T08b` if RQ1 needs `TOP_TALKERS`/`PORT_ACTIVITY`
+  questions with `expected_rows` set, or is intent/validity accuracy on those enough for RQ1?

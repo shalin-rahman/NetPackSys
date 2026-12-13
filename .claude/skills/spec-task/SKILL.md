@@ -12,10 +12,11 @@ adds the reusable tooling and a condensed checklist on top of it.
 ## Steps
 
 1. Read `specs/README.md`'s Task index and the `## Handoff` of the last DONE task.
-2. Ask the user (AskUserQuestion) which ready task to run next (deps satisfied in the index), with
-   trade-offs from any open Handoff decisions as options. Never start a task unasked — if the user already
-   said "do them in order" for this session, that counts as having asked once; keep going in dependency
-   order without re-asking every single task.
+2. Determine the next task with `specs/README.md`'s **Next-task ordering** rule (critical path first,
+   lowest ready ID; side branches only once the critical path is blocked or done) — don't ask the user
+   to choose among ready tasks, the rule already decides. If the last Handoff raised an open decision,
+   ask the user about that (AskUserQuestion, trade-offs as options). State the task the rule picked and
+   get a go-ahead before starting; never start a task unasked.
 3. Read ONLY the chosen spec's `## Context` list, plus:
    - For anything about the tab-row log / `PacketEvidence` schema, read `specs/_context/log-format.md`
      first instead of `TabRowPacketFormatter.java` + the six `core.parser.*` classes — it's a cached
