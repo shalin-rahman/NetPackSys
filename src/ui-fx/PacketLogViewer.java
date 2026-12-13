@@ -1,7 +1,12 @@
 import core.Config;
 import core.PacketAnalyzerApp;
+import core.evidence.PacketEvidence;
+import core.security.PortScanDetector;
+import core.security.SecurityAlert;
+import core.security.SuspiciousTrafficDetector;
 import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
@@ -26,14 +31,25 @@ import service.FileLogFileService;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.FileInputStream;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.Collections;
+import java.util.stream.Collectors;
 
 public class PacketLogViewer extends Application {
-    
+
     private TableView<PacketRecord> packetRecordTableView;
     private TextArea packetDetailsTextArea;
+    private TextArea delaySummaryTextArea;
+    private TextArea delayDetailTextArea;
+    private TextField minDistinctPortsField;
+    private TextField minDistinctHostsField;
+    private TextField windowMinutesField;
+    private TextField watchlistPortsField;
+    private TableView<SecurityAlert> securityAlertTableView;
+    private List<PacketEvidence> currentEvidenceRows = List.of();
     private LogPresenter logPresenter;
     private Stage primaryStage;
     
@@ -75,23 +91,31 @@ public class PacketLogViewer extends Application {
         HBox topControlBar = new HBox(10);
         topControlBar.setPadding(new Insets(10));
         topControlBar.getChildren().addAll(newCaptureButton);
-        
+
         SplitPane mainSplitPane = new SplitPane();
         mainSplitPane.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        
+
         VBox packetListSection = new VBox(5, new Label("Packet List (Select to view details):"), packetRecordTableView);
         packetListSection.setPadding(new Insets(10));
-        
+
         VBox packetDetailsSection = new VBox(5, new Label("Packet Details:"), packetDetailsTextArea);
         packetDetailsSection.setPadding(new Insets(10));
-        
+
         mainSplitPane.getItems().addAll(packetListSection, packetDetailsSection);
         mainSplitPane.setDividerPositions(0.6);
-        
+
+        TabPane mainTabPane = new TabPane();
+        mainTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+
+        Tab packetsTab = new Tab("Packets", mainSplitPane);
+        Tab delayAnalysisTab = new Tab("Delay Analysis", createDelayAnalysisView());
+        Tab securityTab = new Tab("Security", createSecurityView());
+        mainTabPane.getTabs().addAll(packetsTab, delayAnalysisTab, securityTab);
+
         BorderPane mainLayout = new BorderPane();
         mainLayout.setTop(topControlBar);
-        mainLayout.setCenter(mainSplitPane);
-        
+        mainLayout.setCenter(mainTabPane);
+
         Scene mainScene = new Scene(mainLayout, 1000, 800);
         primaryStage.setTitle("NetPackSys - Network Packet Capture and Delay Analysis System");
         primaryStage.setScene(mainScene);
@@ -147,18 +171,132 @@ public class PacketLogViewer extends Application {
         
         return table;
     }
- 
+
+    private javafx.scene.Node createDelayAnalysisView() {
+        delaySummaryTextArea = new TextArea();
+        delaySummaryTextArea.setEditable(false);
+        delaySummaryTextArea.setWrapText(false);
+
+        delayDetailTextArea = new TextArea();
+        delayDetailTextArea.setEditable(false);
+        delayDetailTextArea.setWrapText(false);
+
+        SplitPane split = new SplitPane();
+        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
+        split.getItems().addAll(
+                new VBox(5, new Label("Per-Frame Delay Summary (bottleneck breakdown):"), delaySummaryTextArea),
+                new VBox(5, new Label("All Delay Fields (every layer):"), delayDetailTextArea));
+        split.setDividerPositions(0.5);
+
+        VBox container = new VBox(5, split);
+        container.setPadding(new Insets(10));
+        VBox.setVgrow(split, javafx.scene.layout.Priority.ALWAYS);
+        return container;
+    }
+
+    private javafx.scene.Node createSecurityView() {
+        minDistinctPortsField = new TextField(String.valueOf(50));
+        minDistinctHostsField = new TextField(String.valueOf(20));
+        windowMinutesField = new TextField("10");
+        watchlistPortsField = new TextField("23,445,3389,4444,6667");
+
+        GridPane configGrid = new GridPane();
+        configGrid.setHgap(10);
+        configGrid.setVgap(8);
+        configGrid.setPadding(new Insets(10));
+        configGrid.addRow(0, new Label("Min distinct ports (vertical scan):"), minDistinctPortsField);
+        configGrid.addRow(1, new Label("Min distinct hosts (horizontal scan):"), minDistinctHostsField);
+        configGrid.addRow(2, new Label("Window (minutes):"), windowMinutesField);
+        configGrid.addRow(3, new Label("Suspicious-port watchlist (comma-separated):"), watchlistPortsField);
+
+        Button scanButton = new Button("Run Security Scan");
+        scanButton.setStyle("-fx-background-color: #d32f2f; -fx-text-fill: white;");
+        scanButton.setOnAction(e -> runSecurityScan());
+
+        securityAlertTableView = new TableView<>();
+        TableColumn<SecurityAlert, String> idCol = new TableColumn<>("Alert ID");
+        idCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().alertId()));
+        idCol.setPrefWidth(70);
+
+        TableColumn<SecurityAlert, String> typeCol = new TableColumn<>("Type");
+        typeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().type().name()));
+        typeCol.setPrefWidth(130);
+
+        TableColumn<SecurityAlert, String> srcCol = new TableColumn<>("Source IP");
+        srcCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().sourceIp()));
+        srcCol.setPrefWidth(120);
+
+        TableColumn<SecurityAlert, String> targetCol = new TableColumn<>("Target IP");
+        targetCol.setCellValueFactory(d -> new SimpleStringProperty(
+                d.getValue().targetIp() == null ? "(many)" : d.getValue().targetIp()));
+        targetCol.setPrefWidth(120);
+
+        TableColumn<SecurityAlert, String> factCol = new TableColumn<>("Observed Fact");
+        factCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().observedFact()));
+        factCol.setPrefWidth(280);
+
+        TableColumn<SecurityAlert, String> explanationCol = new TableColumn<>("Explanation");
+        explanationCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().explanation()));
+        explanationCol.setPrefWidth(220);
+
+        TableColumn<SecurityAlert, String> confidenceCol = new TableColumn<>("Confidence");
+        confidenceCol.setCellValueFactory(d -> new SimpleStringProperty(
+                String.format("%.2f", d.getValue().confidence())));
+        confidenceCol.setPrefWidth(80);
+
+        securityAlertTableView.getColumns().addAll(List.of(
+                idCol, typeCol, srcCol, targetCol, factCol, explanationCol, confidenceCol));
+
+        VBox container = new VBox(10, configGrid, scanButton,
+                new Label("Alerts (from the currently loaded log):"), securityAlertTableView);
+        container.setPadding(new Insets(10));
+        VBox.setVgrow(securityAlertTableView, javafx.scene.layout.Priority.ALWAYS);
+        return container;
+    }
+
+    private void runSecurityScan() {
+        try {
+            int minDistinctPorts = Integer.parseInt(minDistinctPortsField.getText().trim());
+            int minDistinctHosts = Integer.parseInt(minDistinctHostsField.getText().trim());
+            int windowMinutes = Integer.parseInt(windowMinutesField.getText().trim());
+            Set<Integer> watchlist = Set.copyOf(
+                    java.util.Arrays.stream(watchlistPortsField.getText().split(","))
+                            .map(String::trim)
+                            .filter(s -> !s.isEmpty())
+                            .map(Integer::parseInt)
+                            .collect(Collectors.toSet()));
+
+            PortScanDetector portScanDetector = new PortScanDetector(
+                    minDistinctPorts, minDistinctHosts, Duration.ofMinutes(windowMinutes));
+            SuspiciousTrafficDetector suspiciousTrafficDetector = new SuspiciousTrafficDetector(watchlist);
+
+            List<SecurityAlert> alerts = new ArrayList<>();
+            alerts.addAll(portScanDetector.detect(currentEvidenceRows));
+            alerts.addAll(suspiciousTrafficDetector.detect(currentEvidenceRows));
+
+            securityAlertTableView.setItems(FXCollections.observableArrayList(alerts));
+        } catch (NumberFormatException ex) {
+            showAlert(Alert.AlertType.ERROR, "Invalid Configuration",
+                    "Thresholds and watchlist ports must be whole numbers: " + ex.getMessage());
+        }
+    }
+
     private void loadLogFile(String logFilePath) {
         LogPresenter.LogData logData = logPresenter.loadLog(logFilePath);
-        
+
         if (logData.hasError()) {
             packetDetailsTextArea.setText("Error loading log: " + logData.errorMessage);
             packetRecordTableView.getItems().clear();
+            currentEvidenceRows = List.of();
         } else {
             packetRecordTableView.getItems().setAll(logData.records);
             if (!logData.records.isEmpty()) {
                 packetRecordTableView.getSelectionModel().selectFirst();
             }
+            delaySummaryTextArea.setText(String.join("\n", logData.summaryLines));
+            delayDetailTextArea.setText(String.join("\n", logData.delayLines));
+            currentEvidenceRows = logData.evidenceRows;
+            securityAlertTableView.getItems().clear();
         }
     }
 

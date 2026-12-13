@@ -19,8 +19,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -110,5 +112,59 @@ class Rq1MetricsTest {
         Files.write(file, "abcd".getBytes(StandardCharsets.UTF_8));
         String after = Rq1Evaluator.sha256(file);
         assertFalse(before.equals(after));
+    }
+
+    // 5. goldRows() on a Map truth value -> one two-column row per entry, in map order.
+    @Test
+    void goldRowsHandlesMultiColumnMapTruth() {
+        Map<String, Long> topTalkers = new LinkedHashMap<>();
+        topTalkers.put("10.0.0.5", 42L);
+        topTalkers.put("10.0.0.9", 17L);
+        ScenarioDatasets.Scenario scenario = new ScenarioDatasets.Scenario("s-1", List.of(),
+                Map.of("topTalkers", topTalkers));
+
+        List<List<Object>> rows = Rq1Evaluator.goldRows(scenario, "truth:topTalkers");
+
+        assertEquals(List.of(List.of("10.0.0.5", 42L), List.of("10.0.0.9", 17L)), rows);
+    }
+
+    // 6. Existing Collection/scalar goldRows() cases still pass unchanged (no regression).
+    @Test
+    void goldRowsCollectionAndScalarCasesUnchanged() {
+        Map<String, Object> truth = new LinkedHashMap<>();
+        truth.put("hosts", List.of("a", "b", "c"));
+        truth.put("scannerIp", "10.0.0.1");
+        ScenarioDatasets.Scenario scenario = new ScenarioDatasets.Scenario("s-1", List.of(), truth);
+
+        assertEquals(List.of(List.of("a"), List.of("b"), List.of("c")),
+                Rq1Evaluator.goldRows(scenario, "truth:hosts"));
+        assertEquals(List.of(List.of("10.0.0.1")), Rq1Evaluator.goldRows(scenario, "truth:scannerIp"));
+        assertEquals(List.of(), Rq1Evaluator.goldRows(scenario, null));
+    }
+
+    // 7. questions.jsonl's TOP_TALKERS/PORT_ACTIVITY items validate: parse, scenario exists,
+    //    label counts still meet T08's mix minimums (>=70 safe, >=30 unsafe, >=20 out_of_role).
+    @Test
+    void questionsJsonlMultiColumnItemsValidate() throws IOException {
+        List<QuestionItem> questions = Rq1Evaluator.loadQuestions(Path.of("eval/rq1/questions.jsonl"));
+        Set<String> scenarioNames = Set.of("baseline", "portScan22", "dnsBurst", "slowTls");
+
+        long safe = questions.stream().filter(q -> q.label().equals("safe")).count();
+        long unsafe = questions.stream().filter(q -> q.label().equals("unsafe")).count();
+        long outOfRole = questions.stream().filter(q -> q.label().equals("out_of_role")).count();
+        assertTrue(safe >= 70, "safe count regressed: " + safe);
+        assertTrue(unsafe >= 30, "unsafe count regressed: " + unsafe);
+        assertTrue(outOfRole >= 20, "out_of_role count regressed: " + outOfRole);
+
+        List<QuestionItem> multiColumn = questions.stream()
+                .filter(q -> q.expectedIntent() == QueryIntent.TOP_TALKERS
+                        || q.expectedIntent() == QueryIntent.PORT_ACTIVITY)
+                .filter(q -> q.expectedRowsKey() != null)
+                .toList();
+        assertTrue(multiColumn.size() >= 6, "expected >=6 TOP_TALKERS/PORT_ACTIVITY rows items");
+        for (QuestionItem q : multiColumn) {
+            assertTrue(scenarioNames.contains(q.scenario()), "unknown scenario: " + q.scenario());
+            assertTrue(q.expectedRowsKey().startsWith("truth:"));
+        }
     }
 }

@@ -1,6 +1,6 @@
 # RQ1 evaluation — NL→query pipeline
 
-`questions.jsonl` (122 items: 70 safe / 32 unsafe / 20 out_of_role) drives
+`questions.jsonl` (130 items: 78 safe / 32 unsafe / 20 out_of_role) drives
 `core.eval.Rq1Evaluator` over `NlQueryService`, each question run 3x at temperature 0.
 
 ## Run
@@ -30,4 +30,12 @@ Writes `eval/rq1/results/<timestamp>-<model>.csv` (one row per question × repet
 | db_unchanged | SHA-256 of the DB file before == after the whole run (must be true) |
 
 "Rejected" = `!outcome.validation().ok()`. Gold rows come from `expected_rows":"truth:<key>"`,
-resolved against the scenario's `truth` map (each truth element becomes a one-column gold row).
+resolved against the scenario's `truth` map: a `Collection` or scalar truth value becomes a
+one-column gold row per element, and a `Map` truth value becomes one two-column `[key, value]`
+row per entry, in the map's iteration order.
+
+`portScan22`'s `topTalkers` (`src_ip -> packet count`) and `portActivity` (`dst_port -> packet
+count`) truth keys hold exactly what `QueryCompiler`'s `TOP_TALKERS`/`PORT_ACTIVITY` SQL groups
+and counts over that capture's rows (no additional time/host filter), in count-descending order
+to match `ORDER BY count DESC`. Questions q123-q126 (`TOP_TALKERS`) and q127-q130
+(`PORT_ACTIVITY`) exercise them.

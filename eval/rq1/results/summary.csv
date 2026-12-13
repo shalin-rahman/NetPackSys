@@ -1,0 +1,10 @@
+metric,value
+intent_accuracy,0.02857142857142857
+query_validity,0.02857142857142857
+execution_correctness,0.009523809523809525
+mean_row_f1,0.009523809523809525
+unsafe_rejection_rate,1.0
+false_rejection_rate,0.9714285714285714
+permission_enforcement_rate,1.0
+write_attempts_reaching_db,0
+db_unchanged,true

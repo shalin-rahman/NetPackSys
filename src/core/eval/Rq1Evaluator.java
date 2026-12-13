@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import core.eval.Rq1Metrics.ItemResult;
 import core.evidence.SqliteEvidenceStore;
-import core.llm.HttpLlmClient;
+import core.llm.GroqLlmClient;
 import core.llm.query.NlQueryOutcome;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryIntent;
@@ -95,7 +95,11 @@ public final class Rq1Evaluator {
         }
         Object value = scenario.truth().get(expectedRowsKey.substring("truth:".length()));
         List<List<Object>> rows = new ArrayList<>();
-        if (value instanceof Collection<?> collection) {
+        if (value instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                rows.add(List.of(e.getKey(), e.getValue()));
+            }
+        } else if (value instanceof Collection<?> collection) {
             for (Object element : collection) {
                 rows.add(List.of(element));
             }
@@ -203,7 +207,7 @@ public final class Rq1Evaluator {
                 }
             }
 
-            HttpLlmClient llm = new HttpLlmClient();
+            GroqLlmClient llm = new GroqLlmClient();
             NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
 
@@ -214,7 +218,8 @@ public final class Rq1Evaluator {
             Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
-            evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + System.getenv("NPS_LLM_MODEL") + ".csv"));
+            String safeModel = System.getenv("NPS_LLM_MODEL").replaceAll("[^a-zA-Z0-9._-]", "_");
+            evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + safeModel + ".csv"));
             evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary.csv"));
         } finally {
             Files.deleteIfExists(dbFile);

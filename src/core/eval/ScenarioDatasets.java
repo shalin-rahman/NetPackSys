@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class ScenarioDatasets {
 
@@ -82,6 +84,8 @@ public final class ScenarioDatasets {
         truth.put("hostsContactingPort22", hostsContactingPort22);
         truth.put("windowStart", windowStart);
         truth.put("windowEnd", windowEnd);
+        truth.put("topTalkers", countDesc(rows, PacketEvidence::srcIp));
+        truth.put("portActivity", countDesc(rows, PacketEvidence::dstPort));
         return new Scenario(id, rows, truth);
     }
 
@@ -215,6 +219,17 @@ public final class ScenarioDatasets {
             case 2 -> "192.168." + rng.nextInt(256) + "." + (1 + rng.nextInt(254));
             default -> "192.0.2." + (1 + rng.nextInt(254));
         };
+    }
+
+    /** Groups rows by key and counts them, matching QueryCompiler's "GROUP BY ... ORDER BY count DESC". */
+    private static <K> Map<K, Long> countDesc(List<PacketEvidence> rows, Function<PacketEvidence, K> key) {
+        Map<K, Long> counts = new LinkedHashMap<>();
+        for (PacketEvidence row : rows) {
+            counts.merge(key.apply(row), 1L, Long::sum);
+        }
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<K, Long>comparingByValue().reversed())
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, LinkedHashMap::new));
     }
 
     private static double median(List<Double> values) {

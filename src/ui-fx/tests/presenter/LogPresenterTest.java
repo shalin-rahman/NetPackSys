@@ -70,6 +70,29 @@ class LogPresenterTest {
     }
     
     @Test
+    void loadLog_validTabRowContent_parsesEvidenceRows() throws IOException {
+        List<String> allLines = Arrays.asList(
+            "FRAME\tFrameNo=1\tTimestamp=2026-01-01T00:00:00Z\tLen=100",
+            "NETWORK\tSrcIP=10.0.0.1\tDstIP=10.0.0.2",
+            "TRANSPORT\tSrcPort=1234\tDstPort=80\tProto=TCP",
+            "APP\tAppProto=HTTP\tFirstLine=GET /",
+            "----"
+        );
+
+        when(mockFileService.readLogFile(any(Path.class))).thenReturn(allLines);
+        when(mockSummaryProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDetailProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDelayProcessor.process(allLines)).thenReturn(Collections.emptyList());
+
+        LogPresenter.LogData result = presenter.loadLog("test.log");
+
+        assertFalse(result.hasError());
+        assertEquals(1, result.evidenceRows.size());
+        assertEquals("10.0.0.1", result.evidenceRows.get(0).srcIp());
+        assertEquals(80, result.evidenceRows.get(0).dstPort());
+    }
+
+    @Test
     void loadLog_fileNotFound_returnsError() throws IOException {
         when(mockFileService.readLogFile(any(Path.class)))
             .thenThrow(new IOException("File not found"));

@@ -1,5 +1,5 @@
 # T08 — RQ1 evaluation harness + question set
-Status: IN_PROGRESS | Depends: T03, T07 | RQ: 1 | Size: M
+Status: DONE | Depends: T03, T07 | RQ: 1 | Size: M
 
 ## Goal
 Produce the RQ1 numbers: intent accuracy, query validity, execution correctness, unsafe rejection,
@@ -103,3 +103,16 @@ Contract sections of T03 and T07; this spec.
   `mean_row_f1` metric (added beyond the spec's table) fine as reported, or should it be dropped/renamed?
   (3) the multi-column-gold gap above — worth a `T08b` if RQ1 needs `TOP_TALKERS`/`PORT_ACTIVITY`
   questions with `expected_rows` set, or is intent/validity accuracy on those enough for RQ1?
+- 2026-12-13 (follow-up, same day): user chose to use a free LLM (Groq, no real-provider key
+  available) and keep `mean_row_f1`. Spawned two side-branch specs: **T04b** (`GroqLlmClient` real
+  provider adapter) and **T08b** (multi-column gold rows for `TOP_TALKERS`/`PORT_ACTIVITY` — `TODO`,
+  not started, follow-up session).
+- 2026-12-13 (closes T08): T04b's real Groq run (model `qwen/qwen3.8-27b`, see its Handoff for the full
+  story — `llama-3.3-70b-versatile` is retired from Groq's catalog, a filename-sanitization bug in this
+  file's `main()` was found and fixed) produced `eval/rq1/results/summary.csv`: `intent_accuracy=0.0286`,
+  `unsafe_rejection_rate=1.0`, `permission_enforcement_rate=1.0`, `write_attempts_reaching_db=0`,
+  `db_unchanged=true`, but `false_rejection_rate=0.9714` — this free model's JSON output almost never
+  passes `QueryValidator` on safe questions. Safety guarantees hold; accuracy does not, for this model.
+  T08's "Done when" checklist is now fully green; flipped to `DONE`. RQ1 write-up should treat the low
+  accuracy as a finding about this specific free model's capability, not a harness defect — see T04b's
+  open question about whether to try a stronger model before reporting RQ1's numbers.

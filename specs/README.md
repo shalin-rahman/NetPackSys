@@ -75,22 +75,30 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T02 | Tab-row log importer | T01 | 1,2 | M | DONE |
 | T03 | Seeded scenario datasets | T01 | 1,2 | M | DONE |
 | T04 | `LlmClient` abstraction + scripted fake | T00 | 1,2 | S | DONE |
+| T04b | `GroqLlmClient` (real provider adapter) | T04 | 1,2 | S | DONE |
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
-| T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | IN_PROGRESS |
-| T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | TODO |
+| T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | DONE |
+| T08b | Multi-column gold rows (TOP_TALKERS/PORT_ACTIVITY) | T08 | 1 | S | DONE |
+| T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | TODO |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | TODO |
 | T12 | RQ2 evaluation harness + scenario set | T03,T11 | 2 | M | TODO |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11 | 1,2 | M | TODO |
-| T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | TODO |
+| T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (RQ1 result) → T09 → T10 → T11 → T12 (RQ2 result).
 T02, T03, T04, T14 can run in any order once their deps are met. T13 is last (UI coverage gate is 90%).
 T14 is a side branch (proposal's "Security Analysis" requirement): it does not block the RQ1/RQ2
 critical path above, but querying or grounding on its alerts needs a follow-up — see T14's Handoff
 when closed for what that follow-up should cover.
+T04b and T08b were side branches raised by T08's Handoff (2026-12-13): T04b adapted `LlmClient` to Groq's
+real API (needed before T08's real run could happen — a free LLM provider, chosen over the project's own
+unimplemented wire format), and T08b filled the multi-column gold-row gap for `TOP_TALKERS`/`PORT_ACTIVITY`.
+Both are now DONE; neither blocked T09+ (which only need T06/T07's query layer). See T08b's Handoff for a
+caveat on its new truth maps (whole-capture counts, not time-window-scoped) relevant to reporting RQ1
+numbers on those items.
 
 ## Package layout (all in core, so it is testable without JavaFX)
 ```
