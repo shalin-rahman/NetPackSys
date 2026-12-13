@@ -1,0 +1,5 @@
+package core.llm.query;
+
+public enum QueryIntent {
+    LIST_PACKETS, LIST_HOSTS, COUNT, TOP_TALKERS, PORT_ACTIVITY, PROTOCOL_BREAKDOWN, DELAY_STATS, UNSUPPORTED
+}

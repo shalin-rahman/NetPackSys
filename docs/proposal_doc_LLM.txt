@@ -1,0 +1,184 @@
+Project Title:
+NetPackSys: An Evidence-Grounded LLM-Assisted Platform for Network Monitoring and Security Investigation
+Motivation:
+Modern networks generate large amounts of traffic, performance data, and security events. Monitoring tools can display this
+information, but understand unusual activity and investigating possible security problems often requires manual work and
+technical knowledge.
+The existing NetPackSys system supports network monitoring, packet analysis, packet inspection, packet filtering, and delay
+calculation. The proposed project will improve these features and introduce an evidence-grounded Large Language Model
+(LLM) assistance layer.
+The LLM will help users understand network events, investigate alerts, ask questions using natural language, and prepare
+reports based on verified network evidence. It will not independently confirm attacks, modify network settings, or act as the
+main source of security decisions.
+Project Description:
+NetPackSys will be developed as a modular Java-based network monitoring and security investigation platform.
+The project will include:
+ Real-time network traffic and packet monitoring.
+ Packet inspection, filtering, and flow analysis.
+ Performance measurement, including network delay.
+ Selected security detection, such as unusual traffic and port-scanning patterns.
+ Suspicious communication analysis and event correlation.
+ Evidence and metrics storage with timestamps and source information.
+ Natural-language questions about network activity.
+ Conversion of questions into safe, validated, read-only queries.
+ LLM-based explanations, investigation assistance, and report generation.
+ Response validation to reduce unsupported or incorrect information.
+The LLM will use verified evidence retrieved from the system. If sufficient evidence is unavailable, the system should
+clearly report the limitation instead of presenting an unsupported conclusion.
+The project will follow modular design, separation of responsibilities, SOLID principles, reusable components, security,
+traceability, and testability. The main monitoring features should continue working even when the LLM service is
+unavailable.
+The project will not focus on autonomous firewall changes, fully automated incident response, complete enterprise-scale
+deployment, support for every network protocol, or development of a new foundation model.
+Research Questions:
+1. How accurately can natural-language questions be converted into safe, read-only network queries?
+2. How does verified evidence affect the accuracy and traceability of LLM-generated explanations?
+3. Does LLM assistance affect investigation time and accuracy compared with normal monitoring?
+4. How often does the LLM produce unsupported, incorrect, or contradictory information?
+5. What additional processing time and system resources are required by the LLM layer?
+
+Functional Requirements
+Monitoring
+
+The system should:
+ Capture and display network traffic.
+ Analyze packets and flows.
+ Measure delay, traffic volume, and other indicators.
+ Support filtering and packet inspection.
+ Store important monitoring information.
+Security Analysis
+The system should:
+ Identify selected unusual traffic patterns.
+ Detect possible port-scanning activity.
+ Analyze suspicious communication.
+ Connect related events.
+ Generate alerts with supporting evidence.
+ Separate observed facts from possible explanations.
+Evidence Management
+The system should:
+ Store network data and analysis results.
+ Add IDs and timestamps to evidence.
+ Record evidence sources and processing details.
+ Retrieve evidence through validated queries.
+ Connect alerts with their supporting evidence.
+LLM Assistance
+The system should:
+ Accept natural-language questions.
+ Convert questions into structured requests.
+ Reject invalid or unsafe requests.
+ Allow only approved read-only operations.
+ Generate explanations based on evidence.
+ Report when evidence is missing or insufficient.
+ Support reports and network concept explanations.
+ Record relevant queries and responses.
+
+Non-Functional Requirements
+The system should provide:
+ Performance: reasonable packet-processing and query response times.
+ Reliability: proper handling of system, database, and LLM failures.
+ Security: authentication, authorization, and input validation.
+ Maintainability: clear and organized modules.
+ Extensibility: ability to add new detection rules and LLM providers.
+ Usability: simple and understandable screens.
+ Traceability: links between alerts, evidence, queries, and explanations.
+ Testability: support for different levels of testing.
+ Privacy: protection of sensitive network information.
+ Availability: continued monitoring when the LLM is unavailable.
+Strategy &amp; Timeline:
+The project will follow a practical software development and evaluation process:
+1. Review related research and identify the research problem.
+2. Review the existing system, codebase, architecture, and refactoring needs.
+3. Improve packet monitoring, analysis, and selected security detection features.
+4. Develop the evidence and metrics storage system.
+
+5. Implement natural-language query conversion and validation.
+6. Integrate the evidence-grounded LLM assistance layer.
+7. Test the system using controlled and authorized network scenarios.
+8. Evaluate detection accuracy, query correctness, LLM factuality, traceability, investigation efficiency, and system
+performance.
+9. Analyze the results and document limitations and future improvements.
+The project Gantt chart is given below:
+Wee
+k
+Task No / Module Description Dependencie
+
+s
+
+1–2 1.Planning and
+Research
+
+Literature review, research questions,
+requirements, and project planning
+
+None
+
+3–4 2.Existing System
+Review
+
+Review existing code, architecture, features,
+baseline testing, and refactoring
+requirements
+
+Task 1
+
+5–7 3. Monitoring
+Module
+
+Improve packet capture, traffic analysis,
+filtering, and performance monitoring
+
+Task 2
+
+8–10 4.Security Analysis
+Module
+
+Implement selected detection features, event
+correlation, and alert processing
+
+Task 3
+
+11–1
+3
+5. Evidence Store Store monitoring data, detection results,
+timestamps, sources, and traceability
+information
+
+Tasks 3–4
+
+14–1
+6
+6.LLM Assistance
+Module
+
+Implement natural-language queries,
+structured requests, validation, and LLM
+integration
+
+Task 5
+
+17–1
+9
+7. System
+Integration
+
+Integrate the UI, monitoring, security,
+evidence, and LLM components
+
+20–2
+2
+8.Testing and
+Evaluation
+
+Conduct functional, security, detection, LLM,
+and performance testing
+
+Task 7
+
+23–2
+5
+9.Analysis and
+Documentation
+
+Analyze results, document limitations,
+prepare the final report, and complete the
+presentation

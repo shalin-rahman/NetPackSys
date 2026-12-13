@@ -13,22 +13,36 @@ One file = one task = one Claude Code session. A task is **done** only when its
    `Do specs/T0X-<name>.md. Follow specs/README.md protocol.`
 2. **Load only what the spec lists** under *Context*. Do not open `docs/`, generated
    logs, `target/`, or other specs. Use `grep` for anything else; never read whole large files.
+   For the tab-row log / `PacketEvidence` wire schema specifically, read `specs/_context/log-format.md`
+   (a cached summary) instead of `TabRowPacketFormatter.java` + the six `core.parser.*` classes, unless
+   the task actually changes that format.
 3. **Tests first.** Write the *Acceptance tests* exactly as specified, run them, confirm they fail
    (compile failure counts), then implement until green.
-4. **Verify narrow → wide.** `mvn -q test -Dtest=<TaskTests>` until green, then full `mvn -q test` once.
-   Keep output small: show only failures/summary (e.g. pipe through `Select-String "Tests run:|FAIL|ERROR|BUILD"`).
+4. **Verify narrow → wide.** `bash tools/mvn.sh test -Dtest=<TaskTests>` until green, then full
+   `bash tools/mvn.sh test` once (the wrapper puts Maven + the JDK on `PATH` for the Bash tool; use the
+   PowerShell `$env:Path=...` prefix from root `CLAUDE.md` only if the wrapper is unavailable).
+   Keep output small: pipe through `grep -E "Tests run:|FAIL|ERROR|BUILD"` (or PowerShell's `Select-String`).
    On failure, read the failing assertion from console output; `target/` is off-limits.
    Compare totals to the previous Handoff's baseline (root 64, ui-fx 26 after T00); a drop = regression.
 5. **Stay in scope.** Touch only files under *Scope*. If something else is needed, stop and add a
    new task file (`T0Xb-...md`) instead of growing this one.
-6. **Close out — always update before the session ends (≤ 10 lines):** in the task spec set `Status`
-   (DONE / IN PROGRESS / BLOCKED) and fill *Handoff* (what passed with test counts, decisions, deviations,
-   follow-ups, open questions for the user); update the Status column in the Task index below; add any new
-   `T0Xb` spec. Do this even if the task is unfinished or blocked. If anything changes later in the
+6. **Close out — always update before the session ends (≤ 10 lines):** run
+   `bash tools/spec-status.sh T0X DONE` (or `IN_PROGRESS` / `BLOCKED`) to flip `Status` in the task spec
+   and its row in the Task index below in one step, then fill the spec's *Handoff* by hand (what passed
+   with test counts, decisions, deviations, follow-ups, open questions for the user); add any new `T0Xb`
+   spec. Do this even if the task is unfinished or blocked. If anything changes later in the
    session (new decision, test result, split), update the spec and index again.
    The next session reads Handoff, not the chat history.
 7. **Commit** only after the user confirms.
 8. No subagents. Avoid `/compact`; if a task cannot finish in one session, split it.
+
+A `spec-task` skill (`.claude/skills/spec-task/SKILL.md`) packages this whole protocol plus the tools
+below; invoke it, or just follow this file directly.
+
+### Tools
+- `tools/mvn.sh <args>` — runs `mvn` with Maven + JDK on `PATH`, for the Bash tool.
+- `tools/spec-status.sh <TASK_ID> <STATUS>` — flips `Status:` in the spec file and the Task index row below.
+- `specs/_context/log-format.md` — cached tab-row log schema reference (see step 2 above).
 
 ## Spec template
 ```
@@ -48,13 +62,13 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | ID | Task | Depends | RQ | Size | Status |
 |----|------|---------|----|------|--------|
 | T00 | Toolchain + dependencies baseline | – | – | S | DONE |
-| T01 | Evidence store (SQLite, read-only access) | T00 | 1,2 | M | TODO |
-| T02 | Tab-row log importer | T01 | 1,2 | M | TODO |
-| T03 | Seeded scenario datasets | T01 | 1,2 | M | TODO |
-| T04 | `LlmClient` abstraction + scripted fake | T00 | 1,2 | S | TODO |
-| T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | TODO |
-| T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | TODO |
-| T07 | NL→query pipeline | T04,T06 | 1 | M | TODO |
+| T01 | Evidence store (SQLite, read-only access) | T00 | 1,2 | M | DONE |
+| T02 | Tab-row log importer | T01 | 1,2 | M | DONE |
+| T03 | Seeded scenario datasets | T01 | 1,2 | M | DONE |
+| T04 | `LlmClient` abstraction + scripted fake | T00 | 1,2 | S | DONE |
+| T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
+| T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
+| T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
 | T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | TODO |
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | TODO |
 | T10 | `ClaimVerifier` | T09 | 2 | M | TODO |

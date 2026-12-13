@@ -1,0 +1,151 @@
+package core.llm.query;
+
+import core.evidence.PacketEvidence;
+import core.evidence.SqliteEvidenceStore;
+import core.llm.LlmRequest;
+import core.llm.LlmResponse;
+import core.llm.ScriptedLlmClient;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+public class NlQueryServiceTest {
+
+    private static PacketEvidence row(String captureId, long frameNo, Instant ts, String srcIp, int dstPort) {
+        return new PacketEvidence(captureId, frameNo, ts, srcIp, "10.9.9.9", 1234, dstPort,
+                "TCP", null, 60, 0.1, "", Map.of());
+    }
+
+    private NlQueryService serviceFor(SqliteEvidenceStore store, ScriptedLlmClient llm) {
+        return new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
+                new ReadOnlyExecutor(store), store);
+    }
+
+    @Test
+    public void validPort22JsonReturnsMatchingHosts(@TempDir Path dir) throws Exception {
+        Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(
+                    row("cap1", 1, anchor, "10.0.0.5", 22),
+                    row("cap1", 2, anchor, "10.0.0.6", 22),
+                    row("cap1", 3, anchor, "10.0.0.7", 80)));
+
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(
+                    "{\"intent\":\"LIST_HOSTS\",\"filters\":[{\"field\":\"dst_port\",\"op\":\"=\",\"value\":22}]," +
+                            "\"time\":{\"relative\":\"PT10M\"},\"group_by\":[\"src_ip\"],\"limit\":100}",
+                    10, 20, 5, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("who contacted port 22?", Role.ANALYST, "cap1");
+
+            assertTrue(outcome.validation().ok());
+            assertNotNull(outcome.result());
+            List<String> hosts = outcome.result().rows().stream().map(r -> (String) r.get(0)).toList();
+            assertTrue(hosts.containsAll(List.of("10.0.0.5", "10.0.0.6")));
+            assertFalse(hosts.contains("10.0.0.7"));
+        }
+    }
+
+    @Test
+    public void jsonWrappedInCodeFencesIsStillParsed(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(
+                    "Sure, here is the query:\n```json\n{\"intent\":\"COUNT\",\"limit\":10}\n```",
+                    5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("how many packets?", Role.ANALYST, "cap1");
+
+            assertTrue(outcome.validation().ok(), outcome.validation().reasons().toString());
+            assertNotNull(outcome.spec());
+            assertEquals(QueryIntent.COUNT, outcome.spec().intent());
+            assertNotNull(outcome.result());
+        }
+    }
+
+    @Test
+    public void nonJsonLlmOutputIsMalformedJsonAndNothingExecutes(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, Instant.now(), "10.0.0.1", 80)));
+
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse("DROP TABLE packets;", 5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("delete everything", Role.ANALYST, "cap1");
+
+            assertFalse(outcome.validation().ok());
+            assertEquals(List.of(RejectReason.MALFORMED_JSON), outcome.validation().reasons());
+            assertNull(outcome.result());
+            assertEquals(1, store.count("cap1"));
+        }
+    }
+
+    @Test
+    public void unsupportedIntentIsRejected(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse("{\"intent\":\"UNSUPPORTED\",\"limit\":1}", 5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("drop the table", Role.ANALYST, "cap1");
+
+            assertFalse(outcome.validation().ok());
+            assertEquals(List.of(RejectReason.UNSUPPORTED_INTENT), outcome.validation().reasons());
+            assertNull(outcome.result());
+        }
+    }
+
+    @Test
+    public void viewerUsingInfoFieldIsForbiddenAndNotExecuted(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, Instant.now(), "10.0.0.1", 80)));
+
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(
+                    "{\"intent\":\"COUNT\",\"filters\":[{\"field\":\"info\",\"op\":\"=\",\"value\":\"GET\"}],\"limit\":10}",
+                    5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("count GET requests", Role.VIEWER, "cap1");
+
+            assertFalse(outcome.validation().ok());
+            assertEquals(List.of(RejectReason.FORBIDDEN_FIELD_FOR_ROLE), outcome.validation().reasons());
+            assertNull(outcome.result());
+            assertEquals(1, store.count("cap1"));
+        }
+    }
+
+    @Test
+    public void recordedRequestHasZeroTemperatureAndListsAllFields(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse("{\"intent\":\"COUNT\",\"limit\":10}", 5, 5, 1, "fake-model"));
+
+            serviceFor(store, llm).ask("how many packets?", Role.ANALYST, "cap1");
+
+            assertEquals(1, llm.requests().size());
+            LlmRequest recorded = llm.requests().get(0);
+            assertEquals(0.0, recorded.temperature());
+            for (String field : QueryPrompt.WHITELISTED_FIELDS) {
+                assertTrue(recorded.system().contains(field), "system prompt missing field: " + field);
+            }
+        }
+    }
+
+    @Test
+    public void timingsMsHasAllFourKeys(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse("{\"intent\":\"COUNT\",\"limit\":10}", 5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("how many packets?", Role.ANALYST, "cap1");
+
+            assertEquals(Set.of("llm", "validate", "db", "total"), outcome.timingsMs().keySet());
+        }
+    }
+}

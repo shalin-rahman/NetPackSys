@@ -1,5 +1,5 @@
 # T03 — Seeded scenario datasets
-Status: TODO | Depends: T01 | RQ: 1,2 | Size: M
+Status: DONE | Depends: T01 | RQ: 1,2 | Size: M
 
 ## Goal
 Deterministic captures with known ground truth, used as the answer key for RQ1 and RQ2.
@@ -33,10 +33,44 @@ public final class ScenarioDatasets {
 6. Every scenario loads into a `SqliteEvidenceStore` without error.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=ScenarioDatasetsTest` green
-- [ ] `mvn -q test` green
+- [x] `mvn -q test -Dtest=ScenarioDatasetsTest` green
+- [x] `mvn -q test` green
 
 ## Context
 `src/core/evidence/PacketEvidence.java`, `src/core/evidence/SqliteEvidenceStore.java` (public API only).
 
 ## Handoff
+- 2026-12-13: Implemented `core.eval.ScenarioDatasets` in `src/core/eval/`. Each scenario method builds its
+  own `new Random(seed)` and generates a fresh ~500-row HTTP/DNS/TLS background (`randomBackgroundRow`) over a
+  fixed 1-hour span `[BASE_TIME, BASE_TIME+1h)`, `BASE_TIME = 2026-01-01T00:00:00Z`, then appends its
+  scenario-specific rows continuing the *same* `Random` sequence (not a fresh one) — this is why same-seed
+  calls are reproducible (test 1) without needing scenarios to share state with each other.
+- IPs: `randomPrivateIp` picks uniformly among 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and TEST-NET-1
+  (192.0.2.0/24) — only one TEST-NET block is used (spec says "RFC1918 / TEST-NET", not "all three").
+  Background traffic never uses port 22/53(DNS)/443 outside its own HTTP/DNS/TLS rows, so the scan/burst
+  scenarios don't get contaminated by coincidental background hits on the same ports.
+- `portScan22`: background + a host-sweep (30–49 distinct victim IPs, each one SYN to port 22) + a full
+  1–1024 port sweep against one other victim, all from a single `scannerIp`, all timestamped inside the
+  scan window (`windowEnd` = end of the hour, `windowStart` = `windowEnd` − 10 min). Since nothing else in
+  the dataset ever targets port 22, `truth.hostsContactingPort22` is the singleton `{scannerIp}` — matches
+  the acceptance test's literal definition ("set of src IPs with dst_port=22 in the window"), even though the
+  key name reads like it means victims; flagging this because the name is misleading on its own.
+- `dnsBurst`: 200 DNS rows from one `burstHost` into random destinations, all inside a 30 s window starting
+  at the midpoint of the hour; `truth.burstHost`/`windowStart`/`windowEnd`. Background DNS traffic for any
+  other single IP inside that 30 s slice is ~0–1 rows (IPs are drawn fresh per background row from a huge
+  address space), so 200 always wins — no near-miss risk across seeds.
+- `slowTls`: computes the median `totalDelayMs` over the 500 background rows *before* adding the slow row,
+  then sets the injected row's delay to `15×median + 1`. `truth.slowFlow` is the injected row's `frameNo`
+  (a `Long`), not the row itself — chosen so the test can look the row up without a custom equals. The 15×
+  margin (vs. the required 10×) covers the small/zero shift in median from adding one outlier to 501 values.
+- `all(seed)` calls all four methods with the same seed, as the Contract signature takes one seed (not one
+  per scenario).
+- Tests: `ScenarioDatasetsTest` 6/6 (spec's 6 cases 1:1). Root `mvn test`: 82/82 (baseline 76 + 6 new),
+  0 failures — no regressions.
+- Deviations: none from Contract. Did not expose `BASE_TIME`/`SPAN` in the Contract's public API shown in the
+  spec, but made them `public static final` on `ScenarioDatasets` (not in the spec's Contract block) so the
+  test can assert against the fixed window without duplicating the constant — flag this if T08/T12 expect a
+  narrower public surface.
+- Open for T08/T12: `truth` values are a mix of `String`, `Long`, `List<Integer>`, `Set<String>`, and
+  `Instant` — callers must cast per key; no typed accessor exists (kept minimal per Contract, which only
+  specifies `Map<String,Object>`).
