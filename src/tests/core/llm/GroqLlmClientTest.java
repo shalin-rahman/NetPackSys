@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -82,6 +83,86 @@ public class GroqLlmClientTest {
         assertTrue(body.contains("0.3"), body);
         assertTrue(body.contains("128"), body);
         assertTrue(body.contains("test-model"), body);
+    }
+
+    @Test
+    public void reasoningEffortSentForGptOssModel() throws Exception {
+        AtomicReference<String> capturedBody = new AtomicReference<>();
+        startServer(exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            capturedBody.set(body);
+            respond(exchange, 200,
+                    "{\"choices\":[{\"message\":{\"content\":\"ok\"}}],"
+                            + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}");
+        });
+
+        GroqLlmClient client = new GroqLlmClient(url(), "openai/gpt-oss-120b", "secret-key");
+        client.complete(new LlmRequest("sys", "user", 0.0, 500));
+
+        assertTrue(capturedBody.get().contains("\"reasoning_effort\":\"low\""), capturedBody.get());
+    }
+
+    @Test
+    public void reasoningEffortOmittedForNonReasoningModel() throws Exception {
+        AtomicReference<String> capturedBody = new AtomicReference<>();
+        startServer(exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            capturedBody.set(body);
+            respond(exchange, 200,
+                    "{\"choices\":[{\"message\":{\"content\":\"ok\"}}],"
+                            + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}");
+        });
+
+        GroqLlmClient client = new GroqLlmClient(url(), "test-model", "secret-key");
+        client.complete(new LlmRequest("sys", "user", 0.0, 500));
+
+        assertFalse(capturedBody.get().contains("reasoning_effort"), capturedBody.get());
+    }
+
+    @Test
+    public void retriesOn429ThenSucceeds() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        startServer(exchange -> {
+            if (calls.getAndIncrement() == 0) {
+                respond429(exchange, "0");
+            } else {
+                respond(exchange, 200,
+                        "{\"choices\":[{\"message\":{\"content\":\"ok\"}}],"
+                                + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}");
+            }
+        });
+
+        GroqLlmClient client = new GroqLlmClient(url(), "test-model", "secret-key");
+        LlmResponse resp = client.complete(new LlmRequest("sys", "user", 0.0, 10));
+
+        assertEquals("ok", resp.text());
+        assertEquals(2, calls.get());
+    }
+
+    @Test
+    public void givesUpAfter5Attempts429() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        startServer(exchange -> {
+            calls.incrementAndGet();
+            respond429(exchange, "0");
+        });
+
+        GroqLlmClient client = new GroqLlmClient(url(), "test-model", "secret-key");
+        LlmException ex = assertThrows(LlmException.class,
+                () -> client.complete(new LlmRequest("sys", "user", 0.0, 10)));
+
+        assertEquals(429, ex.statusCode());
+        assertEquals(5, calls.get());
+    }
+
+    private static void respond429(HttpExchange exchange, String retryAfterSeconds) throws IOException {
+        byte[] bytes = "{\"error\":{\"message\":\"rate limit\"}}".getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.getResponseHeaders().add("Retry-After", retryAfterSeconds);
+        exchange.sendResponseHeaders(429, bytes.length);
+        try (var os = exchange.getResponseBody()) {
+            os.write(bytes);
+        }
     }
 
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {

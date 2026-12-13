@@ -40,3 +40,6 @@ build/
 ### Claude Code (personal) ###
 .claude/settings.local.json
 CLAUDE.local.md
+
+### Local LLM config (see llm.properties.example) ###
+llm.properties

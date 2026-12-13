@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import core.eval.QueryAccuracyMetrics.ItemResult;
 import core.evidence.SqliteEvidenceStore;
-import core.llm.GroqLlmClient;
+import core.llm.LlmClient;
+import core.llm.LlmClientFactory;
+import core.llm.LlmConfig;
 import core.llm.query.NlQueryOutcome;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryIntent;
@@ -207,7 +209,8 @@ public final class QueryAccuracyEvaluator {
                 }
             }
 
-            GroqLlmClient llm = new GroqLlmClient();
+            LlmConfig llmConfig = LlmConfig.load();
+            LlmClient llm = LlmClientFactory.create(llmConfig);
             NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
 
@@ -218,7 +221,7 @@ public final class QueryAccuracyEvaluator {
             Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
-            String safeModel = System.getenv("NPS_LLM_MODEL").replaceAll("[^a-zA-Z0-9._-]", "_");
+            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
             evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + safeModel + ".csv"));
             evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary.csv"));
         } finally {

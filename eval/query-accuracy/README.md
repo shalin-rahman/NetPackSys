@@ -5,7 +5,16 @@
 
 ## Run
 
-Requires `NPS_LLM_URL`, `NPS_LLM_MODEL`, `NPS_LLM_API_KEY` (see `core.llm.HttpLlmClient`).
+Needs an LLM provider, chosen by `core.llm.LlmConfig` (env vars override an optional `llm.properties`;
+copy `llm.properties.example` from the repo root, which documents every setting):
+
+| Setting | Env var | Default |
+|---|---|---|
+| provider | `NPS_LLM_PROVIDER` | `GROQ` (also `OPENAI`, `OPENROUTER`, `OPENAI_COMPATIBLE` for Ollama/LM Studio/vLLM, `ANTHROPIC`, `GEMINI`) |
+| model | `NPS_LLM_MODEL` | required |
+| API key | `NPS_LLM_API_KEY` | the provider's own variable, e.g. `GROQ_API_KEY`, `ANTHROPIC_API_KEY` (optional for `OPENAI_COMPATIBLE`) |
+| url | `NPS_LLM_URL` | the provider's endpoint (required for `OPENAI_COMPATIBLE`) |
+| timeout / attempts / effort | `NPS_LLM_TIMEOUT_SECONDS`, `NPS_LLM_MAX_ATTEMPTS`, `NPS_LLM_REASONING_EFFORT` | 60 s / 5 / provider-specific |
 
 ```
 bash tools/mvn.sh compile

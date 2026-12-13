@@ -3,7 +3,9 @@ package core.eval;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import core.evidence.SqliteEvidenceStore;
-import core.llm.GroqLlmClient;
+import core.llm.LlmClient;
+import core.llm.LlmClientFactory;
+import core.llm.LlmConfig;
 import core.llm.grounding.Claim;
 import core.llm.grounding.ClaimLabel;
 import core.llm.grounding.ClaimVerifier;
@@ -238,7 +240,8 @@ public final class GroundedAnswerEvaluator {
                 }
             }
 
-            GroqLlmClient llm = new GroqLlmClient();
+            LlmConfig llmConfig = LlmConfig.load();
+            LlmClient llm = LlmClientFactory.create(llmConfig);
             NlQueryService nlQueryService = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
             GroundedAnswerService service = new GroundedAnswerService(nlQueryService, new PromptBuilder(),
@@ -251,7 +254,7 @@ public final class GroundedAnswerEvaluator {
             Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
-            String safeModel = System.getenv("NPS_LLM_MODEL").replaceAll("[^a-zA-Z0-9._-]", "_");
+            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
             for (Condition condition : Condition.values()) {
                 Summary byCondition = new Summary(
                         summary.runs().stream().filter(r -> r.condition() == condition).toList(),

@@ -134,3 +134,39 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   non-`*port*`-named column under-detects contradictions. Also inherits this session's rejection-rate
   finding: with `qwen/qwen3.8-27b`, most real questions through this pipeline currently come back
   rejected rather than answered.
+- 2026-12-13 (second real run, same day): per user's decision to try a stronger model before annotating,
+  added [[T04c]] (`GroqLlmClient` `reasoning_effort` support for Groq's `openai/gpt-oss-*` reasoning
+  models — needed because the earlier worry was the small 500/512/800 `max_tokens` budgets getting
+  consumed by hidden reasoning tokens), set `NPS_LLM_MODEL=openai/gpt-oss-120b`, and re-ran the same
+  evaluator invocation. Produced a second set of result files alongside the `qwen` ones:
+  `eval/grounded-answer/results/{20261213-165059-openai_gpt-oss-120b-{A_UNGROUNDED,B_RAW_CONTEXT,C_GROUNDED}.csv,
+  summary.csv,annotation_sample.csv}` (the summary/annotation files were overwritten — they aren't
+  timestamped per-model; only the per-condition run CSVs carry the model name). Root `mvn test` after:
+  158/158 (the +2 from T04c), no regressions.
+  - **Finding: the fix worked, but didn't move the real bottleneck.** Output tokens for non-rejected rows
+    went from near-zero to ~220-290 (real content), confirming reasoning tokens were no longer eating the
+    budget. But rejection counts barely changed — `C_GROUNDED` 151/156 (was 154/156), `A_UNGROUNDED`
+    149/156 (was 150/156), `B_RAW_CONTEXT` 149/156 (was 151/156) — and rejected rows average only ~3
+    output tokens, meaning the model returns almost nothing checkable rather than a truncated JSON blob.
+    So this is the same `QueryValidator`-rejects-the-output issue T08/T12 already attributed to
+    `qwen/qwen3.8-27b`'s query-generation reliability, now reproduced on `openai/gpt-oss-120b` too — two
+    different models, same failure mode, which points at something upstream of model choice (the
+    `QueryPrompt` system prompt or `QueryValidator`'s strictness) rather than "pick yet another model."
+    `summary.csv`'s `C_GROUNDED` numbers are again computed over only the handful of non-rejected rows, so
+    still not statistically meaningful as a real grounded-answer result.
+  - Revised open question for the user (supersedes the old "try a different model" framing): given two
+    models both fail at ~95-97%, is it worth a short investigation into *why* `QueryValidator` rejects
+    most of this pipeline's query JSON (prompt wording? schema strictness? a parsing bug?) before trying
+    a third model or proceeding to hand-annotate either run's `annotation_sample.csv` as-is?
+- 2026-12-13 (decision, later session): user chose **a third run on another provider** over investigating
+  `QueryValidator` or annotating as-is; T04e (configurable providers) is now DONE, which makes this possible.
+  Chosen: `NPS_LLM_PROVIDER=ANTHROPIC`, `NPS_LLM_MODEL=claude-haiku-5-5` (cheap first pass; Sonnet only if
+  Haiku looks promising). **Blocked on the user setting `ANTHROPIC_API_KEY` at User scope** (not set as of
+  this session). It will be the first real call through `AnthropicLlmClient` (T04e only stub-tested it). Next
+  session: confirm the key exists (never print it). Per the user, the provider is configured in the git-ignored root
+  `llm.properties` (`provider=ANTHROPIC`, `model=claude-haiku-5-5`, `api_key_env=ANTHROPIC_API_KEY`), not in env vars;
+  env vars override the file, so run with User-scope `NPS_LLM_MODEL`/`NPS_LLM_API_KEY` unset in that process only
+  (otherwise the Groq model and key win), then run the same `exec:java` invocation, and compare rejection counts with the two
+  Groq runs. Note: `summary.csv`/`annotation_sample.csv` get overwritten again (not per-model). If Haiku
+  also gets rejected at ~95%, that points firmly at the prompt/validator, so investigate those instead of
+  trying a 4th model.

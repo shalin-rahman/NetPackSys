@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T13, T14, any `T0Xb`) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T13b, T13, T13c, T13d, T14, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -76,6 +76,10 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T03 | Seeded scenario datasets | T01 | 1,2 | M | DONE |
 | T04 | `LlmClient` abstraction + scripted fake | T00 | 1,2 | S | DONE |
 | T04b | `GroqLlmClient` (real provider adapter) | T04 | 1,2 | S | DONE |
+| T04c | `GroqLlmClient` reasoning_effort for reasoning models | T04b | 1,2 | S | DONE |
+| T04d | `GroqLlmClient` 429 retry/backoff | T04c | 1,2 | S | IN_PROGRESS |
+| T04e | Configurable LLM provider (OpenAI-compatible, Anthropic, Gemini) | T04b | 1,2 | M | DONE |
+| T04f | Remove legacy `GroqLlmClient` + `HttpLlmClient` | T04d,T04e | 1,2 | S | TODO |
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
@@ -85,12 +89,26 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
 | T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
-| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11 | 1,2 | M | TODO |
+| T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | TODO |
+| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | TODO |
+| T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | TODO |
+| T13d | UI "Load demo scenario" | T03,T13c | – | S | TODO |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
-T02, T03, T04, T14 can run in any order once their deps are met. T13 is last (UI coverage gate is 90%).
+T02, T03, T04, T14 can run in any order once their deps are met. T13b → T13 → T13c → T13d are last (UI coverage gate is 90%).
+T13b was added on 2026-12-13 after a review of the whole UI: it polishes the existing viewer (stylesheet, toolbar, status bar, filter,
+numeric sort, Open Log, load and capture fixes, Security tab presenter) and excludes the JavaFX view classes from the
+JaCoCo gate (user decision). T13 depends on it, so the Ask panel reuses its styling and `selectFrame(long)`.
+T13c and T13d were added the same day after checking every core capability against the UI: T13c shows the deterministic
+statistics (QuerySpec → QueryCompiler → ReadOnlyExecutor, no LLM), ports, a layer tree and delay breakdown; T13d loads
+ScenarioDatasets as demo data. Considered and excluded (user decision 2026-12-13): running the evaluation harnesses from the UI
+(long, costly CLI research runs); an A/B/C condition selector (a research setting, already measured by T12); capture cancel
+and live packet count (need a core API change); a TCP stream/conversation view (needs new core logic). Core also swallows
+some failures (`PacketAnalyzerApp` only prints a failed capture to stderr; `NlQueryService`/`GroundedAnswerService` drop
+`LlmException`/`SQLException`). T13b and T13 work around this in the UI (capture pre-flight, `RecordingLlmClient`); a proper core
+fix would need its own spec, not written yet.
 T14 is a side branch (proposal's "Security Analysis" requirement): it does not block the query
 accuracy/grounded answer critical path above, but querying or grounding on its alerts needs a
 follow-up — see T14's Handoff when closed for what that follow-up should cover.
@@ -101,12 +119,13 @@ Both are now DONE; neither blocked T09+ (which only need T06/T07's query layer).
 caveat on its new truth maps (whole-capture counts, not time-window-scoped) relevant to reporting query
 accuracy numbers on those items.
 
-## Package layout (all in core, so it is testable without JavaFX)
+## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```
 src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporter
 src/core/security/         AlertType, SecurityAlert, SecurityDetector, PortScanDetector,
                            SuspiciousTrafficDetector, SqliteAlertStore
-src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test), HttpLlmClient
+src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test), HttpLlmClient,
+                           LlmConfig, LlmClientFactory, OpenAiCompatible/Anthropic/GeminiLlmClient (T04e)
 src/core/llm/query/        QuerySpec, QueryIntent, QueryValidator, AccessPolicy, Role,
                            QueryCompiler, ReadOnlyExecutor, NlQueryService
 src/core/llm/grounding/    EvidenceBundle, PromptBuilder, Claim, ClaimVerifier, GroundedAnswerService
@@ -114,6 +133,14 @@ src/core/eval/             QueryAccuracyEvaluator, GroundedAnswerEvaluator, Scen
 eval/query-accuracy/,      question/scenario JSONL + results/*.csv
 eval/grounded-answer/
 src/tests/core/...         mirrors the above
+```
+ui-fx (separate Maven project, `src/ui-fx/`; JavaFX types only in the view):
+```
+presenter/   LogPresenter, ViewFormat, SecurityScanPresenter, UserMessages (T13b); AskPresenter, EvidenceSession,
+             RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d)
+view/        AskPane (T13), StatsPane (T13c)        -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
+resources/   app.css, nps_icon.png (T13b)
+tests/presenter/...  one test class per presenter
 ```
 
 ## Global rules (apply to every task)

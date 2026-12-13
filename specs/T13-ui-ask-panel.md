@@ -1,45 +1,154 @@
 # T13 — UI "Ask" panel with citations (ui-fx)
-Status: TODO | Depends: T07, T11 | RQ: 1,2 (enables RQ3) | Size: M
+Status: TODO | Depends: T07, T11, T13b | RQ: 1,2 (enables RQ3) | Size: M
 
 ## Goal
 Let a user ask a question in the viewer, see the result or rejection, and click `[E#]` citations to jump to table rows.
 
 ## Scope
-- Create: `src/ui-fx/presenter/AskPresenter.java` (all logic, no JavaFX types), `src/ui-fx/view/AskPane.java` (thin view)
-- Modify: `src/ui-fx/PacketLogViewer.java` (add tab/pane, select table row by frameNo)
-- Create tests: `src/ui-fx/tests/presenter/AskPresenterTest.java` (Mockito for services)
-- Out of scope: new core logic. Run `mvn -q install -DskipTests` at root first.
+- Create: `src/ui-fx/presenter/AskPresenter.java` (all logic, no JavaFX types), `src/ui-fx/view/AskPane.java` (thin view),
+  `src/ui-fx/presenter/EvidenceSession.java` (the temporary evidence store for the loaded log; T13c/T13d reuse it),
+  `src/ui-fx/presenter/RecordingLlmClient.java` (records the LLM error that core swallows; see "Honest LLM failures")
+- Modify: `src/ui-fx/PacketLogViewer.java` (add the Ask tab; reuse T13b's `selectFrame(long)`, don't write a second one),
+  `src/ui-fx/resources/app.css` (Ask-specific classes only)
+- Create tests: `src/ui-fx/tests/presenter/AskPresenterTest.java` (Mockito for services), `src/ui-fx/tests/presenter/EvidenceSessionTest.java`
+- Out of scope: new core logic, restyling anything outside the Ask tab (that was T13b), pom changes (T13b already
+  excludes `view/**` from the JaCoCo gate). Run `mvn -q install -DskipTests` at root first.
 
 ## Contract
 ```java
 final class AskPresenter {
-  AskPresenter(GroundedAnswerService svc, Role role, String captureId);
+  AskPresenter(GroundedAnswerService svc, RecordingLlmClient llm, Role role, String captureId); // svc is built on that same llm
   AskViewModel ask(String question);   // the view calls this off the FX thread
   Optional<Long> frameForCitation(String evidenceId);
 }
 record AskViewModel(String status /* OK|REJECTED|ERROR */, String rejectionText,
-                    List<ClaimLine> facts, List<ClaimLine> interpretations, List<String> insufficient, String timingText) {}
+                    List<ClaimLine> facts, List<ClaimLine> interpretations, List<String> insufficient, String timingText,
+                    // transparency (added 2026-12-13):
+                    String queryJson,            // NlQueryOutcome.rawLlmOutput (the generated query), "" if none
+                    List<String> validationIssues, // plain-language text per ValidationResult.reasons(); empty when ok
+                    List<String> resultColumns, List<List<String>> resultRows, // QueryResult, values toString'd; empty if no result
+                    String tokensText,           // "in 812 · out 164 tokens" = query + answer tokens summed
+                    boolean evidenceTruncated) {} // EvidenceBundle.truncated()
 record ClaimLine(String text, String label, List<String> evidenceIds) {}
+
+final class EvidenceSession implements AutoCloseable {
+  static EvidenceSession open(String captureId, List<PacketEvidence> rows) throws SQLException; // temp .db file, insertAll
+  String captureId();
+  SqliteEvidenceStore store();
+  void close();   // closes the store and deletes the temp file; safe to call twice
+}
 ```
+- **Role:** the Ask tab has a Viewer/Analyst selector (default Analyst). Changing it builds a new `AskPresenter` with that
+  `Role`; the constructor contract doesn't change. `FORBIDDEN_FIELD_FOR_ROLE` gets the message "The Viewer role can't
+  read packet payload fields (Info, HTTP/DNS/TLS details). Switch to Analyst or ask about addresses, ports or protocols."
+- **Session lifecycle:** each log load closes the previous `EvidenceSession` and opens a new one off the FX thread. App
+  exit closes it too (`Application.stop`).
+- **Honest LLM failures (core swallows them):** `NlQueryService` and `GroundedAnswerService` catch `LlmException` and carry on
+  with empty output. A bad API key, a rate limit or a network outage would therefore show up as "Couldn't answer: malformed
+  query", which is misleading. The UI wraps the real client, with no core change:
+  ```java
+  final class RecordingLlmClient implements LlmClient {   // package presenter
+    RecordingLlmClient(LlmClient delegate);
+    LlmResponse complete(LlmRequest req) throws LlmException; // delegates; on LlmException stores it, then rethrows
+    Optional<LlmException> lastError();   void reset();       // AskPresenter calls reset() before each ask
+  }
+  ```
+  After `explain(...)`, if `lastError()` is present, `ask` returns status **ERROR** with `rejectionText` built from
+  T13b's `UserMessages.fromException(ASK, e)` (title, what and hint), instead of REJECTED. The rest of the view model is still
+  filled, so "How this answer was produced" shows the step that got through. If validation passed but `result` is null
+  (an SQLException that core swallowed), the status is ERROR "Evidence database error".
+- **Error wording:** every ERROR and REJECTED text comes from `UserMessages` (T13b) or the RejectReason mapping above, never
+  from `e.getMessage()` directly.
 - Each `RejectReason` maps to a plain-language message.
 - CONTRADICTED / UNSUPPORTED claims are visibly marked, never hidden.
 - On log load, import into a temp evidence store (T02); `captureId` = file name.
+- `static String badgeClass(String label)` (package-private, in AskPresenter): SUPPORTED → `badge-ok`,
+  UNSUPPORTED → `badge-warn`, CONTRADICTED → `badge-error`, UNCHECKABLE/unknown/null → `badge-muted`
+  (these classes are defined in T13b's `app.css`).
+- Rejection messages are plain language with no enum names, and each ends with a next step, e.g. "Try naming a host,
+  port or protocol". T12 found that `qwen/qwen3.8-27b` rejects most real questions, so this text is what users will
+  see most often.
+
+## Look and conventions (added 2026-12-13 after the UI review; must match T13b's styling)
+- **Layout (Ask tab):** at the top, a question `TextField` (prompt "Ask about this capture — e.g. Which hosts contacted port 22?")
+  and an **Ask** button (`.button-primary`, the default button, so Enter submits). Below them, 3 example questions as
+  `Hyperlink`s that fill the field. Then a scrollable result area, and a footer with `timingText` (muted, right-aligned).
+- **Result header:** a status badge: OK → `badge-ok` "Answered", REJECTED → `badge-warn` "Couldn't answer",
+  ERROR → `badge-error` "Error". When the status is REJECTED or ERROR, `rejectionText` appears under the badge.
+- **Sections:** "Facts (n)", "Interpretations (n)", "Insufficient evidence (n)", each with a `.section-title` header.
+  An empty Interpretations or Insufficient section is hidden; an empty Facts section shows "No factual claims".
+- **Claim row:** the claim text, a label badge (`badgeClass`), then one `Hyperlink` per citation (`[E2]`). CONTRADICTED and
+  UNSUPPORTED rows also get a tinted left border (`.claim-contradicted`, `.claim-unsupported`). They stay visible and are never collapsed.
+- **Citation click:** `frameForCitation(id)` → T13b's `selectFrame(frameNo)` (switches to Packets, clears the filter if the
+  row is hidden, selects it, scrolls to it). An unknown id shows "Evidence <id> is not in this log" in the status bar.
+- **Busy state:** while a question runs, Ask and the field are disabled and a small `ProgressIndicator` shows. The question runs in a
+  daemon `Task`, so two questions never overlap. Next to the spinner, a live elapsed counter reads "Asking the model… 4 s" (1 s
+  `Timeline`), and the status bar shows the T13b busy state. After 20 s, a muted line adds "Free models can take up to a
+  minute". Loading another log while a question runs is allowed: the answer is discarded when it arrives, with the INFO
+  message "Answer discarded — a different log was loaded", rather than shown against the wrong capture.
+- **Privacy confirmation (once per app session, Analyst role only):** before the first question, ask: "Your question and
+  up to N evidence rows will be sent to <LLM host>. Rows can include packet payload such as HTTP paths, DNS names and TLS
+  server names. Continue?" Buttons: Send (default) / Cancel. Add a "Don't ask again this session" checkbox. The Viewer role
+  skips it because payload fields are blocked. The host comes from the configured client URL, never hardcoded.
+- **Outcome feedback:** OK → status bar SUCCESS "Answered in 6.2 s · 3 facts, 1 contradicted" (counts by label).
+  REJECTED → WARNING. ERROR → the result card shows it (not a modal dialog), because the user is already looking there.
+- **Disabled states (inline text instead of a per-question error):** with no log loaded, show "Load a log first". If the LLM
+  can't be built because the `NPS_LLM_*` env vars are unset, show "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL".
+- **Transparency:** a collapsed `TitledPane` "How this answer was produced" holds the role used, `queryJson` (monospace),
+  `validationIssues` as a list, the result rows in a small `TableView` (`resultColumns`/`resultRows`), and `tokensText`
+  next to `timingText` in the footer. When `evidenceTruncated` is true, a muted note above the facts says "Only the first
+  N evidence rows were given to the model". For a REJECTED outcome, this pane opens automatically so the user can see why.
+- **Text:** claim text is selectable (a read-only styled `TextField`/`Label` with a copy action), so users can paste answers into reports.
 
 ## Acceptance tests — `AskPresenterTest`
 1. OK outcome → facts and interpretations split correctly; labels carried.
 2. Rejected outcome → status REJECTED, readable reason, no claims.
 3. `frameForCitation("E2")` → frameNo of item 2; unknown ID → empty.
 4. Service throws → status ERROR, message has no stack trace.
+5. Every `RejectReason` value → a non-blank message that contains no enum constant name (parameterized over `RejectReason.values()`).
+6. `badgeClass`: each `ClaimLabel` value maps as specified; null and "FOO" → `badge-muted`.
+7. Transparency: an OK outcome fills `queryJson`, `resultColumns`/`resultRows`, and a `tokensText` summing both steps'
+   tokens; a bundle with `truncated=true` sets `evidenceTruncated`; a rejected outcome keeps `queryJson` and lists
+   `validationIssues` without enum names.
+8. A VIEWER outcome rejected with `FORBIDDEN_FIELD_FOR_ROLE` → its message mentions "Viewer" and "Analyst".
+
+`EvidenceSessionTest`
+1. `open` with 3 rows → `store().count(captureId) == 3`.
+2. `close` deletes the temp file; a second `close` doesn't throw.
+
+`AskPresenterTest` (added for honest LLM failures; use `RecordingLlmClient` around a Mockito-mocked `LlmClient` that throws; core's `ScriptedLlmClient` is test-only and not on the ui-fx classpath)
+9. The client throws `LlmException("…", 401)` → status ERROR, the text says the API key was rejected and names `NPS_LLM_API_KEY`,
+   and it never says "malformed". A 429 → ERROR with "Rate limit"; a `ConnectException` cause → "Can't reach the LLM provider".
+10. After a failing ask, a following successful ask isn't polluted (`reset()` works) → status OK.
+11. Validation ok but `result == null` → status ERROR "Evidence database error".
 
 ## Done when
-- [ ] `mvn -q test -Dtest=AskPresenterTest` green (in `src/ui-fx`)
+- [ ] `mvn -q test -Dtest=AskPresenterTest+EvidenceSessionTest` green (in `src/ui-fx`)
 - [ ] `mvn verify` in `src/ui-fx` passes the 90% JaCoCo gate
       (local JDK is 25 and ui-fx pins JaCoCo 0.8.11; if the gate errors rather than reporting low coverage,
       see the T00 Handoff and ask the user before bumping JaCoCo)
 - [ ] Manual: `mvn javafx:run`, load a sim log, ask the port-22 question, click a citation → row selected
+- [ ] Manual: switching to Viewer and asking for HTTP paths gives the role message; "How this answer was produced" shows the query and rows
+- [ ] Manual, feedback: with a wrong `NPS_LLM_API_KEY` the card says the key was rejected (not "malformed"); with the network off it says
+      "Can't reach the LLM provider"; the elapsed counter ticks; the privacy prompt appears once for Analyst and never for Viewer;
+      loading another log mid-question shows "Answer discarded"
+- [ ] Manual: a rejected question shows the amber badge and a next-step hint; a CONTRADICTED claim is visibly tinted;
+      Ask is disabled with an explanation when no log is loaded
 
 ## Context
-`src/ui-fx/PacketLogViewer.java` (grep for table setup + tab creation only), `src/ui-fx/presenter/LogPresenter.java`,
-contract section of T11.
+`src/ui-fx/PacketLogViewer.java` (grep for tab creation and `selectFrame` only), `src/ui-fx/presenter/LogPresenter.java`,
+`src/ui-fx/resources/app.css`, `src/ui-fx/presenter/UserMessages.java` (T13b), T13b's Handoff, `core.llm.{LlmClient,LlmException}`, contract section of T11, `src/core/llm/query/RejectReason.java`,
+`src/core/llm/grounding/ClaimLabel.java`, the public signatures of `SqliteEvidenceStore` (grep), and the record headers of
+`NlQueryOutcome`, `ValidationResult`, `QueryResult` and `EvidenceBundle`.
 
 ## Handoff
+- 2026-12-13 (spec-only session, nothing implemented yet): after a review of the whole UI, the user chose to (1) add the
+  "Look and conventions" section, acceptance tests 5–6 and the `badgeClass` contract here; (2) split the polish of the
+  existing viewer into T13b, which T13 now depends on; (3) exclude the JavaFX view classes from the JaCoCo gate (done in
+  T13b's pom edit). Status stays TODO.
+- 2026-12-13 (second pass, same session): after checking every core capability against the UI, added the Ask transparency
+  items (role selector, "How this answer was produced", tokens, truncation notice), `EvidenceSession` (shared with T13c/T13d),
+  and acceptance tests 7–8 plus `EvidenceSessionTest`. New follow-ups: T13c (analysis views) and T13d (demo scenarios).
+- 2026-12-13 (third pass): added `RecordingLlmClient` (core's `NlQueryService`/`GroundedAnswerService` swallow
+  `LlmException`, so without it a bad key, rate limit or outage would look like "malformed query"), the elapsed counter,
+  the once-per-session privacy confirmation for Analyst, discarding stale answers, and acceptance tests 9–11.

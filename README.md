@@ -83,7 +83,7 @@ The project has been refactored for clarity and modularity (replacing the old `n
 
 *   **`src/core/`**: Core analyzer logic (Package: `core`).
 *   **`src/tests/`**: Unit tests for the core analyzer (Package: `core`).
-*   **`src/ui-fx/`**: JavaFX Log Viewer module (Package: `processor`, `presenter`, `service`).
+*   **`src/ui-fx/`**: JavaFX Log Viewer module (Packages: `model`, `processor`, `presenter`, `service`; `view` is planned in T13).
 
 # Building & Testing
 
@@ -114,3 +114,6 @@ cd src/ui-fx
 cd src/ui-fx
 mvn clean javafx:run
 ```
+### Planned UI work
+The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics, demo scenarios) is in specs T13b, T13, T13c and T13d.
+See [src/ui-fx/README.md](src/ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a summary and its current known limitations.

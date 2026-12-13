@@ -29,6 +29,10 @@ adds the reusable tooling and a condensed checklist on top of it.
    - Then once: `bash tools/mvn.sh test` for the full root suite.
    - Compare the total test count against the previous Handoff's baseline — a drop is a regression;
      investigate before moving on. (`src/ui-fx` has its own suite; only run it if the task touches ui-fx.)
+   - ui-fx tasks (T13, T13b–T13d): first `bash tools/mvn.sh -q install -DskipTests` at root, then
+     `bash tools/mvn.sh -f src/ui-fx/pom.xml test -Dtest=<TaskTests>`, then the full ui-fx suite, then
+     `bash tools/mvn.sh -f src/ui-fx/pom.xml verify` for the 90% JaCoCo gate. Do the spec's manual
+     `javafx:run` checks only with the user, since they need a display.
 6. Close out (always, even if unfinished/blocked):
    - `bash tools/spec-status.sh T0X DONE` (or `IN_PROGRESS` / `BLOCKED`) flips `Status:` in the task's
      spec file and its row in `specs/README.md`'s index in one call.

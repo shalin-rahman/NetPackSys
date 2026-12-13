@@ -17,12 +17,19 @@ import java.util.Map;
  * Calls Groq's OpenAI-compatible chat-completions API: request is
  * {"model","messages":[{"role","content"}...],"temperature","max_tokens"}; response is
  * {"choices":[{"message":{"content"}}],"usage":{"prompt_tokens","completion_tokens"}}.
+ * For reasoning models ({@code openai/gpt-oss-*}), also sends {@code "reasoning_effort":"low"} so
+ * hidden reasoning tokens don't consume the whole {@code max_tokens} budget.
+ * On HTTP 429 (rate limited), retries up to {@link #MAX_ATTEMPTS} times, sleeping for the response's
+ * {@code Retry-After} header (seconds; {@link #DEFAULT_RETRY_AFTER_SECONDS} if absent/unparsable)
+ * between attempts, since Groq's free tier caps requests per minute per model.
  */
 public final class GroqLlmClient implements LlmClient {
 
     private static final String DEFAULT_URL = "https://api.groq.com/openai/v1/chat/completions";
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
+    private static final int MAX_ATTEMPTS = 5;
+    private static final int DEFAULT_RETRY_AFTER_SECONDS = 2;
 
     private final String url;
     private final String model;
@@ -59,6 +66,18 @@ public final class GroqLlmClient implements LlmClient {
         return s == null || s.isBlank();
     }
 
+    private static long retryAfterSeconds(HttpResponse<String> response) {
+        return response.headers().firstValue("Retry-After")
+                .map(value -> {
+                    try {
+                        return Long.parseLong(value.trim());
+                    } catch (NumberFormatException e) {
+                        return (long) DEFAULT_RETRY_AFTER_SECONDS;
+                    }
+                })
+                .orElse((long) DEFAULT_RETRY_AFTER_SECONDS);
+    }
+
     @Override
     public LlmResponse complete(LlmRequest req) throws LlmException {
         try {
@@ -74,6 +93,9 @@ public final class GroqLlmClient implements LlmClient {
             body.put("messages", List.of(systemMessage, userMessage));
             body.put("temperature", req.temperature());
             body.put("max_tokens", req.maxTokens());
+            if (model.startsWith("openai/gpt-oss")) {
+                body.put("reasoning_effort", "low");
+            }
             String json = MAPPER.writeValueAsString(body);
 
             HttpRequest httpRequest = HttpRequest.newBuilder()
@@ -85,7 +107,14 @@ public final class GroqLlmClient implements LlmClient {
                     .build();
 
             long start = System.nanoTime();
-            HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = null;
+            for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 429 || attempt == MAX_ATTEMPTS) {
+                    break;
+                }
+                Thread.sleep(retryAfterSeconds(response) * 1000L);
+            }
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
 
             if (response.statusCode() / 100 != 2) {

@@ -1,0 +1,37 @@
+# NetPackSys LLM configuration. Copy to llm.properties (git-ignored) or point NPS_LLM_CONFIG at a copy.
+# Every setting can also be set as an env var, which overrides this file:
+#   NPS_LLM_PROVIDER, NPS_LLM_URL, NPS_LLM_MODEL, NPS_LLM_API_KEY,
+#   NPS_LLM_TIMEOUT_SECONDS, NPS_LLM_MAX_ATTEMPTS, NPS_LLM_REASONING_EFFORT
+# Never put an API key in this file: name the env var that holds it with api_key_env.
+
+# GROQ | OPENAI | OPENROUTER | OPENAI_COMPATIBLE | ANTHROPIC | GEMINI   (default GROQ)
+provider=GROQ
+
+# Required. Examples per provider:
+#   GROQ               qwen/qwen3.8-27b, openai/gpt-oss-120b
+#   OPENAI             gpt-5-mini
+#   OPENROUTER         <vendor>/<model>
+#   OPENAI_COMPATIBLE  llama3.1   (Ollama), or whatever your local server serves
+#   ANTHROPIC          claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5
+#   GEMINI             gemini-2.5-flash
+model=qwen/qwen3.8-27b
+
+# Optional; defaults to the provider's endpoint. Required for OPENAI_COMPATIBLE, e.g. Ollama:
+#   url=http://localhost:11434/v1/chat/completions
+# For GEMINI, {model} is replaced by the model above.
+#url=
+
+# Env var holding the key. Default: NPS_LLM_API_KEY, then the provider's standard variable
+# (GROQ_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY).
+# OPENAI_COMPATIBLE may run without a key.
+#api_key_env=GROQ_API_KEY
+
+# Per-request timeout in seconds (default 60).
+#timeout_seconds=60
+
+# Total attempts when the provider answers 429/503/529, honoring Retry-After (default 5).
+#max_attempts=5
+
+# low | medium | high | none. Sent as reasoning_effort (OpenAI-compatible) or output_config.effort
+# (Anthropic); ignored by Gemini. Default: low for Groq openai/gpt-oss-* models, otherwise not sent.
+#reasoning_effort=low
