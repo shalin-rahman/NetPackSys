@@ -11,6 +11,14 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - `mvn verify` in `src/ui-fx` enforces 90% JaCoCo line coverage per package.
 - Live capture needs Admin + Npcap; use interface `sim` / "Simulation Mode" otherwise.
 
+## Local toolchain (Windows)
+- Temurin JDK 25 (compiles to Java 21 via `<release>21</release>`) and Maven 3.9.16 (`%USERPROFILE%\tools`),
+  both on the user PATH. Agent shells can start with a stale PATH, so in PowerShell prefix commands with
+  `$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User');`
+- There is no Python; use PowerShell, sed or the Edit tool for scripted edits.
+- Expected test noise (not failures): SLF4J NOP warning, sqlite native-access warning, JaCoCo
+  instrumentation errors on JDK classes in ui-fx.
+
 ## Contracts that span both projects
 - Log format: `core/formatter/TabRowPacketFormatter` writes it; `ui-fx/processor/TableLogProcessor` parses it.
   Change both together and keep `TableLogProcessor` tolerant of older logs.

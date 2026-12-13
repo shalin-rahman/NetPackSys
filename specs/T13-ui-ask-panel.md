@@ -34,6 +34,8 @@ record ClaimLine(String text, String label, List<String> evidenceIds) {}
 ## Done when
 - [ ] `mvn -q test -Dtest=AskPresenterTest` green (in `src/ui-fx`)
 - [ ] `mvn verify` in `src/ui-fx` passes the 90% JaCoCo gate
+      (local JDK is 25 and ui-fx pins JaCoCo 0.8.11; if the gate errors rather than reporting low coverage,
+      see the T00 Handoff and ask the user before bumping JaCoCo)
 - [ ] Manual: `mvn javafx:run`, load a sim log, ask the port-22 question, click a citation → row selected
 
 ## Context

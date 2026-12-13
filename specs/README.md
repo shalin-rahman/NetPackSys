@@ -16,6 +16,9 @@ One file = one task = one Claude Code session. A task is **done** only when its
 3. **Tests first.** Write the *Acceptance tests* exactly as specified, run them, confirm they fail
    (compile failure counts), then implement until green.
 4. **Verify narrow → wide.** `mvn -q test -Dtest=<TaskTests>` until green, then full `mvn -q test` once.
+   Keep output small: show only failures/summary (e.g. pipe through `Select-String "Tests run:|FAIL|ERROR|BUILD"`).
+   On failure, read the failing assertion from console output; `target/` is off-limits.
+   Compare totals to the previous Handoff's baseline (root 64, ui-fx 26 after T00); a drop = regression.
 5. **Stay in scope.** Touch only files under *Scope*. If something else is needed, stop and add a
    new task file (`T0Xb-...md`) instead of growing this one.
 6. **Close out — always update before the session ends (≤ 10 lines):** in the task spec set `Status`
@@ -44,7 +47,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 
 | ID | Task | Depends | RQ | Size | Status |
 |----|------|---------|----|------|--------|
-| T00 | Toolchain + dependencies baseline | – | – | S | TODO |
+| T00 | Toolchain + dependencies baseline | – | – | S | DONE |
 | T01 | Evidence store (SQLite, read-only access) | T00 | 1,2 | M | TODO |
 | T02 | Tab-row log importer | T01 | 1,2 | M | TODO |
 | T03 | Seeded scenario datasets | T01 | 1,2 | M | TODO |
@@ -75,7 +78,12 @@ src/tests/core/...         mirrors the above
 ```
 
 ## Global rules (apply to every task)
-- Java 21, JUnit 5, no new framework beyond sqlite-jdbc + jackson-databind (added in T00).
+- Java 21 language level, JUnit 5. Dependencies are fixed: sqlite-jdbc 3.55.0.0 + jackson-databind 2.23.1
+  (added in T00). Don't add or bump any dependency; if one seems needed, write a `T0Xb` spec instead.
+- Contract first: implement exactly the signatures in the spec's *Contract*, with no extra public API,
+  options or abstractions. Anything the spec leaves open: pick the simplest option and record it in Handoff.
+- Source code goes in `src/core/...`, tests in `src/tests/core/...` (same package). The root pom already
+  compiles both, so no pom edits are needed for new packages.
 - No SQL string concatenation with user/LLM text — `PreparedStatement` parameters only.
 - Packet-derived strings (HTTP Path, DNS Query, SNI, Info) are **untrusted data**.
 - Unit tests never call a real LLM or the network; use `ScriptedLlmClient`.
