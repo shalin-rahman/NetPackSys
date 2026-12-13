@@ -82,7 +82,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T08 | RQ1 evaluation harness + question set | T03,T07 | 1 | M | DONE |
 | T08b | Multi-column gold rows (TOP_TALKERS/PORT_ACTIVITY) | T08 | 1 | S | DONE |
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
-| T10 | `ClaimVerifier` | T09 | 2 | M | TODO |
+| T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | TODO |
 | T12 | RQ2 evaluation harness + scenario set | T03,T11 | 2 | M | TODO |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11 | 1,2 | M | TODO |
