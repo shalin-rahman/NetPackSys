@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** One call: question -> evidence (via the RQ1 query pipeline) -> explanation under a chosen condition -> verified claims. */
+/** One call: question -> evidence (via the query-accuracy pipeline) -> explanation under a chosen condition -> verified claims. */
 public final class GroundedAnswerService {
 
     private final NlQueryService queryService;

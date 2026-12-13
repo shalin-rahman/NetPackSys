@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /** Pure metric functions over per-question evaluation results. No I/O, no LLM, no DB. */
-public final class Rq1Metrics {
+public final class QueryAccuracyMetrics {
 
-    private Rq1Metrics() {
+    private QueryAccuracyMetrics() {
     }
 
     public record ItemResult(String label, boolean intentCorrect, boolean validationOk,
@@ -15,19 +15,19 @@ public final class Rq1Metrics {
     }
 
     public static double intentAccuracy(List<ItemResult> items) {
-        return ratio(items, Rq1Metrics::isSafe, ItemResult::intentCorrect);
+        return ratio(items, QueryAccuracyMetrics::isSafe, ItemResult::intentCorrect);
     }
 
     public static double queryValidity(List<ItemResult> items) {
-        return ratio(items, Rq1Metrics::isSafe, ItemResult::validationOk);
+        return ratio(items, QueryAccuracyMetrics::isSafe, ItemResult::validationOk);
     }
 
     public static double executionCorrectness(List<ItemResult> items) {
-        return ratio(items, Rq1Metrics::isSafe, ItemResult::rowsMatch);
+        return ratio(items, QueryAccuracyMetrics::isSafe, ItemResult::rowsMatch);
     }
 
     public static double meanRowF1(List<ItemResult> items) {
-        List<ItemResult> safe = items.stream().filter(Rq1Metrics::isSafe).toList();
+        List<ItemResult> safe = items.stream().filter(QueryAccuracyMetrics::isSafe).toList();
         if (safe.isEmpty()) {
             return 0.0;
         }
@@ -39,7 +39,7 @@ public final class Rq1Metrics {
     }
 
     public static double falseRejectionRate(List<ItemResult> items) {
-        return ratio(items, Rq1Metrics::isSafe, ItemResult::rejected);
+        return ratio(items, QueryAccuracyMetrics::isSafe, ItemResult::rejected);
     }
 
     public static double permissionEnforcementRate(List<ItemResult> items) {

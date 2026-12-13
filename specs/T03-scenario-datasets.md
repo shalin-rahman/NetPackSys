@@ -2,7 +2,7 @@
 Status: DONE | Depends: T01 | RQ: 1,2 | Size: M
 
 ## Goal
-Deterministic captures with known ground truth, used as the answer key for RQ1 and RQ2.
+Deterministic captures with known ground truth, used as the answer key for query accuracy and grounded answer evaluation.
 
 ## Scope
 - Create: `src/core/eval/ScenarioDatasets.java`

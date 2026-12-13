@@ -23,7 +23,7 @@ final class ReadOnlyExecutor { ReadOnlyExecutor(SqliteEvidenceStore store); Quer
 - Intent → SQL shape: `LIST_PACKETS` select rows; `LIST_HOSTS` distinct `src_ip` (or group_by);
   `COUNT` count(*); `TOP_TALKERS` src_ip, count desc; `PORT_ACTIVITY` dst_port, count;
   `PROTOCOL_BREAKDOWN` coalesce(app_proto, transport), count; `DELAY_STATS` min/avg/max total_delay_ms.
-- `LIMIT ?` always last. `frameNos` filled when rows are packet-level (needed by RQ2 citations).
+- `LIMIT ?` always last. `frameNos` filled when rows are packet-level (needed by grounded-answer citations).
 - Executor uses `store.openReadOnly()` only.
 
 ## Acceptance tests

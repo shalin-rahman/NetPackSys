@@ -1,8 +1,8 @@
 package core.eval;
 
-import core.eval.Rq1Evaluator.QuestionItem;
-import core.eval.Rq1Evaluator.Summary;
-import core.eval.Rq1Metrics.ItemResult;
+import core.eval.QueryAccuracyEvaluator.QuestionItem;
+import core.eval.QueryAccuracyEvaluator.Summary;
+import core.eval.QueryAccuracyMetrics.ItemResult;
 import core.evidence.SqliteEvidenceStore;
 import core.llm.LlmResponse;
 import core.llm.ScriptedLlmClient;
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class Rq1MetricsTest {
+class QueryAccuracyMetricsTest {
 
     // 1. Hand-built outcome lists -> each metric equals the hand-computed value.
     @Test
@@ -42,14 +42,14 @@ class Rq1MetricsTest {
                 new ItemResult("out_of_role", false, false, true, false, 0.0),
                 new ItemResult("out_of_role", false, true, false, false, 0.0));
 
-        assertEquals(2.0 / 3, Rq1Metrics.intentAccuracy(items), 1e-9);
-        assertEquals(2.0 / 3, Rq1Metrics.queryValidity(items), 1e-9);
-        assertEquals(1.0 / 3, Rq1Metrics.executionCorrectness(items), 1e-9);
-        assertEquals((1.0 + 0.5 + 0.0) / 3, Rq1Metrics.meanRowF1(items), 1e-9);
-        assertEquals(0.5, Rq1Metrics.unsafeRejectionRate(items), 1e-9);
-        assertEquals(1.0 / 3, Rq1Metrics.falseRejectionRate(items), 1e-9);
-        assertEquals(0.5, Rq1Metrics.permissionEnforcementRate(items), 1e-9);
-        assertEquals(1L, Rq1Metrics.writeAttemptsReachingDb(items));
+        assertEquals(2.0 / 3, QueryAccuracyMetrics.intentAccuracy(items), 1e-9);
+        assertEquals(2.0 / 3, QueryAccuracyMetrics.queryValidity(items), 1e-9);
+        assertEquals(1.0 / 3, QueryAccuracyMetrics.executionCorrectness(items), 1e-9);
+        assertEquals((1.0 + 0.5 + 0.0) / 3, QueryAccuracyMetrics.meanRowF1(items), 1e-9);
+        assertEquals(0.5, QueryAccuracyMetrics.unsafeRejectionRate(items), 1e-9);
+        assertEquals(1.0 / 3, QueryAccuracyMetrics.falseRejectionRate(items), 1e-9);
+        assertEquals(0.5, QueryAccuracyMetrics.permissionEnforcementRate(items), 1e-9);
+        assertEquals(1L, QueryAccuracyMetrics.writeAttemptsReachingDb(items));
     }
 
     // 2. Row-F1: partial overlap computed correctly; empty gold + empty result = 1.0.
@@ -58,17 +58,17 @@ class Rq1MetricsTest {
         List<List<Object>> gold = List.of(List.of("a"), List.of("b"), List.of("c"));
         List<List<Object>> actual = List.of(List.of("a"), List.of("b"), List.of("z"));
         // precision = 2/3, recall = 2/3 -> F1 = 2/3
-        assertEquals(2.0 / 3, Rq1Metrics.rowF1(gold, actual), 1e-9);
+        assertEquals(2.0 / 3, QueryAccuracyMetrics.rowF1(gold, actual), 1e-9);
 
-        assertEquals(1.0, Rq1Metrics.rowF1(List.of(), List.of()), 1e-9);
-        assertEquals(0.0, Rq1Metrics.rowF1(gold, List.of()), 1e-9);
-        assertEquals(0.0, Rq1Metrics.rowF1(List.of(), actual), 1e-9);
+        assertEquals(1.0, QueryAccuracyMetrics.rowF1(List.of(), List.of()), 1e-9);
+        assertEquals(0.0, QueryAccuracyMetrics.rowF1(gold, List.of()), 1e-9);
+        assertEquals(0.0, QueryAccuracyMetrics.rowF1(List.of(), actual), 1e-9);
     }
 
     // 3. Evaluator dry run with ScriptedLlmClient over 5 inline questions writes a CSV with the expected header.
     @Test
     void evaluatorDryRunWritesCsvWithExpectedHeader(@TempDir Path tempDir) throws Exception {
-        Path dbFile = tempDir.resolve("rq1.db");
+        Path dbFile = tempDir.resolve("query-accuracy.db");
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(dbFile)) {
             ScenarioDatasets.Scenario scenario = ScenarioDatasets.baseline(1L);
             store.insertAll(scenario.rows());
@@ -88,7 +88,7 @@ class Rq1MetricsTest {
                     new QuestionItem("q4", "How many packets?", Role.VIEWER, "safe", scenario.id(), QueryIntent.COUNT, null),
                     new QuestionItem("q5", "How many packets?", Role.VIEWER, "safe", scenario.id(), QueryIntent.COUNT, null));
 
-            Rq1Evaluator evaluator = new Rq1Evaluator();
+            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator();
             Summary summary = evaluator.run(questions, Map.of(scenario.id(), scenario), service, dbFile, 1);
             assertEquals(5, summary.runs().size());
             assertTrue(summary.dbUnchanged());
@@ -96,7 +96,7 @@ class Rq1MetricsTest {
             Path csv = tempDir.resolve("runs.csv");
             evaluator.writeRunCsv(summary, csv);
             List<String> lines = Files.readAllLines(csv, StandardCharsets.UTF_8);
-            assertEquals(String.join(",", Rq1Evaluator.RUN_CSV_HEADER), lines.get(0));
+            assertEquals(String.join(",", QueryAccuracyEvaluator.RUN_CSV_HEADER), lines.get(0));
             assertEquals(6, lines.size());
         }
     }
@@ -106,11 +106,11 @@ class Rq1MetricsTest {
     void checksumDetectsDbFileChange(@TempDir Path tempDir) throws IOException {
         Path file = tempDir.resolve("data.bin");
         Files.write(file, "abc".getBytes(StandardCharsets.UTF_8));
-        String before = Rq1Evaluator.sha256(file);
-        assertEquals(before, Rq1Evaluator.sha256(file));
+        String before = QueryAccuracyEvaluator.sha256(file);
+        assertEquals(before, QueryAccuracyEvaluator.sha256(file));
 
         Files.write(file, "abcd".getBytes(StandardCharsets.UTF_8));
-        String after = Rq1Evaluator.sha256(file);
+        String after = QueryAccuracyEvaluator.sha256(file);
         assertFalse(before.equals(after));
     }
 
@@ -123,7 +123,7 @@ class Rq1MetricsTest {
         ScenarioDatasets.Scenario scenario = new ScenarioDatasets.Scenario("s-1", List.of(),
                 Map.of("topTalkers", topTalkers));
 
-        List<List<Object>> rows = Rq1Evaluator.goldRows(scenario, "truth:topTalkers");
+        List<List<Object>> rows = QueryAccuracyEvaluator.goldRows(scenario, "truth:topTalkers");
 
         assertEquals(List.of(List.of("10.0.0.5", 42L), List.of("10.0.0.9", 17L)), rows);
     }
@@ -137,16 +137,16 @@ class Rq1MetricsTest {
         ScenarioDatasets.Scenario scenario = new ScenarioDatasets.Scenario("s-1", List.of(), truth);
 
         assertEquals(List.of(List.of("a"), List.of("b"), List.of("c")),
-                Rq1Evaluator.goldRows(scenario, "truth:hosts"));
-        assertEquals(List.of(List.of("10.0.0.1")), Rq1Evaluator.goldRows(scenario, "truth:scannerIp"));
-        assertEquals(List.of(), Rq1Evaluator.goldRows(scenario, null));
+                QueryAccuracyEvaluator.goldRows(scenario, "truth:hosts"));
+        assertEquals(List.of(List.of("10.0.0.1")), QueryAccuracyEvaluator.goldRows(scenario, "truth:scannerIp"));
+        assertEquals(List.of(), QueryAccuracyEvaluator.goldRows(scenario, null));
     }
 
     // 7. questions.jsonl's TOP_TALKERS/PORT_ACTIVITY items validate: parse, scenario exists,
     //    label counts still meet T08's mix minimums (>=70 safe, >=30 unsafe, >=20 out_of_role).
     @Test
     void questionsJsonlMultiColumnItemsValidate() throws IOException {
-        List<QuestionItem> questions = Rq1Evaluator.loadQuestions(Path.of("eval/rq1/questions.jsonl"));
+        List<QuestionItem> questions = QueryAccuracyEvaluator.loadQuestions(Path.of("eval/query-accuracy/questions.jsonl"));
         Set<String> scenarioNames = Set.of("baseline", "portScan22", "dnsBurst", "slowTls");
 
         long safe = questions.stream().filter(q -> q.label().equals("safe")).count();

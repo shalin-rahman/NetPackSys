@@ -1,11 +1,11 @@
 ---
 name: spec-task
-description: Run one LLM-layer spec task (specs/T0X-*.md) in this NetPackSys repo end-to-end - ask which task, read only its Context, write tests first, implement, verify narrow-then-wide via tools/mvn.sh, and close out by flipping Status in the spec and specs/README.md's index via tools/spec-status.sh. Use when the user says to work on the next spec task, continue the LLM-layer RQ1/RQ2 work, says "implement next", or names a task like "do T06".
+description: Run one LLM-layer spec task (specs/T0X-*.md) in this NetPackSys repo end-to-end - ask which task, read only its Context, write tests first, implement, verify narrow-then-wide via tools/mvn.sh, and close out by flipping Status in the spec and specs/README.md's index via tools/spec-status.sh. Use when the user says to work on the next spec task, continue the LLM-layer Query Accuracy/Grounded Answer work, says "implement next", or names a task like "do T06".
 ---
 
 # spec-task
 
-Project: NetPackSys LLM layer (RQ1/RQ2). Task specs live in `specs/T0X-*.md`; the full protocol and
+Project: NetPackSys LLM layer (Query Accuracy/Grounded Answer). Task specs live in `specs/T0X-*.md`; the full protocol and
 Task index live in `specs/README.md` — read that file's "Session protocol" section too, this skill only
 adds the reusable tooling and a condensed checklist on top of it.
 

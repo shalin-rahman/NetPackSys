@@ -134,7 +134,7 @@ section, for `portScan22`'s shape and truth keys).
   it; using the detection-time wall clock rather than deriving it from the evidence rows' timestamps
   was the simplest reading.
 - Root `mvn test`: 129/129, 0 failures. T14 itself added exactly 11 tests (5+3+3) on top of the 116
-  baseline confirmed right after T04b; the extra 2 come from `Rq1MetricsTest`/`Rq1Evaluator.java`
+  baseline confirmed right after T04b; the extra 2 come from `QueryAccuracyMetricsTest`/`QueryAccuracyEvaluator.java`
   (`git status` shows both modified outside this session's own edits — a concurrent session is working
   on `T08b` in parallel, see T04b's Handoff note about the same thing happening during that task). Not
   this spec's scope; flagging only so the arithmetic isn't confusing to the next reader.

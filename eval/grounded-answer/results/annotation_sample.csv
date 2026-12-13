@@ -1,0 +1,12 @@
+case_id,scenario,condition,repetition,claim_text,annotator1_label,annotator2_label,annotator1_fact_interp_correct,annotator2_fact_interp_correct,insufficient_evidence_flag
+c001,baseline,A_UNGROUNDED,0,"Based on the information provided, it is **not possible** to determine which specific protocols appear in the network capture.",,,,,
+c001,baseline,A_UNGROUNDED,0,"The prompt explicitly states:
+1.",,,,,
+c001,baseline,A_UNGROUNDED,0,"**""no packet evidence has been provided for this question.""**
+2.",,,,,
+c001,baseline,A_UNGROUNDED,0,"The capture details are summarized as `baseline-42 (3 matching record(s), not shown)`, meaning the actual packet data, headers, or protocol fields are not visible.",,,,,
+c001,baseline,A_UNGROUNDED,0,"Without access to the actual packet contents (such as IP headers, TCP/UDP ports, or application-layer data), I cannot identify the protocols (e.g., HTTP, DNS, SSH, ICMP) present in the capture.",,,,,
+c001,baseline,A_UNGROUNDED,0,"If you can provide the actual packet data, a summary of the protocols observed, or the specific fields from the capture, I would be happy to help analyze them.",,,,,
+c001,baseline,C_GROUNDED,0,HTTP appears in the network capture with a count of 170.,,,,,
+c001,baseline,C_GROUNDED,0,TLS appears in the network capture with a count of 165.,,,,,
+c001,baseline,C_GROUNDED,0,DNS appears in the network capture with a count of 165.,,,,,

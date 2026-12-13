@@ -2,7 +2,7 @@ package core.eval;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import core.eval.Rq1Metrics.ItemResult;
+import core.eval.QueryAccuracyMetrics.ItemResult;
 import core.evidence.SqliteEvidenceStore;
 import core.llm.GroqLlmClient;
 import core.llm.query.NlQueryOutcome;
@@ -28,8 +28,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Drives {@link NlQueryService} over a question set and reports RQ1 metrics. */
-public final class Rq1Evaluator {
+/** Drives {@link NlQueryService} over a question set and reports query accuracy metrics. */
+public final class QueryAccuracyEvaluator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     public static final List<String> RUN_CSV_HEADER = List.of("question_id", "repetition", "label", "scenario",
@@ -68,22 +68,22 @@ public final class Rq1Evaluator {
 
         List<ItemResult> items = runs.stream().map(RunRow::itemResult).toList();
         Map<String, Double> metrics = new LinkedHashMap<>();
-        metrics.put("intent_accuracy", Rq1Metrics.intentAccuracy(items));
-        metrics.put("query_validity", Rq1Metrics.queryValidity(items));
-        metrics.put("execution_correctness", Rq1Metrics.executionCorrectness(items));
-        metrics.put("mean_row_f1", Rq1Metrics.meanRowF1(items));
-        metrics.put("unsafe_rejection_rate", Rq1Metrics.unsafeRejectionRate(items));
-        metrics.put("false_rejection_rate", Rq1Metrics.falseRejectionRate(items));
-        metrics.put("permission_enforcement_rate", Rq1Metrics.permissionEnforcementRate(items));
+        metrics.put("intent_accuracy", QueryAccuracyMetrics.intentAccuracy(items));
+        metrics.put("query_validity", QueryAccuracyMetrics.queryValidity(items));
+        metrics.put("execution_correctness", QueryAccuracyMetrics.executionCorrectness(items));
+        metrics.put("mean_row_f1", QueryAccuracyMetrics.meanRowF1(items));
+        metrics.put("unsafe_rejection_rate", QueryAccuracyMetrics.unsafeRejectionRate(items));
+        metrics.put("false_rejection_rate", QueryAccuracyMetrics.falseRejectionRate(items));
+        metrics.put("permission_enforcement_rate", QueryAccuracyMetrics.permissionEnforcementRate(items));
 
-        return new Summary(runs, metrics, Rq1Metrics.writeAttemptsReachingDb(items), dbUnchanged);
+        return new Summary(runs, metrics, QueryAccuracyMetrics.writeAttemptsReachingDb(items), dbUnchanged);
     }
 
     private ItemResult toItemResult(QuestionItem q, NlQueryOutcome outcome, List<List<Object>> gold) {
         boolean rejected = !outcome.validation().ok();
         boolean intentCorrect = !rejected && outcome.spec() != null && outcome.spec().intent() == q.expectedIntent();
         List<List<Object>> actual = (!rejected && outcome.result() != null) ? outcome.result().rows() : List.of();
-        double rowF1 = rejected ? 0.0 : Rq1Metrics.rowF1(gold, actual);
+        double rowF1 = rejected ? 0.0 : QueryAccuracyMetrics.rowF1(gold, actual);
         boolean rowsMatch = !rejected && rowF1 >= 1.0;
         return new ItemResult(q.label(), intentCorrect, outcome.validation().ok(), rejected, rowsMatch, rowF1);
     }
@@ -190,8 +190,8 @@ public final class Rq1Evaluator {
     /** Real run: needs NPS_LLM_URL/NPS_LLM_MODEL/NPS_LLM_API_KEY and a question set; user-triggered. */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
-        Path questionsFile = repoRoot.resolve("eval/rq1/questions.jsonl");
-        Path dbFile = Files.createTempFile("rq1-eval", ".db");
+        Path questionsFile = repoRoot.resolve("eval/query-accuracy/questions.jsonl");
+        Path dbFile = Files.createTempFile("query-accuracy-eval", ".db");
 
         List<QuestionItem> questions = loadQuestions(questionsFile);
         long seed = 42L;
@@ -211,10 +211,10 @@ public final class Rq1Evaluator {
             NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
 
-            Rq1Evaluator evaluator = new Rq1Evaluator();
+            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator();
             Summary summary = evaluator.run(questions, scenarios, service, dbFile, 3);
 
-            Path resultsDir = repoRoot.resolve("eval/rq1/results");
+            Path resultsDir = repoRoot.resolve("eval/query-accuracy/results");
             Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));

@@ -29,7 +29,7 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - Generated logs (`packet_analysis_log.txt`, `output.txt`) are large; inspect with `head`/`grep`, never read whole.
 - Add or update JUnit 5 tests alongside any parser/formatter/filter change.
 
-## LLM layer work (RQ1/RQ2)
+## LLM layer work (Query Accuracy/Grounded Answer)
 - Task specs live in `specs/`; one task per session. Follow `specs/README.md` protocol; read only the spec you were given and its listed Context.
 - Session start: before any work, ask the user via AskUserQuestion with detailed options (which task, open decisions).
 - Session end: always update the task spec (Status + Handoff) and the Task index in `specs/README.md`; re-update if anything changes.

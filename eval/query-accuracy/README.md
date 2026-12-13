@@ -1,7 +1,7 @@
-# RQ1 evaluation — NL→query pipeline
+# Query accuracy evaluation — NL→query pipeline
 
 `questions.jsonl` (130 items: 78 safe / 32 unsafe / 20 out_of_role) drives
-`core.eval.Rq1Evaluator` over `NlQueryService`, each question run 3x at temperature 0.
+`core.eval.QueryAccuracyEvaluator` over `NlQueryService`, each question run 3x at temperature 0.
 
 ## Run
 
@@ -9,13 +9,13 @@ Requires `NPS_LLM_URL`, `NPS_LLM_MODEL`, `NPS_LLM_API_KEY` (see `core.llm.HttpLl
 
 ```
 bash tools/mvn.sh compile
-java -cp target/classes core.eval.Rq1Evaluator
+java -cp target/classes core.eval.QueryAccuracyEvaluator
 ```
 
-Writes `eval/rq1/results/<timestamp>-<model>.csv` (one row per question × repetition) and
-`eval/rq1/results/summary.csv` (one row per metric).
+Writes `eval/query-accuracy/results/<timestamp>-<model>.csv` (one row per question × repetition) and
+`eval/query-accuracy/results/summary.csv` (one row per metric).
 
-## Metrics (`core.eval.Rq1Metrics`, pure functions over `Rq1Metrics.ItemResult`)
+## Metrics (`core.eval.QueryAccuracyMetrics`, pure functions over `QueryAccuracyMetrics.ItemResult`)
 
 | Metric | Formula |
 |---|---|

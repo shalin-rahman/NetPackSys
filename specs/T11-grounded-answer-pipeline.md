@@ -2,7 +2,7 @@
 Status: DONE | Depends: T04, T09, T10 | RQ: 2 | Size: M
 
 ## Goal
-One service call: question → evidence (via RQ1 pipeline) → explanation under a chosen condition → verified claims.
+One service call: question → evidence (via the query-accuracy pipeline) → explanation under a chosen condition → verified claims.
 
 ## Scope
 - Create: `src/core/llm/grounding/GroundedAnswerService.java`, `ExplanationOutcome.java`
@@ -75,7 +75,7 @@ Contract sections of T07, T09, T10.
 - Tests: `GroundedAnswerServiceTest` 5/5 (spec's 5 cases 1:1) after that one fix; no other fix cycle needed.
 - Root `mvn test`: 151/151 (baseline 146 after T10, +5 new here), 0 failures, no regressions.
 - Deviations from Contract: none to the listed record/class shapes or constructor/method signatures.
-- Open for T12/T13: `Rq2Evaluator` (T12) and the UI "Ask" panel (T13) are the first real callers of
+- Open for T12/T13: `GroundedAnswerEvaluator` (T12) and the UI "Ask" panel (T13) are the first real callers of
   `GroundedAnswerService.explain()` end-to-end against a real `LlmClient` (this task's tests all use
   `ScriptedLlmClient`). T12 should decide how it wants to batch conditions A/B/C per scenario question
   (one `explain()` call per condition, same question/captureId) and how it persists `ExplanationOutcome`

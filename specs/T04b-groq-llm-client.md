@@ -9,7 +9,7 @@ unimplemented wire format.
 ## Scope
 - Create: `src/core/llm/GroqLlmClient.java`
 - Create tests: `src/tests/core/llm/GroqLlmClientTest.java`
-- Modify: `src/core/eval/Rq1Evaluator.java` — swap `new HttpLlmClient()` for `new GroqLlmClient()` in `main()`
+- Modify: `src/core/eval/QueryAccuracyEvaluator.java` — swap `new HttpLlmClient()` for `new GroqLlmClient()` in `main()`
   (one line; `HttpLlmClient` itself is untouched, kept for its own tests/possible future provider)
 - Out of scope: changing `LlmClient`/`LlmRequest`/`LlmResponse` contracts; streaming; retries/backoff.
 
@@ -45,7 +45,7 @@ unimplemented wire format.
 
 ## Done when
 - [x] `mvn -q test -Dtest=GroqLlmClientTest` green; `mvn -q test` green, no regressions vs. T08's baseline (112)
-- [x] `Rq1Evaluator.main()` constructs `GroqLlmClient` instead of `HttpLlmClient`
+- [x] `QueryAccuracyEvaluator.main()` constructs `GroqLlmClient` instead of `HttpLlmClient`
 - [x] One real run against Groq completed, `summary.csv` saved under `eval/rq1/results/` (ran 2026-12-13
       with `NPS_LLM_MODEL=qwen/qwen3.8-27b`) — this closes out T08's outstanding "Done when" item too.
 
@@ -65,7 +65,7 @@ LlmResponse,LlmException}.java`, T08's Handoff (why a real provider is needed no
   `https://api.groq.com/openai/v1/chat/completions` when the env var is unset/blank (the 3-arg test
   constructor still requires a non-blank url, since tests always point it at a local `HttpServer`).
   `NPS_LLM_MODEL`/`NPS_LLM_API_KEY` remain required, same as `HttpLlmClient`.
-- `Rq1Evaluator.java`: changed the one import + one constructor call (`HttpLlmClient` → `GroqLlmClient`)
+- `QueryAccuracyEvaluator.java`: changed the one import + one constructor call (`HttpLlmClient` → `GroqLlmClient`)
   in `main()`; no other changes to that file.
 - Tests: `GroqLlmClientTest` 4/4 (success populates fields, 500 → `LlmException` status, missing key →
   `IllegalStateException` not leaking it, request body has the OpenAI messages/role shape + model/temp/
@@ -77,10 +77,10 @@ LlmResponse,LlmException}.java`, T08's Handoff (why a real provider is needed no
   `qwen/qwen3.8-27b`, which answers directly in `content` with no hidden-reasoning token overhead
   (unlike Groq's `openai/gpt-oss-*` models, which need `reasoning_effort:"low"` or they burn the whole
   512-token budget on chain-of-thought before any JSON — see [[groq-llm-env-config]] for the full note).
-  Ran via `mvn org.codehaus.mojo:exec-maven-plugin:3.1.1:java -Dexec.mainClass=core.eval.Rq1Evaluator
+  Ran via `mvn org.codehaus.mojo:exec-maven-plugin:3.1.1:java -Dexec.mainClass=core.eval.QueryAccuracyEvaluator
   -Dexec.classpathScope=compile` (invoked ad hoc by full coordinates, no pom change — stays outside this
   spec's Scope).
-- Bug found and fixed during this run (in `Rq1Evaluator.java`, same file T04b already touches): `main()`
+- Bug found and fixed during this run (in `QueryAccuracyEvaluator.java`, same file T04b already touches): `main()`
   built the per-run CSV filename as `<timestamp>-<NPS_LLM_MODEL>.csv` verbatim; Groq model ids contain
   `/` (e.g. `qwen/qwen3.8-27b`), which `Files.write` read as a non-existent subdirectory and threw.
   Fixed by sanitizing the model name (`replaceAll("[^a-zA-Z0-9._-]", "_")`) before building the path.
@@ -94,11 +94,11 @@ LlmResponse,LlmException}.java`, T08's Handoff (why a real provider is needed no
   reached the DB, DB hash unchanged) — the pipeline's guardrails work. But `false_rejection_rate=0.97`
   means this free 27B-class model's JSON output almost never passes `QueryValidator` on genuinely safe
   questions: it is not reliably schema-compliant at this prompt/token budget. This is a model-capability
-  result, not a harness bug — RQ1's real takeaway from this run is "the harness and safety checks work;
-  this specific free model is far too weak at structured query generation to usefully answer RQ1's
+  result, not a harness bug — query accuracy's real takeaway from this run is "the harness and safety checks work;
+  this specific free model is far too weak at structured query generation to usefully answer its
   accuracy questions."
-- Open question for the user: is this low-accuracy-but-safe result acceptable to report as RQ1's actual
-  finding for a free-tier model, or do you want to try a stronger model before writing up RQ1 (e.g. a
+- Open question for the user: is this low-accuracy-but-safe result acceptable to report as query accuracy's actual
+  finding for a free-tier model, or do you want to try a stronger model before writing up query accuracy (e.g. a
   paid Groq/OpenAI/Anthropic model, or raising `NlQueryService.MAX_TOKENS` beyond 512 — the latter would
   touch T07's file and need its own small follow-up spec)?
 - 2026-12-13 (concurrent-session note): a second Claude Code session ("Go as per plan") was working this

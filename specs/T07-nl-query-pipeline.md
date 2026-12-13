@@ -7,7 +7,7 @@ One service call: natural-language question + role → validated, executed, read
 ## Scope
 - Create: `src/core/llm/query/NlQueryService.java`, `NlQueryOutcome.java`, `QueryPrompt.java`
 - Create tests: `src/tests/core/llm/query/NlQueryServiceTest.java`
-- Out of scope: explanations (RQ2), UI.
+- Out of scope: explanations (grounded answer), UI.
 
 ## Contract
 ```java
@@ -71,5 +71,5 @@ Contract sections of specs T04, T05, T06.
 - Tests: `NlQueryServiceTest` 7/7 (spec's 7 cases 1:1, using `ScriptedLlmClient` and hand-made stores per the
   spec's suggestion, not `ScenarioDatasets`, since 2-3 hand-crafted rows per case were enough and kept each
   test narrowly about one behavior). Root `mvn test`: 108/108 (baseline 101 + 7 new), 0 failures.
-- Open for T08: the RQ1 harness will drive `NlQueryService.ask()` directly per the package layout; nothing
-  here batches multiple questions or persists outcomes — that's T08's `Rq1Evaluator`.
+- Open for T08: the query accuracy harness will drive `NlQueryService.ask()` directly per the package layout; nothing
+  here batches multiple questions or persists outcomes — that's T08's `QueryAccuracyEvaluator`.

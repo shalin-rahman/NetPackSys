@@ -1,0 +1,7 @@
+condition,metric,value
+C_GROUNDED,supported_claim_pct,1.0
+C_GROUNDED,unsupported_claim_pct,0.0
+C_GROUNDED,contradiction_rate,0.0
+C_GROUNDED,traceability_rate,1.0
+C_GROUNDED,insufficient_recall,0.0
+C_GROUNDED,insufficient_precision,0.0
