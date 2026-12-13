@@ -22,6 +22,7 @@ import model.PacketRecord;
 import org.pcap4j.core.PcapNativeException;
 import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
+import presenter.LlmSettingsPresenter;
 import presenter.LogPresenter;
 import processor.DelayLogProcessor;
 import processor.DetailLogProcessor;
@@ -31,6 +32,7 @@ import service.FileLogFileService;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.FileInputStream;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,9 +90,14 @@ public class PacketLogViewer extends Application {
         newCaptureButton.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white;");
         newCaptureButton.setOnAction(event -> displayCaptureConfigurationDialog());
         
+        Button llmSettingsButton = new Button("LLM Settings...");
+        llmSettingsButton.setOnAction(event -> new LlmSettingsDialog(new LlmSettingsPresenter(),
+                LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
+                .show(primaryStage));
+
         HBox topControlBar = new HBox(10);
         topControlBar.setPadding(new Insets(10));
-        topControlBar.getChildren().addAll(newCaptureButton);
+        topControlBar.getChildren().addAll(newCaptureButton, llmSettingsButton);
 
         SplitPane mainSplitPane = new SplitPane();
         mainSplitPane.setOrientation(javafx.geometry.Orientation.VERTICAL);

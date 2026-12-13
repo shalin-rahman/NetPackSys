@@ -179,4 +179,9 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
 - 2026-12-13 (same session, user request): root `llm.properties` switched back to Groq with the existing setup
   values (`provider=GROQ`, `model=openai/gpt-oss-120b`, key from User-scope `NPS_LLM_API_KEY`); the Anthropic
   block is kept there commented out. So option (b) runs with no env changes. Option (a) needs the
-  block swapped and the Groq env vars unset for that run.
+  block swapped and the Groq env vars unset for that run. The viewer's new "LLM Settings..." dialog (T13e) can now
+  edit that file and run a connection test, and it warns which `NPS_LLM_*` env vars override it.
+- **Next session starts here:** ask the user (a) or (b). For (b) run the same `exec:java` invocation from the repo
+  root, then compare the rejection counts with the two earlier runs. If they drop sharply, the 429 hypothesis is
+  confirmed: correct T08's and T12's earlier "model reliability" findings, then annotate. If they don't drop,
+  investigate `QueryPrompt`/`QueryValidator`.
