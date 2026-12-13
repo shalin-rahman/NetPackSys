@@ -77,9 +77,9 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T04 | `LlmClient` abstraction + scripted fake | T00 | 1,2 | S | DONE |
 | T04b | `GroqLlmClient` (real provider adapter) | T04 | 1,2 | S | DONE |
 | T04c | `GroqLlmClient` reasoning_effort for reasoning models | T04b | 1,2 | S | DONE |
-| T04d | `GroqLlmClient` 429 retry/backoff | T04c | 1,2 | S | IN_PROGRESS |
+| T04d | `GroqLlmClient` 429 retry/backoff | T04c | 1,2 | S | DONE |
 | T04e | Configurable LLM provider (OpenAI-compatible, Anthropic, Gemini) | T04b | 1,2 | M | DONE |
-| T04f | Remove legacy `GroqLlmClient` + `HttpLlmClient` | T04d,T04e | 1,2 | S | TODO |
+| T04f | Remove legacy `GroqLlmClient` + `HttpLlmClient` | T04d,T04e | 1,2 | S | DONE |
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
@@ -124,7 +124,7 @@ accuracy numbers on those items.
 src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporter
 src/core/security/         AlertType, SecurityAlert, SecurityDetector, PortScanDetector,
                            SuspiciousTrafficDetector, SqliteAlertStore
-src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test), HttpLlmClient,
+src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test),
                            LlmConfig, LlmClientFactory, OpenAiCompatible/Anthropic/GeminiLlmClient (T04e)
 src/core/llm/query/        QuerySpec, QueryIntent, QueryValidator, AccessPolicy, Role,
                            QueryCompiler, ReadOnlyExecutor, NlQueryService

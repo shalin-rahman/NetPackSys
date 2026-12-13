@@ -170,3 +170,13 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   Groq runs. Note: `summary.csv`/`annotation_sample.csv` get overwritten again (not per-model). If Haiku
   also gets rejected at ~95%, that points firmly at the prompt/validator, so investigate those instead of
   trying a 4th model.
+- 2026-12-13 (close-out session, T04d closed DONE): **both earlier runs predate the 429 retry fix.** The
+  near-total "rejection" on Groq is likely 30 req/min rate-limit 429s swallowed by `NlQueryService`, not the model
+  or the validator (see T04d Handoff). Still not re-run: `ANTHROPIC_API_KEY` is still unset at User scope. Two ways
+  forward: (a) set the key and run the planned Haiku pass, or (b) re-run on Groq now (retry is in place) to
+  test the 429 hypothesis for free. Annotation of `annotation_sample.csv` is still outstanding either way.
+  Root `mvn test` 183/183 (171 after T04f removed the legacy clients).
+- 2026-12-13 (same session, user request): root `llm.properties` switched back to Groq with the existing setup
+  values (`provider=GROQ`, `model=openai/gpt-oss-120b`, key from User-scope `NPS_LLM_API_KEY`); the Anthropic
+  block is kept there commented out. So option (b) runs with no env changes. Option (a) needs the
+  block swapped and the Groq env vars unset for that run.

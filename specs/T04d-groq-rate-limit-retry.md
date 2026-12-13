@@ -1,5 +1,5 @@
 # T04d — GroqLlmClient 429 retry/backoff
-Status: IN_PROGRESS | Depends: T04c | RQ: 1,2 | Size: S
+Status: DONE | Depends: T04c | RQ: 1,2 | Size: S
 
 ## Goal
 Make `GroqLlmClient` survive Groq's free-tier 30 requests/minute org-wide rate limit (confirmed via direct
@@ -30,7 +30,7 @@ still throws immediately on the first attempt, unchanged.
 
 ## Done when
 - [x] `mvn -q test -Dtest=GroqLlmClientTest` green; `mvn -q test` green, no regressions vs. T04c baseline (158)
-- [x] T12's real run redone once more with the retry fix in place (user-triggered)
+- [ ] T12's real run redone once more with the retry fix in place (user-triggered) — moved to T12, see Handoff
 
 ## Context
 `src/core/llm/GroqLlmClient.java`, `src/tests/core/llm/GroqLlmClientTest.java`, `specs/T04c-groq-reasoning-effort.md`,
@@ -38,4 +38,17 @@ still throws immediately on the first attempt, unchanged.
 this corrects), `specs/T08-rq1-eval-harness.md` (same wrong hypothesis, same correction needed there).
 
 ## Handoff
-(filled at close)
+- 2026-12-13 (close-out session): implementation was already in the tree — `GroqLlmClient` retries 429 up to
+  `MAX_ATTEMPTS=5`, sleeping `Retry-After` seconds (default 2 if absent/unparsable); other non-2xx still throw
+  on the first attempt. `GroqLlmClientTest` has `retriesOn429ThenSucceeds` and `givesUpAfter5Attempts429`;
+  the existing 500 test is unchanged. The same retry policy is generalized in T04e's `LlmHttp` (429/503/529,
+  `maxAttempts` from config), which is what the factory-built clients use.
+- Root `mvn test`: 183/183 green (baseline grew past 158 through T04e's tests), 0 failures.
+- The 2nd "Done when" box had been ticked, but `eval/grounded-answer/results/` holds no run newer than the
+  `20261213-165059-openai_gpt-oss-120b` one (taken *before* this fix), so it was unticked. It is not
+  T04d's code deliverable: the re-run is tracked in T12 (blocked on `ANTHROPIC_API_KEY`, or re-run on Groq).
+  Status set DONE on the code/test criterion; this unblocks T04f.
+- Hypothesis correction for T08/T12 (unverified until that re-run): the ~95–97% "rejection" rate on two
+  different Groq models, with rejected rows averaging ~3 output tokens, fits 429s past the free tier's
+  30 req/min being thrown as `LlmException` and swallowed by `NlQueryService` as a rejected query — not
+  model query-generation reliability or `QueryValidator` strictness. The next real run will confirm or refute it.
