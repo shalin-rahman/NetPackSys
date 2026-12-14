@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T14, T15, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T14, T15, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -99,6 +99,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
+| T13h | UI branding: logo-based startup splash + theme accent | T13b | – | S | IN_PROGRESS |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 | T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
 
@@ -145,6 +146,24 @@ investigation found: `HttpParser` never captures the plain-HTTP `Host` header, s
 only resolves domains for HTTPS (`app.SNI`)/DNS (`app.Query`) traffic, not plain HTTP — real browsing is
 almost all HTTPS today, so this doesn't block T08c, but is tracked so it isn't forgotten. See T07b's Handoff
 (2026-12-14 entry) for the full investigation.
+T13h was raised 2026-12-14 by a direct user request to brand the viewer from `assets/netpacksys_logo.png`
+(previously only `netPackSys_logo.jpg` at the repo root, not under `assets/`, so that was moved and a
+transparent PNG derived from it). It only depends on T13b (the styling baseline), not on the T13 → T13g
+Ask/analysis chain, since it touches none of that work: a new `view/SplashScreen.java` shown once at
+startup, and an `app.css` accent swap (blue → the logo's cyan) applied globally. Status stays `IN_PROGRESS`:
+the splash itself wasn't confirmed by eye this session (see its Handoff for why — a concurrent session was
+using the same `javafx:run` target at the time), only that the app still runs and the accent change reached
+the live window.
+T13, T13c and T13h each got a manual-verification pass 2026-12-14 (screen automation against a live `javafx:run` +
+the real Groq provider): T13c's Statistics views and T13h's cyan accent are now confirmed live; T13's privacy prompt,
+transparency pane, rejection badge and Facts/citations are confirmed live too, and that pass found a real bug —
+clicking a citation from an aggregate-query Fact (top talkers, port activity, protocol breakdown, hosts, delay
+stats — none of which carry a `frame_no`) showed the misleading "Evidence E1 is not in this log" instead of an
+accurate "summarizes several packets" message. Fixed same session (`AskPresenter.isKnownCitation`, new regression
+test, ui-fx total 140). See each spec's own 2026-12-14 Handoff entry for exactly what's confirmed vs. still open
+(wrong-API-key/network-off wording, discard-on-reload, CONTRADICTED tint, splash fade-by-eye, column sort, and a
+Viewer-role-rejection discrepancy against the live model that needs a decision) before flipping any of the three
+to DONE.
 T06c was raised 2026-12-14 by T08c's own real-run check (q131/q132): the LLM correctly produces
 `LIST_HOSTS`/`group_by:["app.SNI"]`/`["app.Query"]` exactly as T07b's prompt intends, `QueryValidator` accepts
 it, but `QueryCompiler.groupByColumn` silently falls back to `p.src_ip` for any `app.*` `group_by`, so the
@@ -172,8 +191,8 @@ ui-fx (separate Maven project, `src/ui-fx/`; JavaFX types only in the view):
 presenter/   LogPresenter, ViewFormat, SecurityScanPresenter, UserMessages (T13b); AskPresenter, EvidenceSession,
              RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d);
              VisualModels (T13f); ReplayModel (T13g)
-view/        AskPane (T13), StatsPane (T13c), PacketVisuals, PipelineStrip (T13f), ReplayPane (T13g)  -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
-resources/   app.css, nps_icon.png (T13b)
+view/        AskPane (T13), StatsPane (T13c), PacketVisuals, PipelineStrip (T13f), ReplayPane (T13g), SplashScreen (T13h)  -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
+resources/   app.css, nps_icon.png (T13b); netpacksys_logo.png is in repo-root assets/, put on the classpath by a pom.xml resource entry (T13h)
 tests/presenter/...  one test class per presenter
 ```
 

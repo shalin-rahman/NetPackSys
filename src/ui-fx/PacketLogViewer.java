@@ -67,6 +67,7 @@ import processor.DetailLogProcessor;
 import processor.SummaryLogProcessor;
 import service.FileLogFileService;
 import view.AskPane;
+import view.SplashScreen;
 import view.StatsPane;
 
 import java.awt.Desktop;
@@ -248,9 +249,11 @@ public class PacketLogViewer extends Application {
         primaryStage.setTitle("NetPackSys");
         primaryStage.setScene(mainScene);
         primaryStage.setOnCloseRequest(this::onCloseRequest);
-        primaryStage.show();
 
-        loadLogFileAsync("packet_analysis_log.txt", true);
+        SplashScreen.show(animationsOn(), () -> {
+            primaryStage.show();
+            loadLogFileAsync("packet_analysis_log.txt", true);
+        });
     }
 
     // ---------------------------------------------------------------- menu / toolbar
@@ -1469,6 +1472,8 @@ public class PacketLogViewer extends Application {
         reloadMenuItem.setDisable(busy);
         String tip = busy ? "Disabled while " + reason + " runs" : null;
         newCaptureButton.setTooltip(new Tooltip(tip != null ? tip : "Start a new capture (Ctrl+N)"));
+        openLogButton.setTooltip(new Tooltip(tip != null ? tip : "Open a saved log file (Ctrl+O)"));
+        reloadButton.setTooltip(new Tooltip(tip != null ? tip : "Reload the current log file (F5)"));
         busyIndicator.setVisible(busy);
         busyLabel.setText(busy && reason != null ? reason + "…" : "");
     }

@@ -5,6 +5,7 @@ import core.evidence.TabRowLogImporter;
 import processor.LogProcessor;
 import service.LogFileService;
 
+import java.io.File;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
@@ -37,7 +38,8 @@ public class LogPresenter {
             List<String> detailLines = detailProcessor.process(allLines);
             List<String> delayLines = delayProcessor.process(allLines);
             List<model.PacketRecord> records = tableProcessor.process(allLines);
-            TabRowLogImporter.Result result = new TabRowLogImporter().parse("ui", allLines);
+            String captureId = new File(filePath).getName();
+            TabRowLogImporter.Result result = new TabRowLogImporter().parse(captureId, allLines);
             long millis = System.currentTimeMillis() - start;
 
             return new LogData(summaryLines, detailLines, delayLines, records,

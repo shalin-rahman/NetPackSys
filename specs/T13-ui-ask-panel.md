@@ -81,6 +81,9 @@ final class EvidenceSession implements AutoCloseable {
   UNSUPPORTED rows also get a tinted left border (`.claim-contradicted`, `.claim-unsupported`). They stay visible and are never collapsed.
 - **Citation click:** `frameForCitation(id)` → T13b's `selectFrame(frameNo)` (switches to Packets, clears the filter if the
   row is hidden, selects it, scrolls to it). An unknown id shows "Evidence <id> is not in this log" in the status bar.
+  A **known** id with no single frame (the citation came from an aggregate query — TOP_TALKERS, PORT_ACTIVITY,
+  PROTOCOL_BREAKDOWN, LIST_HOSTS, COUNT, DELAY_STATS — none of which select `frame_no`) instead shows "Evidence <id>
+  summarizes several packets and isn't tied to one row" (`AskPresenter.isKnownCitation`, added 2026-12-14; see Handoff).
 - **Busy state:** while a question runs, Ask and the field are disabled and a small `ProgressIndicator` shows. The question runs in a
   daemon `Task`, so two questions never overlap. Next to the spinner, a live elapsed counter reads "Asking the model… 4 s" (1 s
   `Timeline`), and the status bar shows the T13b busy state. After 20 s, a muted line adds "Free models can take up to a
@@ -104,6 +107,8 @@ final class EvidenceSession implements AutoCloseable {
 1. OK outcome → facts and interpretations split correctly; labels carried.
 2. Rejected outcome → status REJECTED, readable reason, no claims.
 3. `frameForCitation("E2")` → frameNo of item 2; unknown ID → empty.
+3b. `isKnownCitation(id)`: true for a real citation whose query had no `frame_no` (e.g. TOP_TALKERS) even though
+    `frameForCitation` is empty for it; false for an unknown id.
 4. Service throws → status ERROR, message has no stack trace.
 5. Every `RejectReason` value → a non-blank message that contains no enum constant name (parameterized over `RejectReason.values()`).
 6. `badgeClass`: each `ClaimLabel` value maps as specified; null and "FOO" → `badge-muted`.
@@ -197,3 +202,41 @@ final class EvidenceSession implements AutoCloseable {
   - **Open design note, not blocking:** the privacy-confirmation dialog's "Don't ask again this session" checkbox is wired
     so leaving it checked (the default) matches the heading's "once per app session"; unchecking it means the prompt
     reappears on every question. The spec didn't say which way the checkbox should go — flag if you want the opposite.
+- 2026-12-14 (manual verification session, against a live `javafx:run` + the real Groq provider from `llm.properties`,
+  driven by screen automation — see root CLAUDE.md's LLM layer section): also fixed a bug this surfaced (unrelated,
+  pre-existing `LogPresenter` `captureId` hardcoded to `"ui"`, which meant Ask/Stats queries never matched any stored
+  row; see `LogPresenterTest` regression test, already committed separately from this task).
+  - **Confirmed working:** app launches with a sim log auto-loaded; privacy prompt appears once for Analyst
+    ("Send to api.groq.com?") and correctly doesn't reappear after checking "Don't ask again this session"; "How this
+    answer was produced" discloses the role, the exact prompt/model/token counts, the generated query JSON and the
+    result rows, for both answered and unsupported outcomes; an unsupported question shows the amber "Couldn't answer"
+    badge with the "Try naming a host, port or protocol" hint; a question with real matching data ("Which IP address
+    sent the most packets?") produces a `SUPPORTED` Fact with a `[E1]` citation; an out-of-evidence question (port 22,
+    which this sim log has no traffic on) correctly reports "Insufficient evidence" rather than hallucinating.
+  - **Bug found and fixed — citation click on an aggregate fact.** Clicking `[E1]` on the top-talkers fact above showed
+    "Evidence E1 is not in this log", which is wrong: E1 is real, it just has no single `frame_no` because
+    `ReadOnlyExecutor` never selects that column for a grouped query (`EvidenceBundle.from` then sets `frameNo = null`
+    for every item — see `EvidenceBundle.java:34`). Fixed by adding `AskPresenter.isKnownCitation(String)` (true iff the
+    id exists in `lastBundle`, regardless of whether it has a frame) and using it in `AskPane.onCitationClick` to tell
+    "unknown id" apart from "known id, not row-addressable", with an accurate message for the latter. Regression test:
+    `AskPresenterTest.isKnownCitation_trueForAggregateFactWithNoSingleFrame` (TOP_TALKERS query → citation exists,
+    `frameForCitation` empty, `isKnownCitation` true). Re-verified live after the fix: same question, same citation,
+    now shows "Evidence E1 summarizes several packets and isn't tied to one row." ui-fx total 140 (was 139 after the
+    captureId fix's own new test), `mvn test` green.
+  - **Not exercised this session, left for a future check:** the exact "port-22 question, click a citation → row
+    selected" sub-item (this sim log has no port-22 traffic, so that specific question never produces a citation —
+    the underlying mechanism is unit-tested via `frameForCitation_knownAndUnknownIds` and is unchanged by today's fix);
+    wrong-`NPS_LLM_API_KEY` wording; network-off wording (user asked to check this one personally — see
+    [[concurrent-sessions-risk]], a shared-network action); elapsed-counter ticking; discard-on-reload; CONTRADICTED
+    tint; Ask-disabled-with-no-log.
+  - **Discrepancy worth a decision:** the Viewer-role rejection message ("The Viewer role can't read packet payload
+    fields...") did not reproduce live. Asked the exact phrasing from `eval/query-accuracy/questions.jsonl` q103
+    ("What HTTP path did each host request?") as Viewer twice; the live model (`openai/gpt-oss-120b` via Groq) both
+    times returned `{"intent":"UNSUPPORTED","limit":1}` — the generic "Couldn't answer" message — instead of a query
+    shape that reaches `QueryValidator`'s role check. So the role-rejection *code path* was never exercised live; only
+    confirmed via its own acceptance test (case 8, `FORBIDDEN_FIELD_FOR_ROLE`). This may be model drift since T08c's
+    eval run (T08c's Handoff flagged an open 429/quality hypothesis already — see [[groq-llm-env-config]]) rather than
+    a UI bug. Needs the user's call on whether this blocks Done: the message plumbing is correct and tested; only the
+    live model's query-generation for this question shape doesn't trigger it today.
+  - Status stays IN_PROGRESS: the manual checklist is now substantially exercised, with one confirmed-and-fixed bug,
+    but several sub-items (above) remain unconfirmed and one discrepancy needs a decision before flipping to DONE.

@@ -113,3 +113,17 @@ from core, the signatures of `QuerySpec`, `Filter`, `QueryValidator` (field whit
     with T13's pending checks — I can fix anything that doesn't match before flipping Status to `DONE`.
   - **Open follow-up, not blocking:** T13d/T13f/T13g (the rest of the UI chain) remain blocked on T13 and T13c both
     reaching `DONE`, i.e. on the combined manual-check pass across all three specs.
+- 2026-12-14 (manual verification session, against a live `javafx:run` on `packet_analysis_log.txt`, driven by screen
+  automation): confirmed Statistics shows real data for all 5 views (Protocol breakdown as a pie — HTTP 17/DNS 17/
+  TLS 16; Top talkers; Port activity — 80/53/443 with counts 17/17/16, in count-descending, not alphabetic, order, so
+  the underlying values are genuinely numeric; Hosts; Delay statistics — min/avg/max). This also doubles as the
+  end-to-end confirmation that the `LogPresenter` `captureId` fix (see T13's 2026-12-14 Handoff entry) works: these
+  queries filter by `capture_id` and would return nothing with the old hardcoded `"ui"` value.
+  - **Not exercised this session:** this sim log gives every packet the same `src_ip` (192.168.0.2), so Top
+    talkers/Port activity/Protocol breakdown rows all have >1 matching frame — `StatsTable.frameNos`' single-match
+    drill-down rule can't produce a positive case against this dataset (by design it falls back to filtering, not a
+    bug). Didn't click a column header to confirm numeric (vs. lexicographic) *sort*, as opposed to the already-visible
+    numeric *values* above. Didn't change the Packets-tab row selection to watch the layer tree / delay strip update
+    live (the tree and strip themselves render correctly for the selected row at load time).
+  - Status stays IN_PROGRESS: the core Statistics functionality is confirmed; the drill-down/sort/live-update
+    sub-items need either a richer dataset (multiple source IPs) or the user's own pass.

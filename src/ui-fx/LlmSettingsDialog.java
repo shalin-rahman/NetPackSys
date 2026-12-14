@@ -181,6 +181,7 @@ final class LlmSettingsDialog {
     private void runTest(Button testButton) {
         LlmSettings s = current();
         testButton.setDisable(true);
+        testButton.setTooltip(new Tooltip("Testing the connection…"));
         setMessage("Testing...", true);
         Task<String> task = new Task<>() {
             @Override
@@ -192,10 +193,12 @@ final class LlmSettingsDialog {
             String result = task.getValue();
             setMessage(result, result.startsWith("Connected"));
             testButton.setDisable(false);
+            testButton.setTooltip(null);
         });
         task.setOnFailed(e -> {
             setMessage("Test could not run.", false);
             testButton.setDisable(false);
+            testButton.setTooltip(null);
         });
         Thread thread = new Thread(task, "llm-connection-test");
         thread.setDaemon(true);

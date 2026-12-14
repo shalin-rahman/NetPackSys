@@ -1,8 +1,12 @@
 /* NetPackSys viewer stylesheet (T13b). Neutral greys, one accent, red only for errors. */
+/* Accent (T13h) is the cyan sampled from the netpacksys_logo.png pulse line: #0B7285 (deep, for
+   text/buttons/focus — contrast-checked against white) and #29D9F0 (the logo's vivid glow, used only
+   for brief highlights like row-flash, never for body text). */
 
 .root {
     -fx-font-family: "Segoe UI", sans-serif;
     -fx-base: #f4f5f7;
+    -fx-accent: #0B7285;
 }
 
 .menu-bar, .tool-bar {
@@ -20,11 +24,11 @@
 }
 
 .button-primary {
-    -fx-background-color: #1565c0;
+    -fx-background-color: #0B7285;
     -fx-text-fill: white;
 }
 .button-primary:hover {
-    -fx-background-color: #1259a8;
+    -fx-background-color: #095c6b;
 }
 
 .status-bar {
@@ -59,7 +63,7 @@
 }
 
 .row-flash {
-    -fx-background-color: derive(#1565c0, 80%);
+    -fx-background-color: derive(#29D9F0, 70%);
 }
 
 .badge {
@@ -89,4 +93,14 @@
 .hint-label {
     -fx-text-fill: #888888;
     -fx-font-size: 11px;
+}
+
+/* Startup splash (T13h): a dark chrome backdrop so the logo's silver text and cyan glow read the
+   way they do on the source artwork; shown only while animations are enabled (see SplashScreen). */
+.splash-root {
+    -fx-background-color: linear-gradient(to bottom, #20242b, #30353e);
+}
+.splash-tagline {
+    -fx-text-fill: #9fb0bd;
+    -fx-font-size: 13px;
 }

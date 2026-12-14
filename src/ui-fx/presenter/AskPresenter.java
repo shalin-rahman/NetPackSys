@@ -129,6 +129,16 @@ public final class AskPresenter {
         return bundle.byId(evidenceId).map(EvidenceItem::frameNo);
     }
 
+    /**
+     * True when {@code evidenceId} is a real citation from the last answer, even if it has no single
+     * {@link #frameForCitation row to select} (e.g. it summarizes an aggregate query like top talkers or a
+     * protocol breakdown rather than one packet).
+     */
+    public boolean isKnownCitation(String evidenceId) {
+        EvidenceBundle bundle = lastBundle;
+        return bundle != null && evidenceId != null && bundle.byId(evidenceId).isPresent();
+    }
+
     static String rejectMessage(RejectReason reason) {
         return REJECT_MESSAGES.get(reason);
     }

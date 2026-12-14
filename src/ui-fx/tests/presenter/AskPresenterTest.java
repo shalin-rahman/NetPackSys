@@ -169,6 +169,27 @@ class AskPresenterTest {
     }
 
     @Test
+    void isKnownCitation_trueForAggregateFactWithNoSingleFrame(@TempDir Path dir) throws Exception {
+        // TOP_TALKERS groups rows by src_ip, so its result has no frame_no column: the citation it produces
+        // is real (isKnownCitation) but isn't tied to one packet (frameForCitation stays empty).
+        Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row(5, anchor, "10.0.0.5", 22), row(9, anchor.plusSeconds(1), "10.0.0.5", 80)));
+
+            QueuedLlmClient fake = new QueuedLlmClient();
+            fake.response(new LlmResponse("{\"intent\":\"TOP_TALKERS\",\"filters\":[],\"limit\":10}", 10, 20, 5, "fake-model"));
+            fake.response(new LlmResponse("{\"claims\":[],\"insufficient_evidence\":[]}", 5, 5, 1, "fake-model"));
+            RecordingLlmClient llm = new RecordingLlmClient(fake);
+            AskPresenter presenter = presenterFor(store, llm, Role.ANALYST);
+            presenter.ask("which IP sent the most packets?");
+
+            assertTrue(presenter.isKnownCitation("E1"));
+            assertEquals(Optional.empty(), presenter.frameForCitation("E1"));
+            assertFalse(presenter.isKnownCitation("E99"));
+        }
+    }
+
+    @Test
     void ask_serviceThrows_statusErrorNoStackTrace() {
         RecordingLlmClient llm = new RecordingLlmClient(req -> new LlmResponse("ok", 1, 1, 1, "m"));
         AskPresenter presenter = new AskPresenter(null, llm, Role.ANALYST, "cap1");

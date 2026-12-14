@@ -188,9 +188,11 @@ public final class AskPane extends VBox {
 
     private void refreshDisabledState() {
         if (!host.hasLogLoaded()) {
-            disabledLabel.setText(host.noLogReason());
+            String reason = host.noLogReason();
+            disabledLabel.setText(reason);
             disabledLabel.setVisible(true);
             askButton.setDisable(true);
+            askButton.setTooltip(new Tooltip(reason));
             return;
         }
         String configError = host.llmConfigError();
@@ -198,10 +200,12 @@ public final class AskPane extends VBox {
             disabledLabel.setText(configError);
             disabledLabel.setVisible(true);
             askButton.setDisable(true);
+            askButton.setTooltip(new Tooltip(configError));
             return;
         }
         disabledLabel.setVisible(false);
         askButton.setDisable(false);
+        askButton.setTooltip(null);
     }
 
     private void onAsk() {
@@ -274,6 +278,11 @@ public final class AskPane extends VBox {
 
     private void setBusy(boolean busy) {
         askButton.setDisable(busy || !host.hasLogLoaded() || host.llmConfigError() != null);
+        if (busy) {
+            askButton.setTooltip(new Tooltip("Waiting for the model to answer…"));
+        } else {
+            refreshDisabledState();
+        }
         questionField.setDisable(busy);
         busyIndicator.setVisible(busy);
         if (busy) {
@@ -397,8 +406,11 @@ public final class AskPane extends VBox {
         }
         currentPresenter.frameForCitation(id).ifPresentOrElse(
                 host::selectFrame,
-                () -> host.showStatus(new UserMessages.UserMessage(UserMessages.Level.WARNING, "Unknown evidence",
-                        "Evidence " + id + " is not in this log.", "", "")));
+                () -> host.showStatus(currentPresenter.isKnownCitation(id)
+                        ? new UserMessages.UserMessage(UserMessages.Level.INFO, "Not a single packet",
+                                "Evidence " + id + " summarizes several packets and isn't tied to one row.", "", "")
+                        : new UserMessages.UserMessage(UserMessages.Level.WARNING, "Unknown evidence",
+                                "Evidence " + id + " is not in this log.", "", "")));
     }
 
     private void buildResultTable(List<String> columns, List<List<String>> rows) {

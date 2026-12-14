@@ -94,6 +94,31 @@ class LogPresenterTest {
     }
 
     @Test
+    void loadLog_evidenceRows_captureIdMatchesFileNameUsedByEvidenceSession() throws IOException {
+        // PacketLogViewer opens the EvidenceSession with new File(path).getName() as the captureId, and
+        // Ask/Stats then query the store by that same captureId. The rows parsed here must carry the same
+        // value or every query against them returns nothing.
+        List<String> allLines = Arrays.asList(
+            "FRAME\tFrameNo=1\tTimestamp=2026-01-01T00:00:00Z\tLen=100",
+            "NETWORK\tSrcIP=10.0.0.1\tDstIP=10.0.0.2",
+            "TRANSPORT\tSrcPort=1234\tDstPort=80\tProto=TCP",
+            "APP\tAppProto=HTTP\tFirstLine=GET /",
+            "----"
+        );
+
+        when(mockFileService.readLogFile(any(Path.class))).thenReturn(allLines);
+        when(mockSummaryProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDetailProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDelayProcessor.process(allLines)).thenReturn(Collections.emptyList());
+
+        LogPresenter.LogData result = presenter.loadLog("some/dir/capture_007.txt");
+
+        assertFalse(result.hasError());
+        assertEquals(1, result.evidenceRows.size());
+        assertEquals("capture_007.txt", result.evidenceRows.get(0).captureId());
+    }
+
+    @Test
     void loadLog_fileNotFound_keepsThrowable() throws IOException {
         when(mockFileService.readLogFile(any(Path.class)))
             .thenThrow(new NoSuchFileException("nonexistent.log"));
