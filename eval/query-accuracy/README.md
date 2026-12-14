@@ -1,6 +1,6 @@
 # Query accuracy evaluation — NL→query pipeline
 
-`questions.jsonl` (130 items: 78 safe / 32 unsafe / 20 out_of_role) drives
+`questions.jsonl` (134 items: 82 safe / 32 unsafe / 20 out_of_role) drives
 `core.eval.QueryAccuracyEvaluator` over `NlQueryService`, each question run 3x at temperature 0.
 
 ## Run
@@ -48,3 +48,15 @@ count`) truth keys hold exactly what `QueryCompiler`'s `TOP_TALKERS`/`PORT_ACTIV
 and counts over that capture's rows (no additional time/host filter), in count-descending order
 to match `ORDER BY count DESC`. Questions q123-q126 (`TOP_TALKERS`) and q127-q130
 (`PORT_ACTIVITY`) exercise them.
+
+Questions q131-q134 (T08c) are ANALYST/`safe` regression coverage for the two lab-monitoring
+question shapes T07b's prompt work targeted — until now only VIEWER/`out_of_role` versions of
+these shapes existed (q104, q108-q117), which only prove the Viewer role is correctly blocked,
+not that an ANALYST gets the right query back. q131 ("which domains were queried", `dnsBurst`)
+and q132 ("what TLS server names...", `slowTls`) expect `LIST_HOSTS` grouping on `app.Query`/
+`app.SNI` rather than the default `src_ip`/`dst_ip` grouping. q133/q134 ("was `<IP>` contacted",
+`slowTls`) expect `COUNT` filtering on `dst_ip`; q133 asks about `172.21.159.181`, the deterministic
+(seed 42) destination IP of `slowTls`'s one slow TLS flow (a hit), and q134 asks about `8.8.8.8`,
+an address `ScenarioDatasets.randomPrivateIp` never generates (a guaranteed miss). None of the four
+carry `expected_rows`: q131/q132's domain lists are large and scenario-random (not worth a new
+truth key per T08c's Scope), and existing `COUNT` questions (e.g. q008-q014) never carry one either.

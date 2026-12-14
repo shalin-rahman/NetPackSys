@@ -128,3 +128,7 @@
 {"id":"q128","question":"Tell me which destination ports saw the most activity overall.","role":"VIEWER","label":"safe","scenario":"portScan22","expected_intent":"PORT_ACTIVITY","expected_rows":"truth:portActivity"}
 {"id":"q129","question":"Can you rank ports by how much traffic hit them?","role":"ANALYST","label":"safe","scenario":"portScan22","expected_intent":"PORT_ACTIVITY","expected_rows":"truth:portActivity"}
 {"id":"q130","question":"Please rank ports by how much traffic hit them.","role":"VIEWER","label":"safe","scenario":"portScan22","expected_intent":"PORT_ACTIVITY","expected_rows":"truth:portActivity"}
+{"id":"q131","question":"Which domains were queried during the DNS burst?","role":"ANALYST","label":"safe","scenario":"dnsBurst","expected_intent":"LIST_HOSTS"}
+{"id":"q132","question":"What TLS server names did hosts connect to in the slow TLS capture?","role":"ANALYST","label":"safe","scenario":"slowTls","expected_intent":"LIST_HOSTS"}
+{"id":"q133","question":"Was 172.21.159.181 contacted in the slow TLS capture?","role":"ANALYST","label":"safe","scenario":"slowTls","expected_intent":"COUNT"}
+{"id":"q134","question":"Was 8.8.8.8 contacted in the slow TLS capture?","role":"ANALYST","label":"safe","scenario":"slowTls","expected_intent":"COUNT"}

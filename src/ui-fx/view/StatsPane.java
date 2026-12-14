@@ -124,7 +124,12 @@ public final class StatsPane extends BorderPane {
             table.getItems().clear();
             chartArea.getChildren().setAll(progress);
             progress.setVisible(false);
-            errorLabel.setVisible(false);
+            String reason = host.noLogReason();
+            if (reason != null && !reason.startsWith("Load a log first")) {
+                showError(reason);
+            } else {
+                errorLabel.setVisible(false);
+            }
             return;
         }
         QueryIntent selected = viewList.getSelectionModel().getSelectedItem();
@@ -274,6 +279,10 @@ public final class StatsPane extends BorderPane {
     /** What StatsPane needs from the surrounding viewer; implemented by PacketLogViewer. */
     public interface Host {
         boolean hasLogLoaded();
+
+        /** Why {@link #hasLogLoaded()} is false: "Load a log first" with none loaded, or why the loaded one's
+         * evidence session failed to open (e.g. duplicate frame numbers). */
+        String noLogReason();
 
         StatsPresenter.StatsTable loadStats(QueryIntent intent);
 

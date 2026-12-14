@@ -72,6 +72,11 @@ public final class UserMessages {
         if (t instanceof LlmException llmException) {
             return classifyLlm(llmException);
         }
+        if (t instanceof SQLException && t.getMessage() != null && t.getMessage().contains("PRIMARY KEY")) {
+            return error("Duplicate frame numbers in this log", "This log has rows with the same frame number, "
+                    + "usually from more than one capture appended to the same file.",
+                    "Try a different log, or run a fresh capture.", t);
+        }
         if (t instanceof SQLException) {
             return error("Evidence database error", "The evidence database reported an error.",
                     "Reload the log; check free space in the temp folder.", t);

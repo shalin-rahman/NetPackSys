@@ -68,7 +68,8 @@ public final class AskPresenter {
             outcome = svc.explain(question, role, captureId, Condition.C_GROUNDED);
         } catch (RuntimeException e) {
             return new AskViewModel("ERROR", rejectionText(UserMessages.fromException(UserMessages.Operation.ASK, e)),
-                    List.of(), List.of(), List.of(), "", "", List.of(), List.of(), List.of(), "", false);
+                    List.of(), List.of(), List.of(), "", "", List.of(), List.of(), List.of(), "", false,
+                    llmRequestsText(llm.exchanges()));
         }
 
         NlQueryOutcome query = outcome.query();
@@ -76,6 +77,7 @@ public final class AskPresenter {
         List<String> validationIssues = validationIssues(query.validation());
         String timingText = timingText(outcome.timingsMs());
         String tokensText = tokensText(outcome.inputTokens(), outcome.outputTokens());
+        String llmRequestsText = llmRequestsText(llm.exchanges());
 
         QueryResult result = query.result();
         List<String> resultColumns = result == null ? List.of() : result.columns();
@@ -87,20 +89,20 @@ public final class AskPresenter {
         if (failure.isPresent()) {
             return new AskViewModel("ERROR", rejectionText(UserMessages.fromException(UserMessages.Operation.ASK, failure.get())),
                     List.of(), List.of(), List.of(), timingText, queryJson, validationIssues,
-                    resultColumns, resultRows, tokensText, evidenceTruncated);
+                    resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
         }
 
         if (!query.validation().ok()) {
             String text = String.join(" ", distinctMessages(query.validation().reasons()));
             return new AskViewModel("REJECTED", text, List.of(), List.of(), List.of(), timingText,
-                    queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated);
+                    queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
         }
 
         if (result == null) {
             return new AskViewModel("ERROR",
                     "Evidence database error. Reload the log; check free space in the temp folder.",
                     List.of(), List.of(), List.of(), timingText, queryJson, validationIssues,
-                    resultColumns, resultRows, tokensText, evidenceTruncated);
+                    resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
         }
 
         List<ClaimLine> facts = new ArrayList<>();
@@ -116,7 +118,7 @@ public final class AskPresenter {
         List<String> insufficient = outcome.answer() == null ? List.of() : outcome.answer().insufficientEvidence();
 
         return new AskViewModel("OK", "", facts, interpretations, insufficient, timingText,
-                queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated);
+                queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
     }
 
     public Optional<Long> frameForCitation(String evidenceId) {
@@ -190,6 +192,34 @@ public final class AskPresenter {
         return "in " + inputTokens + " · out " + outputTokens + " tokens";
     }
 
+    /** What was actually sent to (and heard back from) the model, call by call: model, temperature, max_tokens,
+     * the system/user prompt text, and the response's token counts and latency. Shown verbatim, nothing hidden. */
+    private static String llmRequestsText(List<RecordingLlmClient.Exchange> exchanges) {
+        if (exchanges.isEmpty()) {
+            return "(no call was made to the model)";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < exchanges.size(); i++) {
+            RecordingLlmClient.Exchange exchange = exchanges.get(i);
+            if (i > 0) {
+                sb.append("\n\n");
+            }
+            sb.append("Call ").append(i + 1).append(" of ").append(exchanges.size())
+                    .append(i == 0 ? " (generate the query)" : " (generate the answer)").append('\n');
+            sb.append("model: ").append(exchange.response() != null ? exchange.response().model() : "(call failed)")
+                    .append(" · temperature ").append(exchange.request().temperature())
+                    .append(" · max_tokens ").append(exchange.request().maxTokens());
+            if (exchange.response() != null) {
+                sb.append(" · ").append(exchange.response().inputTokens()).append(" in / ")
+                        .append(exchange.response().outputTokens()).append(" out tokens, ")
+                        .append(exchange.response().latencyMs()).append(" ms");
+            }
+            sb.append("\nsystem: ").append(exchange.request().system());
+            sb.append("\nuser: ").append(exchange.request().user());
+        }
+        return sb.toString();
+    }
+
     private static List<List<String>> toStringRows(List<List<Object>> rows) {
         List<List<String>> out = new ArrayList<>();
         for (List<Object> row : rows) {
@@ -206,7 +236,8 @@ public final class AskPresenter {
             List<ClaimLine> facts, List<ClaimLine> interpretations, List<String> insufficient, String timingText,
             String queryJson, List<String> validationIssues,
             List<String> resultColumns, List<List<String>> resultRows,
-            String tokensText, boolean evidenceTruncated) {
+            String tokensText, boolean evidenceTruncated,
+            String llmRequestsText) {
     }
 
     public record ClaimLine(String text, String label, List<String> evidenceIds) {

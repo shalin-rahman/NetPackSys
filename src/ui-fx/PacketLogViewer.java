@@ -167,6 +167,7 @@ public class PacketLogViewer extends Application {
     private RecordingLlmClient askLlm;
     private GroundedAnswerService askService;
     private String askLlmConfigError;
+    private String evidenceSessionError;
 
     private String currentLogPath;
     private String currentFileName;
@@ -892,6 +893,9 @@ public class PacketLogViewer extends Application {
             evidenceSession = null;
             statsPresenter = null;
             askService = null;
+            UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.STATS, e);
+            evidenceSessionError = msg.what() + " " + msg.hint();
+            showStatus(msg);
         }
         if (askPane != null) {
             askPane.onLogChanged();
@@ -908,6 +912,7 @@ public class PacketLogViewer extends Application {
         }
         statsPresenter = null;
         askService = null;
+        evidenceSessionError = null;
         if (askPane != null) {
             askPane.onLogChanged();
         }
@@ -937,6 +942,11 @@ public class PacketLogViewer extends Application {
         @Override
         public boolean hasLogLoaded() {
             return evidenceSession != null;
+        }
+
+        @Override
+        public String noLogReason() {
+            return evidenceSessionError != null ? evidenceSessionError : "Load a log first";
         }
 
         @Override
@@ -984,9 +994,14 @@ public class PacketLogViewer extends Application {
         }
 
         @Override
+        public String noLogReason() {
+            return evidenceSessionError != null ? evidenceSessionError : "Load a log first.";
+        }
+
+        @Override
         public StatsPresenter.StatsTable loadStats(QueryIntent intent) {
             if (statsPresenter == null) {
-                return new StatsPresenter.StatsTable("", List.of(), List.of(), List.of(), "Load a log first.");
+                return new StatsPresenter.StatsTable("", List.of(), List.of(), List.of(), noLogReason());
             }
             return statsPresenter.run(intent);
         }

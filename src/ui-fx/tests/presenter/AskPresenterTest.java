@@ -106,7 +106,24 @@ class AskPresenterTest {
             assertEquals(1, vm.interpretations().size());
             assertEquals("UNCHECKABLE", vm.interpretations().get(0).label());
             assertEquals(List.of("Could not confirm the destination range"), vm.insufficient());
+            assertTrue(vm.llmRequestsText().contains("Call 1 of 2"));
+            assertTrue(vm.llmRequestsText().contains("Call 2 of 2"));
+            assertTrue(vm.llmRequestsText().contains("fake-model"));
+            assertTrue(vm.llmRequestsText().contains("max_tokens"));
+            assertTrue(vm.llmRequestsText().contains("who connected on port 22?"));
         }
+    }
+
+    @Test
+    void ask_noLlmCallMade_llmRequestsTextSaysSo() {
+        AskPresenter presenter = new AskPresenter(null, new RecordingLlmClient(req -> {
+            throw new AssertionError("not called");
+        }), Role.ANALYST, "cap1");
+
+        AskPresenter.AskViewModel vm = presenter.ask("anything?");
+
+        assertEquals("ERROR", vm.status());
+        assertEquals("(no call was made to the model)", vm.llmRequestsText());
     }
 
     @Test

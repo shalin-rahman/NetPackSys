@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T13b, T13, T13c, T13d, T13e, T13f, T13g, T14, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T14, T15, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -82,10 +82,12 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T04f | Remove legacy `GroqLlmClient` + `HttpLlmClient` | T04d,T04e | 1,2 | S | DONE |
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
+| T06c | `QueryCompiler` LIST_HOSTS: honor `app.*` `group_by` | T06 | 1 | S | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
-| T07b | `QueryPrompt` intent clarity (descriptions + examples) | T07 | 1,2 | S | TODO |
+| T07b | `QueryPrompt` intent clarity (descriptions + examples) | T07 | 1,2 | S | DONE |
 | T08 | Query accuracy evaluation harness + question set | T03,T07 | 1 | M | DONE |
 | T08b | Multi-column gold rows (TOP_TALKERS/PORT_ACTIVITY) | T08 | 1 | S | DONE |
+| T08c | Eval: ANALYST-role site/domain + address-contacted questions | T07b,T08 | 1 | S | DONE |
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
@@ -98,6 +100,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
+| T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -130,6 +133,24 @@ unimplemented wire format), and T08b filled the multi-column gold-row gap for `T
 Both are now DONE; neither blocked T09+ (which only need T06/T07's query layer). See T08b's Handoff for a
 caveat on its new truth maps (whole-capture counts, not time-window-scoped) relevant to reporting query
 accuracy numbers on those items.
+T08c and T15 were raised 2026-12-14 by a lab-monitoring use-case request (checked against the existing
+capabilities first, then scoped as new tasks rather than grown into T07b): T07b's Scope was extended the
+same day to make the NL-query prompt resolve "what sites/domains were visited" (via `app.SNI`/`app.Query`)
+and "was IP X contacted" (via a `dst_ip`/`src_ip` filter) — both already-existing intents/fields, so no new
+task was needed for that part. T08c adds ANALYST-role `safe` regression questions for those two shapes to
+`eval/query-accuracy/questions.jsonl` (today it only tests the VIEWER/`out_of_role` rejection path for
+domain/SNI/path questions, not that an ANALYST gets the right query back) — this is the "keep these
+questions working" guard the request asked for. T15 is a separate, lower-priority gap the same
+investigation found: `HttpParser` never captures the plain-HTTP `Host` header, so the new prompt guidance
+only resolves domains for HTTPS (`app.SNI`)/DNS (`app.Query`) traffic, not plain HTTP — real browsing is
+almost all HTTPS today, so this doesn't block T08c, but is tracked so it isn't forgotten. See T07b's Handoff
+(2026-12-14 entry) for the full investigation.
+T06c was raised 2026-12-14 by T08c's own real-run check (q131/q132): the LLM correctly produces
+`LIST_HOSTS`/`group_by:["app.SNI"]`/`["app.Query"]` exactly as T07b's prompt intends, `QueryValidator` accepts
+it, but `QueryCompiler.groupByColumn` silently falls back to `p.src_ip` for any `app.*` `group_by`, so the
+executed result is IP addresses, not domains — a previously-untested gap (`QueryCompilerTest` never exercised
+`LIST_HOSTS` with an `app.*` `group_by`). T08c's `q131`/`q132` stay as written (their `expected_intent` is
+unaffected — only row *content* is wrong, and neither item carries `expected_rows`); T06c is the fix.
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

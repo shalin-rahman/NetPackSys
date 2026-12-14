@@ -29,30 +29,33 @@ public final class QueryCompiler {
             throw new IllegalArgumentException("QuerySpec failed re-validation: " + result.reasons());
         }
 
-        List<Object> params = new ArrayList<>();
+        List<Object> selectParams = new ArrayList<>();
+        List<Object> whereParams = new ArrayList<>();
         List<String> whereClauses = new ArrayList<>();
         whereClauses.add("p.capture_id = ?");
-        params.add(captureId);
+        whereParams.add(captureId);
 
         for (Filter filter : validated.filters()) {
-            whereClauses.add(buildFilterClause(filter, params));
+            whereClauses.add(buildFilterClause(filter, whereParams));
         }
 
-        addTimeWindow(validated.time(), anchor, whereClauses, params);
+        addTimeWindow(validated.time(), anchor, whereClauses, whereParams);
 
         String where = String.join(" AND ", whereClauses);
-        String sql = buildSelect(validated, where);
+        String sql = buildSelect(validated, where, selectParams);
+
+        List<Object> params = new ArrayList<>(selectParams);
+        params.addAll(whereParams);
         params.add(validated.limit());
 
         return new CompiledQuery(sql, params);
     }
 
-    private String buildSelect(QuerySpec spec, String where) {
+    private String buildSelect(QuerySpec spec, String where, List<Object> selectParams) {
         String body = switch (spec.intent()) {
             case LIST_PACKETS -> "SELECT p.frame_no, p.ts_ms, p.src_ip, p.dst_ip, p.src_port, p.dst_port, " +
                     "p.transport, p.app_proto, p.length, p.total_delay_ms, p.info FROM packets p WHERE " + where;
-            case LIST_HOSTS -> "SELECT DISTINCT " + groupByColumn(spec, "p.src_ip") + " AS host " +
-                    "FROM packets p WHERE " + where;
+            case LIST_HOSTS -> buildListHostsSelect(spec, where, selectParams);
             case COUNT -> "SELECT count(*) AS count FROM packets p WHERE " + where;
             case TOP_TALKERS -> "SELECT p.src_ip, count(*) AS count FROM packets p WHERE " + where +
                     " GROUP BY p.src_ip ORDER BY count DESC";
@@ -65,6 +68,28 @@ public final class QueryCompiler {
             case UNSUPPORTED -> throw new IllegalStateException("UNSUPPORTED intent should have failed re-validation");
         };
         return body + " LIMIT ?";
+    }
+
+    private String buildListHostsSelect(QuerySpec spec, String where, List<Object> selectParams) {
+        String appKey = appGroupByKey(spec);
+        if (appKey != null) {
+            selectParams.add(appKey);
+            return "SELECT DISTINCT af.value AS host FROM packets p " +
+                    "JOIN app_fields af ON af.capture_id = p.capture_id AND af.frame_no = p.frame_no AND af.key = ? " +
+                    "WHERE " + where;
+        }
+        return "SELECT DISTINCT " + groupByColumn(spec, "p.src_ip") + " AS host FROM packets p WHERE " + where;
+    }
+
+    private String appGroupByKey(QuerySpec spec) {
+        if (spec.groupBy() == null || spec.groupBy().isEmpty()) {
+            return null;
+        }
+        String field = spec.groupBy().get(0);
+        if (field.startsWith("app.") && field.length() > 4) {
+            return field.substring(4);
+        }
+        return null;
     }
 
     private String groupByColumn(QuerySpec spec, String fallback) {

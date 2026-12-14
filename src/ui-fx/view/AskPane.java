@@ -63,6 +63,7 @@ public final class AskPane extends VBox {
     private final Label tokensLabel = new Label();
     private final TitledPane transparencyPane = new TitledPane();
     private final TextArea queryJsonArea = new TextArea();
+    private final TextArea llmRequestsArea = new TextArea();
     private final VBox validationIssuesBox = new VBox(2);
     private final TableView<List<String>> resultTable = new TableView<>();
     private final Label truncatedNote = new Label();
@@ -138,11 +139,16 @@ public final class AskPane extends VBox {
         queryJsonArea.setEditable(false);
         queryJsonArea.getStyleClass().add("mono");
         queryJsonArea.setPrefRowCount(4);
+        llmRequestsArea.setEditable(false);
+        llmRequestsArea.getStyleClass().add("mono");
+        llmRequestsArea.setWrapText(true);
+        llmRequestsArea.setPrefRowCount(10);
         resultTable.setPlaceholder(new Label("No rows"));
         truncatedNote.getStyleClass().add("hint-label");
 
         VBox transparencyContent = new VBox(8,
                 new Label("Role used:"), roleChoiceReadout(),
+                new Label("Sent to the model (model, params, prompt, tokens used):"), llmRequestsArea,
                 new Label("Generated query:"), queryJsonArea,
                 new Label("Validation notes:"), validationIssuesBox,
                 new Label("Result rows:"), resultTable,
@@ -182,7 +188,7 @@ public final class AskPane extends VBox {
 
     private void refreshDisabledState() {
         if (!host.hasLogLoaded()) {
-            disabledLabel.setText("Load a log first");
+            disabledLabel.setText(host.noLogReason());
             disabledLabel.setVisible(true);
             askButton.setDisable(true);
             return;
@@ -334,6 +340,7 @@ public final class AskPane extends VBox {
         timingLabel.setText(vm.timingText());
         tokensLabel.setText(vm.tokensText());
         queryJsonArea.setText(vm.queryJson());
+        llmRequestsArea.setText(vm.llmRequestsText());
         validationIssuesBox.getChildren().clear();
         for (String issue : vm.validationIssues()) {
             validationIssuesBox.getChildren().add(new Label("• " + issue));
@@ -421,6 +428,10 @@ public final class AskPane extends VBox {
     /** What AskPane needs from the surrounding viewer; implemented by PacketLogViewer. */
     public interface Host {
         boolean hasLogLoaded();
+
+        /** Why {@link #hasLogLoaded()} is false: "Load a log first" with none loaded, or why the loaded one's
+         * evidence session failed to open (e.g. duplicate frame numbers). */
+        String noLogReason();
 
         /** Null when the LLM is ready to call. */
         String llmConfigError();

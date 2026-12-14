@@ -1,5 +1,6 @@
 package core.llm.query;
 
+import core.evidence.PacketEvidence;
 import core.evidence.SqliteEvidenceStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -10,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,6 +52,65 @@ public class QueryCompilerTest {
         assertFalse(cq.sql().contains("OR 1=1"), cq.sql());
         assertFalse(cq.sql().contains("x'"), cq.sql());
         assertTrue(cq.params().contains("x' OR 1=1"));
+    }
+
+    @Test
+    public void listHostsGroupBySrcIpStillUsesPSrcIp() {
+        QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("src_ip"), 50);
+
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+
+        assertTrue(cq.sql().contains("p.src_ip"), cq.sql());
+        assertFalse(cq.sql().contains("af.value"), cq.sql());
+    }
+
+    @Test
+    public void listHostsGroupByAppSniUsesAppFieldsValue() {
+        QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.SNI"), 50);
+
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+
+        assertTrue(cq.sql().contains("af.value"), cq.sql());
+        assertFalse(cq.sql().contains("p.src_ip"), cq.sql());
+        assertFalse(cq.sql().contains("SNI"), cq.sql());
+        assertTrue(cq.params().contains("SNI"));
+    }
+
+    @Test
+    public void listHostsGroupByAppQueryUsesAppFieldsValue() {
+        QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.Query"), 50);
+
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+
+        assertTrue(cq.sql().contains("af.value"), cq.sql());
+        assertFalse(cq.sql().contains("p.src_ip"), cq.sql());
+        assertFalse(cq.sql().contains("Query"), cq.sql());
+        assertTrue(cq.params().contains("Query"));
+    }
+
+    @Test
+    public void listHostsGroupByAppSniEndToEndReturnsDistinctSniValues(@TempDir Path dir) throws Exception {
+        Instant ts = Instant.parse("2026-01-01T00:00:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(
+                    new PacketEvidence("cap1", 1, ts, "10.0.0.1", "93.184.216.34", 50000, 443,
+                            "TCP", "TLS", 100, 1.0, "example.com", Map.of("SNI", "example.com")),
+                    new PacketEvidence("cap1", 2, ts, "10.0.0.2", "93.184.216.35", 50001, 443,
+                            "TCP", "TLS", 100, 1.0, "other.com", Map.of("SNI", "other.com"))));
+
+            QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.SNI"), 50);
+            CompiledQuery cq = compiler.compile(spec, "cap1", ts.plusSeconds(60));
+
+            QueryResult result = new ReadOnlyExecutor(store).run(cq);
+
+            List<Object> hosts = result.rows().stream().map(row -> row.get(0)).toList();
+            assertEquals(2, hosts.size());
+            assertTrue(hosts.contains("example.com"));
+            assertTrue(hosts.contains("other.com"));
+            for (Object host : hosts) {
+                assertFalse(IP_PATTERN.matcher((String) host).find(), String.valueOf(host));
+            }
+        }
     }
 
     @Test
