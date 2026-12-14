@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T14, T15, any `T0Xb`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -93,15 +93,23 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
 | T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
-| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | IN_PROGRESS |
-| T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | IN_PROGRESS |
+| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | DONE |
+| T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
 | T13d | UI "Load demo scenario" | T03,T13c | – | S | TODO |
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
-| T13h | UI branding: logo-based startup splash + theme accent | T13b | – | S | IN_PROGRESS |
+| T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | IN_PROGRESS |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 | T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
+| T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | TODO |
+| T16 | Propagate capture failures (core → CLI/UI) | T13b | – | M | TODO |
+| T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | TODO |
+| T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | TODO |
+| T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | TODO |
+| T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | TODO |
+| T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
+| T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -119,8 +127,8 @@ ScenarioDatasets as demo data. Considered and excluded (user decision 2026-12-13
 (long, costly CLI research runs); an A/B/C condition selector (a research setting, already measured by T12); capture cancel
 and live packet count (need a core API change); a TCP stream/conversation view (needs new core logic). Core also swallows
 some failures (`PacketAnalyzerApp` only prints a failed capture to stderr; `NlQueryService`/`GroundedAnswerService` drop
-`LlmException`/`SQLException`). T13b and T13 work around this in the UI (capture pre-flight, `RecordingLlmClient`); a proper core
-fix would need its own spec, not written yet.
+`LlmException`/`SQLException`). T13b and T13 work around this in the UI (capture pre-flight, `RecordingLlmClient`); the proper core
+fix is now T16 (written 2026-12-14).
 T13c was implemented 2026-12-14, started with the user's explicit go-ahead while T13 was still `IN_PROGRESS` (its automated
 tests are green; only its manual `javafx:run` checks are outstanding) — a deliberate exception to the Next-task ordering
 rule's `Depends`-all-`DONE` requirement, recorded in T13c's own Handoff. T13c's Status stays `IN_PROGRESS` too, for the
@@ -154,6 +162,12 @@ startup, and an `app.css` accent swap (blue → the logo's cyan) applied globall
 the splash itself wasn't confirmed by eye this session (see its Handoff for why — a concurrent session was
 using the same `javafx:run` target at the time), only that the app still runs and the accent change reached
 the live window.
+T13h's scope grew the same day with a direct user follow-up: re-brand the title-bar/taskbar icon too (it still
+predates the logo). Rather than squash the wide wordmark into a square, a new icon was composited from the
+logo's own cyan "pulse" redrawn as a crisp vector zigzag (glow + hot-white core) over a dark badge in the same
+palette as the splash, at 16/32/48/256px (`assets/netpacksys_icon.png` is the 512px source; the sized PNGs are
+`src/ui-fx/resources/nps_icon*.png`, replacing the old single icon). `PacketLogViewer.start()` now adds all four
+sizes to `primaryStage.getIcons()` so Windows picks the sharp one per context instead of scaling one bitmap.
 T13, T13c and T13h each got a manual-verification pass 2026-12-14 (screen automation against a live `javafx:run` +
 the real Groq provider): T13c's Statistics views and T13h's cyan accent are now confirmed live; T13's privacy prompt,
 transparency pane, rejection badge and Facts/citations are confirmed live too, and that pass found a real bug —
@@ -170,6 +184,22 @@ it, but `QueryCompiler.groupByColumn` silently falls back to `p.src_ip` for any 
 executed result is IP addresses, not domains — a previously-untested gap (`QueryCompilerTest` never exercised
 `LIST_HOSTS` with an `app.*` `group_by`). T08c's `q131`/`q132` stay as written (their `expected_intent` is
 unaffected — only row *content* is wrong, and neither item carries `expected_rows`); T06c is the fix.
+
+T02b and T16 were raised 2026-12-14 by a code review whose three findings were checked against the code
+the same day, and all three hold. T16 (High): `PcapCaptureService` and `PacketAnalyzerApp` swallow a
+mid-run capture failure, so the UI reports a partial capture as "Capture complete". T02b (Medium):
+`TabRowLogImporter` drops a final block that has no trailing `----`, which ui-fx `TableLogProcessor` keeps,
+so that packet is in the table but missing from evidence. The third finding (plain-HTTP `Host` not captured)
+was already T15; its Motivation now notes the confirmation. T16 has an open UI decision (load the partial
+log or not) listed in its spec.
+T17, T06d, T06e, T13i, T14b and T04g were raised 2026-12-14 by a second, whole-codebase review (10 findings,
+each checked against the code the same day; all hold). Finding 7 repeated T02b and added the older-layout
+delay carry, so T02b was extended rather than duplicated. Suggested order by impact: **T17** first (live TCP
+with options, ICMP and VLAN packets are silently dropped, which undermines every downstream result), then
+**T06d** (a VIEWER-role data leak), then T02b, T06e, T14b, T13i, T16, and T04g (a nit). T13i has an open
+decision about which config-file locator wins, listed in its spec. Finding 6 was narrower than reported: a
+later log load does retry a failed client; only the error string and the never-rebuilt client after a
+settings save stick.
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```
@@ -192,7 +222,9 @@ presenter/   LogPresenter, ViewFormat, SecurityScanPresenter, UserMessages (T13b
              RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d);
              VisualModels (T13f); ReplayModel (T13g)
 view/        AskPane (T13), StatsPane (T13c), PacketVisuals, PipelineStrip (T13f), ReplayPane (T13g), SplashScreen (T13h)  -- excluded from the JaCoCo gate, like PacketLogViewer (T13b)
-resources/   app.css, nps_icon.png (T13b); netpacksys_logo.png is in repo-root assets/, put on the classpath by a pom.xml resource entry (T13h)
+resources/   app.css (T13b); nps_icon.png + nps_icon_{16,32,48}.png (T13h, replaces the T13b icon); netpacksys_logo.png
+             is in repo-root assets/ (with the 512px icon source netpacksys_icon.png), put on the classpath by a
+             pom.xml resource entry (T13h)
 tests/presenter/...  one test class per presenter
 ```
 

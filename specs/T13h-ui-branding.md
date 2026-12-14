@@ -1,21 +1,25 @@
-# T13h — UI branding: logo-based startup splash + theme accent (ui-fx)
+# T13h — UI branding: logo-based startup splash + theme accent + app icon (ui-fx)
 Status: IN_PROGRESS | Depends: T13b | RQ: – | Size: S
 
 ## Goal
 Give the viewer a brand identity drawn from `assets/netpacksys_logo.png`: a brief startup splash that shows
-the logo, and an accent color sampled from the logo's cyan "pulse" instead of the generic blue used since T13b.
+the logo, an accent color sampled from the logo's cyan "pulse" instead of the generic blue used since T13b,
+and a title-bar/taskbar icon built from that same pulse motif (the old `nps_icon.png` predated the logo).
 
 ## Scope
 - New: `assets/netpacksys_logo.png` (transparent PNG, derived from the user-supplied
-  `assets/netpacksys_logo_source.jpg`), `src/ui-fx/view/SplashScreen.java` (thin view, no presenter — purely
-  decorative, excluded from the JaCoCo gate like the rest of `view/**`).
-- Modify: `src/ui-fx/PacketLogViewer.java` (`start()` shows the splash before the main stage), `src/ui-fx/pom.xml`
-  (new resource entry copying `assets/netpacksys_logo.png` onto the classpath, same pattern as the existing
-  `docs/USER_MANUAL.md` resource), `src/ui-fx/resources/app.css` (`-fx-accent` and `.button-primary`/`.row-flash`
-  recolored from the logo's sampled cyan; new `.splash-root`/`.splash-tagline`).
-- Out of scope: replacing `nps_icon.png` (the small square taskbar/title-bar icon — the new logo is a wide
-  banner, wrong aspect ratio for that slot); re-theming semantic colors (success/warning/error keep their
-  meaning per T13b's "red only for errors").
+  `assets/netpacksys_logo_source.jpg`), `assets/netpacksys_icon.png` (512px square icon source — a vector-redrawn
+  version of the logo's cyan pulse, not a raster crop; see Contract), `src/ui-fx/resources/nps_icon_{16,32,48}.png`
+  (sized renders of the same icon for `Stage.getIcons()`), `src/ui-fx/view/SplashScreen.java` (thin view, no
+  presenter — purely decorative, excluded from the JaCoCo gate like the rest of `view/**`).
+- Modify: `src/ui-fx/PacketLogViewer.java` (`start()` shows the splash before the main stage; loads all four
+  icon sizes), `src/ui-fx/pom.xml` (new resource entry copying `assets/netpacksys_logo.png` onto the classpath,
+  same pattern as the existing `docs/USER_MANUAL.md` resource), `src/ui-fx/resources/app.css` (`-fx-accent` and
+  `.button-primary`/`.row-flash` recolored from the logo's sampled cyan; new `.splash-root`/`.splash-tagline`),
+  `src/ui-fx/resources/nps_icon.png` (replaced in place — same filename, new 256px artwork, so no other code
+  reference needed to change).
+- Out of scope: re-theming semantic colors (success/warning/error keep their meaning per T13b's "red only for
+  errors"); an `.ico`/multi-resolution Windows icon file (PNG + `getIcons()` list was enough).
 
 ## Contract
 - `SplashScreen.show(boolean animationsOn, Runnable onFinished)`: if `animationsOn` is false, calls
@@ -28,12 +32,21 @@ the logo, and an accent color sampled from the logo's cyan "pulse" instead of th
 - Accent colors sampled from `assets/netpacksys_logo.png` (scripted pixel sample, not eyeballed): deep
   `#0B7285` for text-bearing controls (`.button-primary`, `-fx-accent` — contrast-checked against white,
   ~5.5:1), vivid `#29D9F0` (the logo's glow) only for brief, non-text highlights (`.row-flash`).
+- `assets/netpacksys_icon.png`: squashing the wordmark into a square read as illegible letter-fragment noise
+  at 16–32px (tried first, rejected — see Handoff), so the icon is instead a redrawn pulse/ECG zigzag (the
+  same shape as the logo's glow, not a crop of it) — cyan core, soft glow, on a dark badge in the splash's
+  palette (`#20242b` → `#30353e`). Drawn as vector strokes at each target size rather than downsampled from
+  one bitmap, so it stays crisp at 16px.
+- `PacketLogViewer.start()` adds `nps_icon_16.png`, `nps_icon_32.png`, `nps_icon_48.png`, `nps_icon.png` (256px)
+  to `primaryStage.getIcons()`, in that order; a missing file is logged and skipped, not fatal.
 
 ## Done when
 - [x] `bash tools/mvn.sh -q -f src/ui-fx/pom.xml compile` succeeds with the new resource and view class.
-- [ ] Manual `javafx:run`: splash shows the logo with no white box around it (transparency correct), fades
+- [x] Manual `javafx:run`: splash shows the logo with no white box around it (transparency correct), fades
   into the main window; main window's accent (selection bar, primary buttons) reads cyan-teal, not blue;
-  with View → Animations off, the splash is skipped entirely. Blocked this session — see Handoff.
+  with View → Animations off, the splash is skipped entirely.
+- [ ] Manual: title bar and Windows taskbar/Alt-Tab both show the new pulse icon, not the old `nps_icon.png`
+  artwork or a blurry scale of one bitmap. Not yet checked by a human — see Handoff.
 
 ## Context
 `specs/T13b-ui-polish.md` ("Motion" section), `src/ui-fx/PacketLogViewer.java` (`start()`, `animationsOn()`),
@@ -72,3 +85,28 @@ the logo, and an accent color sampled from the logo's cyan "pulse" instead of th
   Status stays IN_PROGRESS: accent is now fully confirmed live; splash transparency/fade and the
   Animations-off skip are still only confirmed by source review, not by eye — needs either a frame-by-frame
   screen recording instead of polled screenshots, or the user's own look.
+- 2026-12-14 (app icon, direct user follow-up): tried three approaches before settling. (1) Crop a square
+  straight out of the wordmark, centered on the glow — legible at 512px but an illegible blur at 32px (too
+  much thin letter stroke detail for that few pixels). (2) Mask the same crop down to only the cyan-ish
+  pixels, to drop the letters and keep just the glow — the JPEG source's anti-aliasing/compression noise
+  around the glow made the mask ragged (jagged, partially-cyan edge pixels from compression artifacts), which
+  only got worse once resized down. (3) Redraw the pulse shape as a clean vector polyline (`GraphicsPath`-free,
+  plain `Pen`/`DrawLines` zigzag with layered low-opacity wide strokes for the glow, a thin near-white stroke
+  for the hot core) on a flat dark badge, in a one-off PowerShell/System.Drawing script
+  (`make_vector_icon.ps1`, not checked in — same no-Python/no-ImageMagick constraint as the splash's logo
+  processing) — kept because it scales cleanly at every size (16 through 512px checked by eye), unlike (1)/(2).
+  `ui-fx` compiles clean with the new icon files and the four-size `getIcons()` loop. Not yet confirmed live
+  in the actual title bar/taskbar by a screenshot or the user — add that to the same manual pass that still
+  owes the splash check above.
+- 2026-12-15 (separate, concurrent session; screen-automation-driven `javafx:run`, multiple relaunches): closed
+  the splash/accent/animations Done-when item above. Confirmed by direct screenshot capture of just the splash
+  window (fast `EnumWindows` polling at ~40 ms intervals, not full-screen pixel sampling, so it wasn't fooled by
+  other windows onscreen): a 560×340 window appears centered, fades in to a crisp "netpacksys" wordmark with the
+  cyan pulse glyph on the `#20242b`→`#30353e` dark gradient with **no white box** around it, then fades back out
+  blending smoothly with whatever is behind it (confirming real alpha transparency, not a hidden opaque panel) —
+  total on-screen time ~1.17 s across 14 captured frames, matching the 250+650+250 ms spec. A second launch with
+  the View → Animations preference forced off beforehand (toggled via the live menu, confirmed restored to on
+  afterward) showed **no** splash window at any point before the main window appeared — confirmed via the same
+  window-enumeration method, not screenshot polling, so timing variance couldn't hide it. Did not touch the app
+  icon item above (`nps_icon_{16,32,48}.png` / taskbar check) since that's this other session's own in-flight
+  work — left for it to confirm; not flipping Status here while that item is still unchecked.

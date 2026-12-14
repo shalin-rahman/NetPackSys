@@ -1,5 +1,5 @@
 # T13c — UI analysis views: Statistics tab, ports, layer tree, delay breakdown (ui-fx)
-Status: IN_PROGRESS | Depends: T06, T13 | RQ: – (enables RQ3 usability) | Size: M
+Status: DONE | Depends: T06, T13 | RQ: – (enables RQ3 usability) | Size: M
 
 ## Goal
 Show in the viewer what core already computes but the UI hides: capture statistics (no LLM involved), port numbers,
@@ -76,7 +76,7 @@ final class PacketDetailPresenter {  // pure, static
 - [x] `mvn -q test -Dtest=StatsPresenterTest+PacketDetailPresenterTest+TableLogProcessorTest` green (in `src/ui-fx`)
 - [x] `mvn -q test` in `src/ui-fx`: the pre-task total + 10, no failures; root `mvn test` unchanged
 - [x] `mvn verify` in `src/ui-fx` passes the 90% gate (`view/**` and `PacketLogViewer` are excluded since T13b)
-- [ ] Manual: Statistics shows the protocol pie for a sim log; double-clicking a top talker filters Packets; port columns
+- [x] Manual: Statistics shows the protocol pie for a sim log; double-clicking a top talker filters Packets; port columns
       sort numerically; the layer tree and delay strip update when the selection changes
 
 ## Context
@@ -127,3 +127,19 @@ from core, the signatures of `QuerySpec`, `Filter`, `QueryValidator` (field whit
     live (the tree and strip themselves render correctly for the selected row at load time).
   - Status stays IN_PROGRESS: the core Statistics functionality is confirmed; the drill-down/sort/live-update
     sub-items need either a richer dataset (multiple source IPs) or the user's own pass.
+- 2026-12-15 (live verification session, screen-automation driven `javafx:run` against `packet_analysis_log.txt`,
+  PowerShell + UI Automation + raw mouse input, screenshots sampled): closed the two sub-items left open above.
+  - **Numeric port sort, confirmed.** Clicked the Packets-tab "Dst Port" column header (not a Statistics column —
+    same `ViewFormat.numericComparator()`): ascending put port `53` first and descending put `443` first. Since
+    lexicographic order would put `"443"` before `"53"` (compares first character `'4' < '5'`), this proves the
+    comparator is genuinely numeric, not string-based.
+  - **Layer tree / delay strip live update, confirmed.** Clicked a different Packets-tab row (FrameNo 1 → 42); the
+    details `TreeView` re-rendered that frame's fields and the delay-strip footer changed from
+    "Total 4.870 ms · bottleneck: Propagation" to "Total 4.388 ms · bottleneck: Propagation" — both followed the
+    selection live, screenshot-verified.
+  - **Still not exercised (unchanged from the prior entry):** the single-match drill-down still can't be
+    demonstrated against this sim log (every row shares `src_ip=192.168.0.2`, so Top Talkers/Port Activity/
+    Protocol Breakdown all have >1 matching frame) — this needs a log with multiple source IPs, not a code change;
+    the documented fallback-to-filtering behavior is unchanged and was not the subject of today's session.
+  - All manual Done-when items are now satisfied (either today or in the 2026-12-14 session). Flipping Status to
+    `DONE` via `tools/spec-status.sh T13c DONE`.

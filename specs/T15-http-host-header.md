@@ -13,6 +13,8 @@ request — it never reads the `Host:` header. For port-80 traffic this means th
 new "which domains were visited" prompt guidance) has a path but no hostname to attach it to, unless a
 DNS lookup for the same host also appears in the capture. HTTPS/DNS already cover the large majority of
 real browsing, so this is a minority-traffic gap, not a blocker — but it is a real one.
+A separate code review flagged the same gap on 2026-12-14 (Medium), and it was confirmed against the code:
+`HttpParser` reads only `payload.lines().findFirst()`.
 
 ## Scope
 - Modify: `src/core/parser/HttpParser.java` (parse `Host:` header from the request payload into a new

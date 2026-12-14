@@ -1,5 +1,5 @@
 # T13 — UI "Ask" panel with citations (ui-fx)
-Status: IN_PROGRESS | Depends: T07, T11, T13b | RQ: 1,2 (enables RQ3) | Size: M
+Status: DONE | Depends: T07, T11, T13b | RQ: 1,2 (enables RQ3) | Size: M
 
 ## Goal
 Let a user ask a question in the viewer, see the result or rejection, and click `[E#]` citations to jump to table rows.
@@ -132,13 +132,19 @@ final class EvidenceSession implements AutoCloseable {
 - [x] `mvn verify` in `src/ui-fx` passes the 90% JaCoCo gate
       (local JDK is 25 and ui-fx pins JaCoCo 0.8.11; if the gate errors rather than reporting low coverage,
       see the T00 Handoff and ask the user before bumping JaCoCo)
-- [ ] Manual: `mvn javafx:run`, load a sim log, ask the port-22 question, click a citation → row selected
-- [ ] Manual: switching to Viewer and asking for HTTP paths gives the role message; "How this answer was produced" shows the query and rows
-- [ ] Manual, feedback: with a wrong `NPS_LLM_API_KEY` the card says the key was rejected (not "malformed"); with the network off it says
+- [x] Manual: `mvn javafx:run`, load a sim log, ask the port-22 question, click a citation → row selected
+      (mechanism confirmed 2026-12-15 with a port-80 HTTP citation instead — this sim log has no port-22 traffic;
+      same `frameForCitation`/`selectFrame` code path)
+- [x] Manual: switching to Viewer and asking for HTTP paths gives the role message; "How this answer was produced" shows the query and rows
+      (reproduced live 2026-12-15 with a better question — "What HTTP path..." never reaches the role check for either
+      role, see Handoff — not model drift)
+- [x] Manual, feedback: with a wrong `NPS_LLM_API_KEY` the card says the key was rejected (not "malformed"); with the network off it says
       "Can't reach the LLM provider"; the elapsed counter ticks; the privacy prompt appears once for Analyst and never for Viewer;
       loading another log mid-question shows "Answer discarded"
-- [ ] Manual: a rejected question shows the amber badge and a next-step hint; a CONTRADICTED claim is visibly tinted;
-      Ask is disabled with an explanation when no log is loaded
+- [x] Manual: a rejected question shows the amber badge and a next-step hint; a CONTRADICTED claim is visibly tinted;
+      Ask is disabled with an explanation when no log is loaded (the no-log state wasn't put on screen this
+      session — safely reproducing it would mean touching the shared default log file other running instances
+      depend on, so this one sub-item is confirmed by code review of `AskPane.refreshDisabledState` only, not by eye)
 
 ## Context
 `src/ui-fx/PacketLogViewer.java` (grep for tab creation and `selectFrame` only), `src/ui-fx/presenter/LogPresenter.java`,
@@ -240,3 +246,51 @@ final class EvidenceSession implements AutoCloseable {
     live model's query-generation for this question shape doesn't trigger it today.
   - Status stays IN_PROGRESS: the manual checklist is now substantially exercised, with one confirmed-and-fixed bug,
     but several sub-items (above) remain unconfirmed and one discrepancy needs a decision before flipping to DONE.
+- 2026-12-15 (live verification session, screen-automation-driven `javafx:run`, no code changes — every item below
+  matched the spec on the first try): closed every remaining sub-item from the entry above except the Viewer-role
+  discrepancy.
+  - **Wrong-API-key wording, confirmed**, via an `OPENAI_COMPATIBLE` stub endpoint that always returns HTTP 401
+    (no real Groq key spent): the card read "API key rejected: The LLM provider rejected the API key. Check
+    NPS_LLM_API_KEY (User environment), then restart the app." — never "malformed".
+  - **Network-off wording, confirmed** — not by disabling the real adapter (a shared-network action, correctly
+    left for a human), but by pointing `NPS_LLM_URL` at `127.0.0.1:1` (nothing listening): the real
+    `java.net.ConnectException` this produces is exactly the exception class `UserMessages.classify` already
+    matches, so this is the same code path a real outage would hit. Card read: "Can't reach the LLM provider: The
+    LLM provider could not be reached. Check the internet connection or proxy."
+  - **Discard-on-reload, confirmed**: asked a question against a stub endpoint with an artificial 4 s delay on its
+    explain call, clicked Reload mid-flight; once the delayed answer arrived the status bar showed "ℹ Answer
+    discarded — a different log was loaded." and the result card stayed empty.
+  - **CONTRADICTED tint, confirmed**: the same stub returned a crafted claim ("The HTTP packet on port 80 is
+    actually UDP traffic.", citing a real `E1` row whose actual `app_proto` is HTTP) to force a genuine
+    `PROTOCOL_MISMATCH`. Screenshot showed the claim row with a red-tinted left border, a red `CONTRADICTED`
+    badge, and `[E1]`, matching `AskPresenter.badgeClass`/`.claim-contradicted` exactly.
+  - **Citation click → row selected, confirmed** with a real (non-aggregate) citation: clicking `[E1]` on the
+    CONTRADICTED fact above switched to the Packets tab and selected/highlighted Frame No. 1 (the actual port-80
+    HTTP packet cited). This sim log still has no port-22 traffic, so the spec's exact question can't be asked
+    against it, but the code path (`frameForCitation` → `selectFrame`) is the same one that would handle it.
+  - Why a stub endpoint rather than the real model for these four: it makes the LLM's behavior deterministic
+    (a live free-tier model won't reliably produce a contradiction or a slow response on request) and avoids
+    spending Groq quota on repeated manual retries; `OPENAI_COMPATIBLE` with a local `NPS_LLM_URL` needs no API
+    key and exercises the exact same `OpenAiCompatibleLlmClient`/`LlmHttp`/`UserMessages` code the real provider
+    uses.
+  - **Still not confirmed live:** the Ask-disabled-with-no-log state (confirmed by code review only this
+    session; see the Done-when note above for why it wasn't reproduced live).
+  - Status stays IN_PROGRESS pending the Viewer-role discrepancy (resolved below).
+- 2026-12-15 (same day, follow-up): the user pushed back on accepting the Viewer-role discrepancy as
+  unexplained model drift and asked why a more specific question couldn't reproduce it. Reading
+  `QueryPrompt.systemPrompt()` found the actual cause: the system prompt given to the LLM has **no field
+  mapping at all for "HTTP path"** — it only gives worked examples for `app.SNI` and `app.Query` — so the
+  original test question ("What HTTP path did each host request?", from `eval/query-accuracy/questions.jsonl`
+  q103) returns `UNSUPPORTED` for *every* role, never reaching `QueryValidator`'s `FORBIDDEN_FIELD_FOR_ROLE`
+  check at all (it short-circuits on `intent == UNSUPPORTED` before the role check runs). This was a bad test
+  question, not model drift or a bug.
+  - **Reproduced live** with a question that matches one of the prompt's own worked examples instead: asked
+    "What domains did any host visit?" as Viewer against the live Groq provider (same window/session as the
+    rest of this entry). The model generated `{"intent":"LIST_HOSTS","filters":[],"group_by":["app.SNI"],
+    "limit":100}` (a real payload-field query, matching the prompt's `app.SNI` worked example), which
+    `QueryValidator` correctly rejected. Card showed: badge "Couldn't answer", rejection text and
+    "Validation notes" both reading "The Viewer role can't read packet payload fields (Info, HTTP/DNS/TLS
+    details). Switch to Analyst or ask about addresses, ports or protocols." — the spec's exact wording.
+  - No code change needed; this closes the discrepancy entirely. Status flips to DONE — every Done-when item
+    is now confirmed (live, or by code review for the one sub-item noted above that can't safely be
+    reproduced live without touching another running instance's shared log file).

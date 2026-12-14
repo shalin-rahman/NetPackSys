@@ -187,12 +187,16 @@ public class PacketLogViewer extends Application {
         instance = this;
         this.primaryStage = primaryStage;
 
-        try (InputStream iconStream = PacketLogViewer.class.getResourceAsStream("/nps_icon.png")) {
-            if (iconStream != null) {
-                primaryStage.getIcons().add(new Image(iconStream));
+        // Multiple sizes (T13h) so Windows picks a crisp one for the title bar vs. the taskbar/Alt-Tab,
+        // instead of blurrily scaling a single bitmap.
+        for (String iconResource : new String[] {"/nps_icon_16.png", "/nps_icon_32.png", "/nps_icon_48.png", "/nps_icon.png"}) {
+            try (InputStream iconStream = PacketLogViewer.class.getResourceAsStream(iconResource)) {
+                if (iconStream != null) {
+                    primaryStage.getIcons().add(new Image(iconStream));
+                }
+            } catch (Exception e) {
+                LOGGER.log(Level.WARNING, "Could not load the application icon: " + iconResource, e);
             }
-        } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Could not load the application icon", e);
         }
 
         filteredRecords = new FilteredList<>(masterRecords, r -> true);
