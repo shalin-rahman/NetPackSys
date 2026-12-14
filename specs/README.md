@@ -99,7 +99,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
-| T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | IN_PROGRESS |
+| T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | DONE |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 | T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
 | T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | TODO |

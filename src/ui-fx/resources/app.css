@@ -60,6 +60,18 @@
 .table-row-cell:selected.proto-tls,
 .table-row-cell:selected.proto-other {
     -fx-background-color: -fx-selection-bar;
+    /* Modena derives cell text colour from the -fx-background lookup, which it sets to the light-grey
+       -fx-selection-bar-non-focused whenever the table lacks focus; the bar above is always the deep
+       accent, so pin the lookup and the text to match (white on #0B7285, ~5.5:1). */
+    -fx-background: -fx-selection-bar;
+}
+.table-row-cell:selected.proto-tcp .table-cell,
+.table-row-cell:selected.proto-udp .table-cell,
+.table-row-cell:selected.proto-dns .table-cell,
+.table-row-cell:selected.proto-http .table-cell,
+.table-row-cell:selected.proto-tls .table-cell,
+.table-row-cell:selected.proto-other .table-cell {
+    -fx-text-fill: white;
 }
 
 .row-flash {

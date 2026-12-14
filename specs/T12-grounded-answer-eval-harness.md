@@ -320,3 +320,35 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   prompt gap rather than the pipeline's actual grounding/verification quality. The 9 window-bounds cases (separate
   schema gap, see earlier entries) are still an open relabel-vs-fix decision. `annotation_sample.csv` is still
   blank.
+- 2026-12-15 (new session): found that the prompt fix recommended above already landed, untracked — commit
+  `ab2dfbe` (2026-12-14, same day as the entry above, by a different/concurrent session) added per-intent
+  descriptions and 5 worked examples to `QueryPrompt.systemPrompt()` (one-vs-rest exactly what was recommended),
+  bundled into an unrelated "feat: Enhance PacketLogViewer and AskPresenter..." commit with no spec and no update
+  to this Handoff. No eval run exists after that commit (last run is `20261213-175612-*`, pre-fix), so whether it
+  actually moved the rejection rate is still unverified.
+  - Per the user's choice, relabeled the 9 structurally-unanswerable window-bounds cases
+    (`c003,c004,c017,c018,c029,c030,c035,c043,c044` — every scenario's "window start/end" question, plus `c035`'s
+    composite) from `answerable:true` to `answerable:false` in `cases.jsonl`, clearing their `gold_facts` to `[]`
+    to match the existing unanswerable-case convention. This was chosen over filing a `T06b`-style query-language
+    task, since the window-bounds gap is a real, separate schema limitation (no MIN/MAX-timestamp intent in
+    `QueryIntent`/`QuerySpec`) that a prompt fix can't address either way.
+  - New mix: 25/52 unanswerable (48.1%, up from 16/52 = 30.8%), 27/52 answerable — still comfortably over the
+    Contract's ≥25% minimum. `mvn -q test -Dtest=GroundedAnswerMetricsTest` 5/5 green (`casesJsonlValidates`
+    confirms the file still validates); root `mvn test` 182/182, no regressions.
+  - **Not yet done:** a fresh real run against the current `cases.jsonl` (now correctly labeled) and the current
+    `QueryPrompt` (now with descriptions/examples) — this is the first run that would isolate the prompt fix's
+    actual effect from the window-bounds confound, since both changes are now in place together. Still needed
+    after that: manual annotation of `annotation_sample.csv` (still blank). Status stays IN_PROGRESS.
+  - A real run against this relabeled `cases.jsonl` was started (`mvn exec:java` on live Groq
+    `openai/gpt-oss-120b`, 52 cases × 3 conditions, 1 repetition), reading the file at process startup.
+  - **Reverted, same session:** the user then asked to undo the relabel. `cases.jsonl` is back to its
+    pre-session state — all 9 window-bounds cases `answerable:true` with their original `gold_facts`
+    (confirmed via `git diff` showing no changes against the last commit). `mvn -q test
+    -Dtest=GroundedAnswerMetricsTest` still 5/5 green against the reverted file.
+  - The already-started real run above had already loaded the relabeled `cases.jsonl` into memory before
+    the revert, so it keeps running and will finish against that superseded labeling — its output
+    (once written) won't match the file on disk and shouldn't be treated as the "current" result set.
+  - Per the user, once that run finishes, a fresh run is queued against the now-reverted `cases.jsonl` —
+    this one will isolate the `QueryPrompt` fix's effect alone, without the window-bounds relabel.
+    `annotation_sample.csv` is still blank. Status stays IN_PROGRESS; next session (or later this one)
+    should pick up from whichever run result actually lands.

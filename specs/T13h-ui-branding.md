@@ -1,5 +1,5 @@
 # T13h — UI branding: logo-based startup splash + theme accent + app icon (ui-fx)
-Status: IN_PROGRESS | Depends: T13b | RQ: – | Size: S
+Status: DONE | Depends: T13b | RQ: – | Size: S
 
 ## Goal
 Give the viewer a brand identity drawn from `assets/netpacksys_logo.png`: a brief startup splash that shows
@@ -45,8 +45,8 @@ and a title-bar/taskbar icon built from that same pulse motif (the old `nps_icon
 - [x] Manual `javafx:run`: splash shows the logo with no white box around it (transparency correct), fades
   into the main window; main window's accent (selection bar, primary buttons) reads cyan-teal, not blue;
   with View → Animations off, the splash is skipped entirely.
-- [ ] Manual: title bar and Windows taskbar/Alt-Tab both show the new pulse icon, not the old `nps_icon.png`
-  artwork or a blurry scale of one bitmap. Not yet checked by a human — see Handoff.
+- [x] Manual: title bar and Windows taskbar/Alt-Tab both show the new pulse icon, not the old `nps_icon.png`
+  artwork or a blurry scale of one bitmap. Confirmed live 2026-12-15 — see Handoff.
 
 ## Context
 `specs/T13b-ui-polish.md` ("Motion" section), `src/ui-fx/PacketLogViewer.java` (`start()`, `animationsOn()`),
@@ -110,3 +110,14 @@ and a title-bar/taskbar icon built from that same pulse motif (the old `nps_icon
   window-enumeration method, not screenshot polling, so timing variance couldn't hide it. Did not touch the app
   icon item above (`nps_icon_{16,32,48}.png` / taskbar check) since that's this other session's own in-flight
   work — left for it to confirm; not flipping Status here while that item is still unchecked.
+- 2026-12-15 (final manual pass, all four checks in one session against a fresh `javafx:run`; ListAgents first —
+  no peer had the app open, only T12's unrelated `GroundedAnswerEvaluator` JVM): (1) splash caught via
+  `EnumWindows` polling (~25 ms): 560×340 window, 20 frames over ~1.13 s, fade-in → crisp hold → fade-out, the
+  terminal behind it visibly showing through mid-fade, no white box. (2) View → Animations toggled off in the live
+  menu, relaunch → main window appeared with **no** splash window at all; preference toggled back on and
+  re-queried (On). (3) Title bar (16px), taskbar button and Alt-Tab thumbnail all show the redrawn cyan pulse on
+  the dark badge — crisp at 4–8× zoom, no letter fragments, not the old artwork. (4) Accent: `New Capture` and the
+  selected row read cyan-teal, not blue. All Done-when boxes checked → Status DONE.
+- Follow-up observation (not in scope, not fixed): the selected row's cell text stays dark (protocol-tint text
+  colour) on the deep-teal `-fx-accent` selection bar, so it's low-contrast; the Contract's ~5.5:1 assumes white
+  text. Worth a small task to force `-fx-text-fill: white` on `:selected` rows if the user agrees.
