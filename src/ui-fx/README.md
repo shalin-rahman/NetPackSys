@@ -14,13 +14,20 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
     -   Confirms before overwriting an existing output file (Replace / Choose another name / Cancel), and before quitting
         the app while a capture is still running.
 -   **Structured Table View**:
-    -   Packet summaries (Frame No, Time, Source/Dest IP, Protocol, Length, Info, Delay) in a sortable table with correct
-        *numeric* sort on No./Length/Nodal Delay (not lexicographic), right-aligned.
-    -   A filter field (Ctrl+F, Esc to clear) narrows rows by IP, protocol or text (all terms must match, case-insensitive).
+    -   Packet summaries (Frame No, Time, Source/Dest IP, Src/Dst Port, Protocol, Length, Info, Delay) in a sortable table with
+        correct *numeric* sort on No./Src Port/Dst Port/Length/Nodal Delay (not lexicographic), right-aligned.
+    -   A filter field (Ctrl+F, Esc to clear) narrows rows by IP, port, protocol or text (all terms must match, case-insensitive).
     -   Rows are tinted by protocol; a clicked/cited row flashes briefly (see Motion below).
     -   Absolute or relative (`+12.345678 s` from the first packet) time display, from the View menu.
 -   **Detailed Analysis**:
-    -   Select any packet to view its full raw content and detailed breakdown.
+    -   Select any packet to see its fields as an expandable per-layer tree (FRAME and APP expanded by default) and a
+        delay-component strip (stacked bar + "Total X ms · bottleneck: Y"); a "Raw" toggle switches back to the plain
+        monospace block (`presenter.PacketDetailPresenter`).
+-   **Statistics Tab**:
+    -   Five deterministic views (no LLM): protocol breakdown, top talkers, port activity, hosts, delay stats
+        (`presenter.StatsPresenter`, reusing the query/compile/execute pipeline from T06/T09 at `Role.VIEWER`).
+    -   Protocol breakdown and top talkers/port activity show a pie or bar chart above the table; double-clicking a row
+        jumps straight to its packet when there's exactly one match, otherwise filters the Packets tab by that row's key.
 -   **Delay Analysis Tab**:
     -   Per-frame delay summary (bottleneck breakdown) alongside every delay field across all layers, for the currently loaded log.
 -   **Security Tab**:
@@ -76,7 +83,9 @@ Refactored using **SOLID** principles and the **Model-View-Presenter (MVP)** pat
 -   **Presenter**: `LogPresenter` (log loading/parsing, now also carries `skippedBlocks`/`loadMillis` and keeps the raw
     `Throwable` on error instead of a formatted string), `SecurityScanPresenter` (Security tab input parsing and detector
     calls), `ViewFormat` (pure formatting/filter helpers — numeric sort, CSV, relative time, motion durations, etc.),
-    `UserMessages` (exception/result → a `UserMessage` the view can show as-is).
+    `UserMessages` (exception/result → a `UserMessage` the view can show as-is), `AskPresenter`/`EvidenceSession`/
+    `RecordingLlmClient` (T13, the Ask tab), `StatsPresenter`/`PacketDetailPresenter` (T13c, the Statistics tab and the
+    packet-details tree/delay strip).
 -   **Service**: `FileLogFileService` (File I/O).
 -   **Processor**: `TableLogProcessor`, `DetailLogProcessor` (Parsing logic).
 
@@ -98,18 +107,31 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
     `TableView`, so animating one row's opacity directly isn't reliable. Visually it's a brief highlight that disappears
     at the end of the budget, not a gradual fade; a true per-frame fade would need a custom cell/row renderer.
 
+### T13c decisions where the spec left the exact approach open
+-   **Drill-down frame lookup**: the spec's `StatsTable.frameNos` isn't pinned down by an acceptance test. Each row's
+    entry is filled by re-running a `LIST_PACKETS` query filtered on that row's key (src_ip / dst_port / transport or
+    app_proto for protocol rows); a single match sets the frame number, anything else (0 or 2+) leaves it `null` so
+    the pane falls back to filtering instead of jumping to one row.
+-   **Two files outside T13c's listed Scope were touched anyway, for behavior the spec's "View rules" require**:
+    `presenter/ViewFormat.matches` now also matches on `srcPort`/`dstPort` ("The T13b filter also matches ports"), and
+    `PacketLogViewer.exportPacketsCsv` gained Src Port/Dst Port columns to stay consistent with the table it exports.
+-   **Delay-strip colors** are inline `-fx-background-color` on each `Region` segment, not `app.css` classes — `app.css`
+    isn't in T13c's Scope, and four fixed categorical colors don't need a stylesheet entry.
+-   **"Raw" toggle**: a `CheckBox`, bound via `visibleProperty`/`managedProperty` so the tree+strip and the old
+    monospace `TextArea` are just shown/hidden in a `StackPane`, not rebuilt.
+
 ## Known limitations (as of 2026-12-13)
 -   `run_admin.ps1` hardcodes another user's JDK path and an older Maven version; not fixed here (recorded as a
     follow-up in the T13b spec, out of scope for this task).
 -   A running capture can't be cancelled (a core limitation — `PacketAnalyzerApp.run()` has no cancellation hook).
--   The manual (`mvn javafx:run`) checks in T13b's "Done when" need a display and are not run by Claude Code sessions;
-    see the spec's Handoff for what still needs a human pass.
+-   The manual (`mvn javafx:run`) checks in T13b's, T13's and T13c's "Done when" need a display and are not run by
+    Claude Code sessions; see each spec's Handoff for what still needs a human pass.
 
 ## Roadmap (specs in `/specs`, run in this order)
 | Spec | Adds |
 |---|---|
-| [T13](../../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM |
-| [T13c](../../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown |
+| [T13](../../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM. Implemented; the spec's manual `javafx:run` checks are still pending a human pass. |
+| [T13c](../../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown. Implemented; the spec's manual checks are still pending a human pass. |
 | [T13d](../../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data |
 | [T13f](../../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip |
 | [T13g](../../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence |

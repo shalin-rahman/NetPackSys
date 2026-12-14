@@ -1,9 +1,23 @@
 import core.Config;
 import core.PacketAnalyzerApp;
 import core.evidence.PacketEvidence;
+import core.evidence.SqliteEvidenceStore;
+import core.llm.LlmClient;
+import core.llm.LlmClientFactory;
+import core.llm.LlmConfig;
+import core.llm.grounding.ClaimVerifier;
+import core.llm.grounding.GroundedAnswerService;
+import core.llm.grounding.PromptBuilder;
+import core.llm.query.NlQueryService;
+import core.llm.query.QueryCompiler;
+import core.llm.query.QueryIntent;
+import core.llm.query.QueryValidator;
+import core.llm.query.ReadOnlyExecutor;
+import core.llm.query.Role;
 import core.security.SecurityAlert;
 import javafx.animation.FadeTransition;
 import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Application;
@@ -30,6 +44,7 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -37,22 +52,31 @@ import model.PacketRecord;
 import org.pcap4j.core.PcapNativeException;
 import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
+import presenter.AskPresenter;
+import presenter.EvidenceSession;
 import presenter.LlmSettingsPresenter;
 import presenter.LogPresenter;
+import presenter.PacketDetailPresenter;
+import presenter.RecordingLlmClient;
 import presenter.SecurityScanPresenter;
+import presenter.StatsPresenter;
 import presenter.UserMessages;
 import presenter.ViewFormat;
 import processor.DelayLogProcessor;
 import processor.DetailLogProcessor;
 import processor.SummaryLogProcessor;
 import service.FileLogFileService;
+import view.AskPane;
+import view.StatsPane;
 
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -101,6 +125,8 @@ public class PacketLogViewer extends Application {
 
     private TableView<PacketRecord> packetRecordTableView;
     private TextArea packetDetailsTextArea;
+    private TreeView<String> packetDetailsTree;
+    private VBox delayStripBox;
     private TextArea delaySummaryTextArea;
     private TextArea delayDetailTextArea;
     private TextField minDistinctPortsField;
@@ -133,6 +159,14 @@ public class PacketLogViewer extends Application {
     private TabPane mainTabPane;
     private Stage primaryStage;
     private UserManualWindow userManualWindow;
+
+    private AskPane askPane;
+    private StatsPane statsPane;
+    private EvidenceSession evidenceSession;
+    private StatsPresenter statsPresenter;
+    private RecordingLlmClient askLlm;
+    private GroundedAnswerService askService;
+    private String askLlmConfigError;
 
     private String currentLogPath;
     private String currentFileName;
@@ -182,17 +216,20 @@ public class PacketLogViewer extends Application {
         mainSplitPane.setOrientation(Orientation.VERTICAL);
         VBox packetListSection = new VBox(5, new Label("Packet List (Select to view details):"), packetRecordTableView);
         packetListSection.setPadding(new Insets(10));
-        VBox packetDetailsSection = new VBox(5, new Label("Packet Details:"), packetDetailsTextArea);
-        packetDetailsSection.setPadding(new Insets(10));
+        VBox packetDetailsSection = buildPacketDetailsSection();
         mainSplitPane.getItems().addAll(packetListSection, packetDetailsSection);
         mainSplitPane.setDividerPositions(0.6);
 
         mainTabPane = new TabPane();
         mainTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         packetsTab = new Tab("Packets", mainSplitPane);
+        statsPane = new StatsPane(new StatsHost());
+        Tab statisticsTab = new Tab("Statistics", statsPane);
         Tab delayAnalysisTab = new Tab("Delay Analysis", createDelayAnalysisView());
         Tab securityTab = new Tab("Security", createSecurityView());
-        mainTabPane.getTabs().addAll(packetsTab, delayAnalysisTab, securityTab);
+        askPane = new AskPane(new AskHost());
+        Tab askTab = new Tab("Ask", askPane);
+        mainTabPane.getTabs().addAll(packetsTab, statisticsTab, delayAnalysisTab, securityTab, askTab);
 
         HBox statusBar = buildStatusBar();
 
@@ -393,6 +430,18 @@ public class PacketLogViewer extends Application {
         destinationIpColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().dstIp()));
         destinationIpColumn.setPrefWidth(120);
 
+        TableColumn<PacketRecord, String> srcPortColumn = new TableColumn<>("Src Port");
+        srcPortColumn.setCellValueFactory(data -> new SimpleStringProperty(portText(data.getValue().srcPort())));
+        srcPortColumn.setComparator(ViewFormat.numericComparator());
+        rightAlign(srcPortColumn);
+        srcPortColumn.setPrefWidth(70);
+
+        TableColumn<PacketRecord, String> dstPortColumn = new TableColumn<>("Dst Port");
+        dstPortColumn.setCellValueFactory(data -> new SimpleStringProperty(portText(data.getValue().dstPort())));
+        dstPortColumn.setComparator(ViewFormat.numericComparator());
+        rightAlign(dstPortColumn);
+        dstPortColumn.setPrefWidth(70);
+
         TableColumn<PacketRecord, String> protocolColumn = new TableColumn<>("Protocol");
         protocolColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().protocol()));
         protocolColumn.setPrefWidth(80);
@@ -422,7 +471,7 @@ public class PacketLogViewer extends Application {
         nodalDelayColumn.setPrefWidth(100);
 
         table.getColumns().addAll(List.of(frameNumberColumn, timestampColumn, sourceIpColumn, destinationIpColumn,
-                protocolColumn, lengthColumn, informationColumn, nodalDelayColumn));
+                srcPortColumn, dstPortColumn, protocolColumn, lengthColumn, informationColumn, nodalDelayColumn));
 
         table.setRowFactory(tv -> new TableRow<>() {
             @Override
@@ -440,9 +489,109 @@ public class PacketLogViewer extends Application {
 
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> {
             packetDetailsTextArea.setText(newValue == null ? "" : newValue.rawContent());
+            updateStructuredDetails(newValue);
         });
 
         return table;
+    }
+
+    private static String portText(Integer port) {
+        return port == null ? "" : String.valueOf(port);
+    }
+
+    // ---------------------------------------------------------------- packet details (tree + delay strip)
+
+    private VBox buildPacketDetailsSection() {
+        packetDetailsTree = new TreeView<>();
+        packetDetailsTree.setShowRoot(false);
+        VBox.setVgrow(packetDetailsTree, Priority.ALWAYS);
+
+        delayStripBox = new VBox(4);
+        delayStripBox.setPadding(new Insets(6, 0, 0, 0));
+
+        VBox structuredDetailsBox = new VBox(5, packetDetailsTree, delayStripBox);
+        VBox.setVgrow(packetDetailsTree, Priority.ALWAYS);
+
+        CheckBox rawToggleCheckBox = new CheckBox("Raw");
+        structuredDetailsBox.visibleProperty().bind(rawToggleCheckBox.selectedProperty().not());
+        structuredDetailsBox.managedProperty().bind(structuredDetailsBox.visibleProperty());
+        packetDetailsTextArea.visibleProperty().bind(rawToggleCheckBox.selectedProperty());
+        packetDetailsTextArea.managedProperty().bind(packetDetailsTextArea.visibleProperty());
+
+        StackPane detailsStack = new StackPane(structuredDetailsBox, packetDetailsTextArea);
+        VBox.setVgrow(detailsStack, Priority.ALWAYS);
+
+        HBox detailsHeader = new HBox(10, new Label("Packet Details:"), rawToggleCheckBox);
+        detailsHeader.setAlignment(Pos.CENTER_LEFT);
+
+        VBox section = new VBox(5, detailsHeader, detailsStack);
+        section.setPadding(new Insets(10));
+        return section;
+    }
+
+    private void updateStructuredDetails(PacketRecord record) {
+        TreeItem<String> root = new TreeItem<>("");
+        if (record != null) {
+            for (PacketDetailPresenter.Layer layer : PacketDetailPresenter.layers(record.rawContent())) {
+                TreeItem<String> layerItem = new TreeItem<>(layer.name());
+                for (Map.Entry<String, String> field : layer.fields()) {
+                    layerItem.getChildren().add(new TreeItem<>(field.getKey() + ": " + field.getValue()));
+                }
+                layerItem.setExpanded("FRAME".equals(layer.name()) || "APP".equals(layer.name()));
+                root.getChildren().add(layerItem);
+            }
+        }
+        packetDetailsTree.setRoot(root);
+        updateDelayStrip(record);
+    }
+
+    private static final double DELAY_STRIP_WIDTH = 300;
+
+    private void updateDelayStrip(PacketRecord record) {
+        delayStripBox.getChildren().clear();
+        if (record == null) {
+            return;
+        }
+        PacketDetailPresenter.DelayBreakdown d = PacketDetailPresenter.delays(record.rawContent());
+        double total = d.totalMs() > 0 ? d.totalMs() : 1;
+        long animMs = ViewFormat.motionMillis(300, animationsOn());
+
+        HBox bar = new HBox();
+        bar.setPrefHeight(14);
+        Region processing = newDelaySegment("#4C72B0");
+        Region transmission = newDelaySegment("#DD8452");
+        Region propagation = newDelaySegment("#55A868");
+        Region queuing = newDelaySegment("#C44E52");
+        bar.getChildren().addAll(processing, transmission, propagation, queuing);
+
+        growSegment(processing, d.processingMs() / total * DELAY_STRIP_WIDTH, animMs);
+        growSegment(transmission, d.transmissionMs() / total * DELAY_STRIP_WIDTH, animMs);
+        growSegment(propagation, d.propagationMs() / total * DELAY_STRIP_WIDTH, animMs);
+        growSegment(queuing, d.queuingMs() / total * DELAY_STRIP_WIDTH, animMs);
+
+        Label text = new Label(String.format(Locale.ROOT, "Total %.3f ms · bottleneck: %s", d.totalMs(), d.bottleneck()));
+        text.getStyleClass().add("hint-label");
+        delayStripBox.getChildren().addAll(bar, text);
+    }
+
+    private static Region newDelaySegment(String color) {
+        Region r = new Region();
+        r.setStyle("-fx-background-color: " + color + ";");
+        r.setPrefHeight(14);
+        r.setPrefWidth(0);
+        r.setMinWidth(Region.USE_PREF_SIZE);
+        r.setMaxWidth(Region.USE_PREF_SIZE);
+        return r;
+    }
+
+    private static void growSegment(Region r, double targetWidth, long animMs) {
+        if (animMs <= 0) {
+            r.setPrefWidth(targetWidth);
+            return;
+        }
+        Timeline timeline = new Timeline(new KeyFrame(javafx.util.Duration.millis(animMs),
+                new KeyValue(r.prefWidthProperty(), targetWidth)));
+        timeline.play();
     }
 
     private static <S> void rightAlign(TableColumn<S, String> col) {
@@ -605,11 +754,12 @@ public class PacketLogViewer extends Application {
     }
 
     private void exportPacketsCsv() {
-        List<String> header = List.of("No.", "Time", "Source", "Destination", "Protocol", "Length", "Info", "Nodal Delay");
+        List<String> header = List.of("No.", "Time", "Source", "Destination", "Src Port", "Dst Port",
+                "Protocol", "Length", "Info", "Nodal Delay");
         List<List<String>> rows = new ArrayList<>();
         for (PacketRecord r : sortedRecords) {
             rows.add(List.of(String.valueOf(r.frameNo()), currentTimeDisplay(r), r.srcIp(), r.dstIp(),
-                    r.protocol(), r.length(), r.info(), r.totalDelay()));
+                    portText(r.srcPort()), portText(r.dstPort()), r.protocol(), r.length(), r.info(), r.totalDelay()));
         }
         saveCsv("packets.csv", ViewFormat.toCsv(header, rows), rows.size());
     }
@@ -706,6 +856,7 @@ public class PacketLogViewer extends Application {
         securityErrorLabel.setVisible(false);
         securityCountLabel.setText("0 alerts");
         securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
+        openEvidenceSession(fileName, data.evidenceRows);
 
         primaryStage.setTitle("NetPackSys — " + fileName);
         addRecentFile(path);
@@ -717,6 +868,7 @@ public class PacketLogViewer extends Application {
     private void clearAllTabs() {
         masterRecords.clear();
         packetDetailsTextArea.clear();
+        updateStructuredDetails(null);
         delaySummaryTextArea.clear();
         delayDetailTextArea.clear();
         securityAlertTableView.getItems().clear();
@@ -724,6 +876,145 @@ public class PacketLogViewer extends Application {
         hasScanned = false;
         currentEvidenceRows = List.of();
         updateFileStatus();
+        closeEvidenceSession();
+    }
+
+    // ---------------------------------------------------------------- Ask (T13) / Statistics (T13c)
+
+    private void openEvidenceSession(String captureId, List<PacketEvidence> rows) {
+        closeEvidenceSession();
+        try {
+            evidenceSession = EvidenceSession.open(captureId, rows);
+            statsPresenter = new StatsPresenter(evidenceSession);
+            rebuildAskService();
+        } catch (SQLException e) {
+            LOGGER.log(Level.WARNING, "Could not open the evidence session for Ask", e);
+            evidenceSession = null;
+            statsPresenter = null;
+            askService = null;
+        }
+        if (askPane != null) {
+            askPane.onLogChanged();
+        }
+        if (statsPane != null) {
+            statsPane.onLogChanged();
+        }
+    }
+
+    private void closeEvidenceSession() {
+        if (evidenceSession != null) {
+            evidenceSession.close();
+            evidenceSession = null;
+        }
+        statsPresenter = null;
+        askService = null;
+        if (askPane != null) {
+            askPane.onLogChanged();
+        }
+        if (statsPane != null) {
+            statsPane.onLogChanged();
+        }
+    }
+
+    private void rebuildAskService() {
+        if (askLlm == null) {
+            try {
+                LlmClient real = LlmClientFactory.fromEnvironment();
+                askLlm = new RecordingLlmClient(real);
+            } catch (RuntimeException e) {
+                askLlmConfigError = "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL";
+                return;
+            }
+        }
+        SqliteEvidenceStore store = evidenceSession.store();
+        NlQueryService nlQueryService = new NlQueryService(askLlm, new QueryValidator(), new QueryCompiler(),
+                new ReadOnlyExecutor(store), store);
+        askService = new GroundedAnswerService(nlQueryService, new PromptBuilder(), new ClaimVerifier(), askLlm);
+    }
+
+    /** What the Ask tab needs from the viewer; kept here so AskPane stays free of JavaFX-unrelated wiring. */
+    private final class AskHost implements AskPane.Host {
+        @Override
+        public boolean hasLogLoaded() {
+            return evidenceSession != null;
+        }
+
+        @Override
+        public String llmConfigError() {
+            return askService == null ? (askLlmConfigError != null ? askLlmConfigError
+                    : "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL") : null;
+        }
+
+        @Override
+        public String llmHost() {
+            try {
+                URI uri = URI.create(LlmConfig.load().url());
+                return uri.getHost() != null ? uri.getHost() : uri.toString();
+            } catch (RuntimeException e) {
+                return "the configured LLM provider";
+            }
+        }
+
+        @Override
+        public AskPresenter presenterFor(Role role) {
+            return new AskPresenter(askService, askLlm, role, evidenceSession.captureId());
+        }
+
+        @Override
+        public void selectFrame(long frameNo) {
+            PacketLogViewer.this.selectFrame(frameNo);
+        }
+
+        @Override
+        public void showStatus(UserMessages.UserMessage msg) {
+            PacketLogViewer.this.showStatus(msg);
+        }
+
+        @Override
+        public boolean animationsOn() {
+            return PacketLogViewer.this.animationsOn();
+        }
+    }
+
+    /** What the Statistics tab needs from the viewer; kept here so StatsPane stays free of JavaFX-unrelated wiring. */
+    private final class StatsHost implements StatsPane.Host {
+        @Override
+        public boolean hasLogLoaded() {
+            return evidenceSession != null && statsPresenter != null;
+        }
+
+        @Override
+        public StatsPresenter.StatsTable loadStats(QueryIntent intent) {
+            if (statsPresenter == null) {
+                return new StatsPresenter.StatsTable("", List.of(), List.of(), List.of(), "Load a log first.");
+            }
+            return statsPresenter.run(intent);
+        }
+
+        @Override
+        public void filterPackets(String key) {
+            mainTabPane.getSelectionModel().select(packetsTab);
+            filterField.setText(key);
+            if (filteredRecords.isEmpty()) {
+                PacketLogViewer.this.showStatus(new UserMessages.UserMessage(UserMessages.Level.INFO,
+                        "No matches", "No packets match " + key + ".", "", ""));
+            }
+        }
+
+        @Override
+        public void selectFrame(long frameNo) {
+            PacketLogViewer.this.selectFrame(frameNo);
+        }
+
+        @Override
+        public void setBusy(boolean busy) {
+            PacketLogViewer.this.setBusy(busy, busy ? "Loading statistics" : null);
+        }
+
+        @Override
+        public boolean animationsOn() {
+            return PacketLogViewer.this.animationsOn();
+        }
     }
 
     private void updateFileStatus() {
@@ -1294,6 +1585,13 @@ public class PacketLogViewer extends Application {
         about.setHeaderText("NetPackSys");
         about.setContentText("Viewer version: 1.0\nCore artifact version: 1.0-SNAPSHOT");
         about.showAndWait();
+    }
+
+    @Override
+    public void stop() {
+        if (evidenceSession != null) {
+            evidenceSession.close();
+        }
     }
 
     public static void main(String[] args) {

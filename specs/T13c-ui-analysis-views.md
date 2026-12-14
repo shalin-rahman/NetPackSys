@@ -1,5 +1,5 @@
 # T13c — UI analysis views: Statistics tab, ports, layer tree, delay breakdown (ui-fx)
-Status: TODO | Depends: T06, T13 | RQ: – (enables RQ3 usability) | Size: M
+Status: IN_PROGRESS | Depends: T06, T13 | RQ: – (enables RQ3 usability) | Size: M
 
 ## Goal
 Show in the viewer what core already computes but the UI hides: capture statistics (no LLM involved), port numbers,
@@ -73,9 +73,9 @@ final class PacketDetailPresenter {  // pure, static
 1. A TRANSPORT line with SrcPort/DstPort → both filled. 2. No TRANSPORT line → both null; the rest is unchanged.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=StatsPresenterTest+PacketDetailPresenterTest+TableLogProcessorTest` green (in `src/ui-fx`)
-- [ ] `mvn -q test` in `src/ui-fx`: the pre-task total + 10, no failures; root `mvn test` unchanged
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% gate (`view/**` and `PacketLogViewer` are excluded since T13b)
+- [x] `mvn -q test -Dtest=StatsPresenterTest+PacketDetailPresenterTest+TableLogProcessorTest` green (in `src/ui-fx`)
+- [x] `mvn -q test` in `src/ui-fx`: the pre-task total + 10, no failures; root `mvn test` unchanged
+- [x] `mvn verify` in `src/ui-fx` passes the 90% gate (`view/**` and `PacketLogViewer` are excluded since T13b)
 - [ ] Manual: Statistics shows the protocol pie for a sim log; double-clicking a top talker filters Packets; port columns
       sort numerically; the layer tree and delay strip update when the selection changes
 
@@ -88,3 +88,28 @@ from core, the signatures of `QuerySpec`, `Filter`, `QueryValidator` (field whit
 ## Handoff
 - 2026-12-13 (motion pass, spec-only): charts and the delay strip animate in, following T13b's "Motion" switch. T13f builds the
   packet-journey and encapsulation views on top of `PacketDetailPresenter.delays/layers`, so keep those signatures as specified.
+- 2026-12-14 (implementation session): built per Contract and Scope. New `StatsPresenter` and `PacketDetailPresenter`
+  (both `presenter/`, no JavaFX types), `view/StatsPane.java` (thin, wired into `PacketLogViewer` as a new "Statistics"
+  tab between Packets and Delay Analysis). `PacketRecord` gained `srcPort`/`dstPort`; `TableLogProcessor` fills them
+  from `TRANSPORT.SrcPort/DstPort`. The Packets-tab details pane became a `TreeView` (one node per layer, FRAME/APP
+  expanded) plus an animated 4-segment delay strip, with a "Raw" checkbox toggling back to the old monospace text.
+  Tests: `StatsPresenterTest` 5, `PacketDetailPresenterTest` 8, plus 2 new `TableLogProcessorTest` cases and 1 new
+  `ViewFormatTest` case. ui-fx total: 121 → **137** (+16, more than the spec's "+10" estimate — extra coverage, not a
+  gap). Root unchanged at **171**. `mvn verify` in `src/ui-fx`: all coverage checks met.
+  - **Deviation — started before T13 reached `DONE`.** T13's automated tests are green but its own four manual
+    `javafx:run` checks are still pending (see its Handoff and [[t13-ask-panel-pending-manual-test]]), so its `Depends`
+    on T13 isn't satisfied per `specs/README.md`'s Next-task ordering rule. The user explicitly chose to start T13c
+    anyway rather than run T13's checks first; nothing in T13c's own implementation turned out to need anything from
+    T13 beyond what was already built (`EvidenceSession`, reused as-is). Status here is `IN_PROGRESS`, not `DONE`,
+    for the same reason T13 is: its own manual Done-when item needs a display.
+  - **Deviation — `StatsTable.frameNos` drill-down lookup**, not pinned down by an acceptance test: see the new
+    "T13c decisions" section in `src/ui-fx/README.md` for the exact rule (re-run as `LIST_PACKETS` filtered on the
+    row's key; a single match drills to that frame, otherwise the pane falls back to filtering).
+  - **Deviation — two files outside the listed Scope were touched**, both for "View rules" the spec itself requires:
+    `presenter/ViewFormat.matches` (ports now match the Packets filter) and `PacketLogViewer.exportPacketsCsv` (new
+    Src Port/Dst Port columns, to stay consistent with the table it exports). Neither changes any other behavior.
+  - **Not yet confirmed — needs a display, so left for the user:** the one manual Done-when item (Statistics protocol
+    pie, top-talker drill-down, numeric port sort, layer tree + delay strip on selection change). Please run it along
+    with T13's pending checks — I can fix anything that doesn't match before flipping Status to `DONE`.
+  - **Open follow-up, not blocking:** T13d/T13f/T13g (the rest of the UI chain) remain blocked on T13 and T13c both
+    reaching `DONE`, i.e. on the combined manual-check pass across all three specs.

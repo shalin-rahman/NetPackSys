@@ -72,6 +72,15 @@
 .badge-error { -fx-background-color: #fbe3e6; -fx-text-fill: #b00020; }
 .badge-muted { -fx-background-color: #e9ebee; -fx-text-fill: #666666; }
 
+.claim-contradicted {
+    -fx-border-color: #b00020;
+    -fx-border-width: 0 0 0 3;
+}
+.claim-unsupported {
+    -fx-border-color: #c77700;
+    -fx-border-width: 0 0 0 3;
+}
+
 .inline-error {
     -fx-text-fill: #b00020;
     -fx-font-size: 11px;

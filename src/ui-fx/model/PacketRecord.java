@@ -5,6 +5,8 @@ public record PacketRecord(
     String timestamp,
     String srcIp,
     String dstIp,
+    Integer srcPort,
+    Integer dstPort,
     String protocol,
     String length,
     String info,

@@ -100,6 +100,26 @@ class TableLogProcessorTest {
         assertTrue(processor.process(Collections.emptyList()).isEmpty());
     }
 
+    @Test
+    void transportLine_fillsSrcAndDstPort() {
+        List<PacketRecord> records = processor.process(List.of(
+                FRAME_1, NET_1, TRANS_1, APP_1, SUM_1, "----"));
+
+        assertEquals(1, records.size());
+        assertEquals(51322, records.get(0).srcPort());
+        assertEquals(80, records.get(0).dstPort());
+    }
+
+    @Test
+    void noTransportLine_portsAreNull_restUnchanged() {
+        List<PacketRecord> records = processor.process(List.of(FRAME_2, NET_2, APP_2, SUM_2, "----"));
+
+        assertEquals(1, records.size());
+        assertNull(records.get(0).srcPort());
+        assertNull(records.get(0).dstPort());
+        assertRecord(records.get(0), 2, "DNS", "DNS Query example.com", "1.500000 ms");
+    }
+
     private static void assertRecord(PacketRecord r, long frameNo, String proto, String info, String delay) {
         assertEquals(frameNo, r.frameNo());
         assertEquals(proto, r.protocol());

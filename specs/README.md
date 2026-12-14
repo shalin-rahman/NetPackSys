@@ -91,8 +91,8 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
 | T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
-| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | TODO |
-| T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | TODO |
+| T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | IN_PROGRESS |
+| T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | IN_PROGRESS |
 | T13d | UI "Load demo scenario" | T03,T13c | – | S | TODO |
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
@@ -117,6 +117,10 @@ and live packet count (need a core API change); a TCP stream/conversation view (
 some failures (`PacketAnalyzerApp` only prints a failed capture to stderr; `NlQueryService`/`GroundedAnswerService` drop
 `LlmException`/`SQLException`). T13b and T13 work around this in the UI (capture pre-flight, `RecordingLlmClient`); a proper core
 fix would need its own spec, not written yet.
+T13c was implemented 2026-12-14, started with the user's explicit go-ahead while T13 was still `IN_PROGRESS` (its automated
+tests are green; only its manual `javafx:run` checks are outstanding) — a deliberate exception to the Next-task ordering
+rule's `Depends`-all-`DONE` requirement, recorded in T13c's own Handoff. T13c's Status stays `IN_PROGRESS` too, for the
+same reason: one manual check still needs a display. T13d/T13f/T13g remain blocked until T13 and T13c both reach `DONE`.
 T14 is a side branch (proposal's "Security Analysis" requirement): it does not block the query
 accuracy/grounded answer critical path above, but querying or grounding on its alerts needs a
 follow-up — see T14's Handoff when closed for what that follow-up should cover.

@@ -84,7 +84,19 @@ public class TableLogProcessor implements LogProcessor<PacketRecord> {
         }
 
         String delay = summary == null ? "" : orEmpty(parseVal(summary, "TotalNodalDelay="));
-        return new PacketRecord(frameNo, timestamp, src, dst, orEmpty(proto), len, info, delay, raw);
+        Integer srcPort = transport == null ? null : parsePort(transport, "SrcPort=");
+        Integer dstPort = transport == null ? null : parsePort(transport, "DstPort=");
+        return new PacketRecord(frameNo, timestamp, src, dst, srcPort, dstPort, orEmpty(proto), len, info, delay, raw);
+    }
+
+    private Integer parsePort(String line, String key) {
+        String v = parseVal(line, key);
+        if (isBlank(v)) return null;
+        try {
+            return Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String appInfo(String app, String appProto) {

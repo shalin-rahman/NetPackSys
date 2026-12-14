@@ -50,6 +50,7 @@ public final class ViewFormat {
             return true;
         }
         String haystack = (r.frameNo() + " " + safe(r.srcIp()) + " " + safe(r.dstIp())
+                + " " + safePort(r.srcPort()) + " " + safePort(r.dstPort())
                 + " " + safe(r.protocol()) + " " + safe(r.info())).toLowerCase(Locale.ROOT);
         for (String term : query.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
             if (!haystack.contains(term)) {
@@ -61,6 +62,10 @@ public final class ViewFormat {
 
     private static String safe(String s) {
         return s == null ? "" : s;
+    }
+
+    private static String safePort(Integer port) {
+        return port == null ? "" : String.valueOf(port);
     }
 
     public static String protocolStyleClass(String protocol) {

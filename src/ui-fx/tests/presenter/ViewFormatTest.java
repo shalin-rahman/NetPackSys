@@ -11,7 +11,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ViewFormatTest {
 
     private static PacketRecord record(long frameNo, String srcIp, String dstIp, String protocol, String info) {
-        return new PacketRecord(frameNo, "2026-01-01T00:00:00.000000000Z", srcIp, dstIp, protocol, "100", info, "1 ms", "raw");
+        return new PacketRecord(frameNo, "2026-01-01T00:00:00.000000000Z", srcIp, dstIp, null, null, protocol, "100", info, "1 ms", "raw");
+    }
+
+    private static PacketRecord recordWithPorts(long frameNo, Integer srcPort, Integer dstPort) {
+        return new PacketRecord(frameNo, "2026-01-01T00:00:00.000000000Z", "1.1.1.1", "2.2.2.2",
+                srcPort, dstPort, "TCP", "100", "info", "1 ms", "raw");
     }
 
     @Test
@@ -45,6 +50,17 @@ class ViewFormatTest {
     void matches_byFrameNo() {
         PacketRecord r = record(42, "1.1.1.1", "2.2.2.2", "TCP", "info");
         assertTrue(ViewFormat.matches(r, "42"));
+    }
+
+    @Test
+    void matches_byPort() {
+        PacketRecord r = recordWithPorts(1, 51322, 443);
+        assertTrue(ViewFormat.matches(r, "443"));
+        assertTrue(ViewFormat.matches(r, "51322"));
+        assertFalse(ViewFormat.matches(r, "9999"));
+
+        PacketRecord noPorts = recordWithPorts(2, null, null);
+        assertTrue(ViewFormat.matches(noPorts, ""));
     }
 
     @Test

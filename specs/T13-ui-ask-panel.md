@@ -1,5 +1,5 @@
 # T13 — UI "Ask" panel with citations (ui-fx)
-Status: TODO | Depends: T07, T11, T13b | RQ: 1,2 (enables RQ3) | Size: M
+Status: IN_PROGRESS | Depends: T07, T11, T13b | RQ: 1,2 (enables RQ3) | Size: M
 
 ## Goal
 Let a user ask a question in the viewer, see the result or rejection, and click `[E#]` citations to jump to table rows.
@@ -123,8 +123,8 @@ final class EvidenceSession implements AutoCloseable {
 11. Validation ok but `result == null` → status ERROR "Evidence database error".
 
 ## Done when
-- [ ] `mvn -q test -Dtest=AskPresenterTest+EvidenceSessionTest` green (in `src/ui-fx`)
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% JaCoCo gate
+- [x] `mvn -q test -Dtest=AskPresenterTest+EvidenceSessionTest` green (in `src/ui-fx`)
+- [x] `mvn verify` in `src/ui-fx` passes the 90% JaCoCo gate
       (local JDK is 25 and ui-fx pins JaCoCo 0.8.11; if the gate errors rather than reporting low coverage,
       see the T00 Handoff and ask the user before bumping JaCoCo)
 - [ ] Manual: `mvn javafx:run`, load a sim log, ask the port-22 question, click a citation → row selected
@@ -153,3 +153,47 @@ final class EvidenceSession implements AutoCloseable {
   `LlmException`, so without it a bad key, rate limit or outage would look like "malformed query"), the elapsed counter,
   the once-per-session privacy confirmation for Analyst, discarding stale answers, and acceptance tests 9–11.
 - 2026-12-13 (motion pass, spec-only): the result card and badge fade in (T13b "Motion"). The answer-pipeline strip is in T13f.
+- 2026-12-14 (implementation session): built per Contract and Scope. New `AskPresenter`, `EvidenceSession`, `RecordingLlmClient`
+  (all `presenter/`, no JavaFX types) and `view/AskPane.java` (thin, wired into `PacketLogViewer` as a fourth tab). Tests:
+  `AskPresenterTest` 22 cases (acceptance tests 1–11, several split into multiple `@Test`/`@ParameterizedTest` methods),
+  `EvidenceSessionTest` 2. ui-fx total: 97 → **121** (+24). Root unchanged at **171**. `mvn verify` in `src/ui-fx`: all
+  coverage checks met (presenter package, including the three new classes, is covered by real tests; `AskPane`/
+  `PacketLogViewer` stay excluded per T13b's JaCoCo config).
+  - **Deviation — no Mockito for `AskPresenterTest`.** The spec's Scope says "Mockito for services", but this JDK (Temurin 25)
+    with the project's pinned `mockito-core 5.11.0` cannot inline-mock final classes: `GroundedAnswerService` (and every
+    class it touches — `NlQueryService`, `PromptBuilder`, `ClaimVerifier`) is `final`, and Mockito's inline mock maker
+    throws `Could not modify all classes` / `Unsupported class file major version 69` (JaCoCo hits the same JDK-25 class-file
+    issue on `java.sql.*`, already noted as expected noise in root `CLAUDE.md`). Rather than bump a pinned dependency
+    (against the Global rules) to chase JDK-25 support, `AskPresenterTest` wires the **real** pipeline the way core's own
+    `GroundedAnswerServiceTest` does (`NlQueryService` + real `SqliteEvidenceStore` via `@TempDir` + `QueryCompiler` +
+    `QueryValidator` + `ReadOnlyExecutor`), with a small hand-rolled queued fake `LlmClient` (never the network) standing in
+    for `ScriptedLlmClient`, which core keeps test-only and off the ui-fx classpath (the spec says as much in its
+    acceptance-test note for cases 9–11). Two tests needed a deliberate real-pipeline trick instead of a mock: "service
+    throws" passes a `null` `GroundedAnswerService` so `svc.explain(...)` throws a genuine `NullPointerException`, caught by
+    `AskPresenter`'s own `catch (RuntimeException e)`; "validation ok but result == null" closes the real
+    `SqliteEvidenceStore` before asking, so `NlQueryService`'s own `catch (SQLException e)` fires for real. If a future JDK/
+    Mockito combo fixes inline mocking, these tests don't need to change — they already exercise the intended behavior, just
+    through real objects instead of stubs.
+  - **Deviation — `badgeClass` duplicated, not shared.** The contract marks `AskPresenter.badgeClass` package-private
+    (tested from `AskPresenterTest`, same package). `AskPane` lives in package `view` and can't call it, and widening it to
+    `public` would be new API beyond the contract. `AskPane` has its own private 4-line copy of the same `ClaimLabel` →
+    CSS-class mapping. If this mapping ever changes, update both.
+  - **`EvidenceSession` gained one test-only accessor** (`Path dbFile()`, package-private, not in the contract) so
+    `EvidenceSessionTest` could assert the temp file is actually deleted on `close()`.
+  - **Rejection/error wording:** `AskPresenter` builds `rejectionText` for ERROR by concatenating `UserMessages.UserMessage`'s
+    `title`/`what`/`hint` (title: what. hint), and for REJECTED by joining the distinct `RejectReason` messages from a fixed
+    9-entry map (one per `RejectReason` value, each plain-language with a next step, none containing the enum constant
+    name — verified by the parameterized test). `FORBIDDEN_FIELD_FOR_ROLE` uses the spec's exact wording.
+  - **PacketLogViewer wiring:** a new `EvidenceSession` opens on every successful log load (`captureId` = file name) and
+    closes on the next load, a load failure, or app exit (`Application.stop()` override); `GroundedAnswerService`/
+    `RecordingLlmClient` rebuild alongside it (the `LlmClient` itself, from `LlmClientFactory.fromEnvironment()`, is built
+    once and cached — if that throws, `AskHost.llmConfigError()` reports "LLM not configured" and stays that way for the
+    session, consistent with env vars needing a restart anyway). `AskHost` (a private nested class implementing
+    `AskPane.Host`) is the only crossing point between the default-package viewer and the `view`/`presenter` packages.
+  - **Not yet confirmed — needs a display, so left for the user:** all four manual Done-when items (`javafx:run` end-to-end
+    ask + citation click; Viewer role message + transparency pane; wrong API key / network-off wording, elapsed counter,
+    privacy prompt timing, discard-on-reload; rejected badge + CONTRADICTED tint + disabled states). Please run these and
+    report back — I can fix anything that doesn't match before flipping Status to DONE.
+  - **Open design note, not blocking:** the privacy-confirmation dialog's "Don't ask again this session" checkbox is wired
+    so leaving it checked (the default) matches the heading's "once per app session"; unchecking it means the prompt
+    reappears on every question. The spec didn't say which way the checkbox should go — flag if you want the opposite.
