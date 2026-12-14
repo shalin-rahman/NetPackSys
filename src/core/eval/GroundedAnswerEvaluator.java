@@ -222,16 +222,21 @@ public final class GroundedAnswerEvaluator {
 
     /**
      * Real run: needs the LLM config (llm.properties / NPS_LLM_*) and cases.jsonl; user-triggered.
-     * Args: [repoRoot] [repeats, default 3]. Each run makes up to 2 LLM calls, so 52 cases x 3 conditions x repeats
-     * needs ~312 x repeats requests; lower repeats to fit a free tier's daily request cap.
+     * Args: [repoRoot] [repeats, default 3] [caseLimit, default all]. Each run makes up to 2 LLM calls, so
+     * caseLimit cases x 3 conditions x repeats needs ~(caseLimit*6) x repeats requests; lower repeats or
+     * caseLimit to fit a free tier's daily request cap, or for a quick smoke run before a full pass.
      */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
         int repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
+        Integer caseLimit = args.length > 2 ? Integer.parseInt(args[2]) : null;
         Path casesFile = repoRoot.resolve("eval/grounded-answer/cases.jsonl");
         Path dbFile = Files.createTempFile("grounded-answer-eval", ".db");
 
         List<CaseItem> cases = loadCases(casesFile);
+        if (caseLimit != null && caseLimit < cases.size()) {
+            cases = cases.subList(0, caseLimit);
+        }
         long seed = 42L;
         Map<String, ScenarioDatasets.Scenario> scenarios = new LinkedHashMap<>();
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(dbFile)) {

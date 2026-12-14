@@ -1,22 +1,37 @@
 import core.Config;
 import core.PacketAnalyzerApp;
 import core.evidence.PacketEvidence;
-import core.security.PortScanDetector;
 import core.security.SecurityAlert;
-import core.security.SuspiciousTrafficDetector;
+import javafx.animation.FadeTransition;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import model.PacketRecord;
 import org.pcap4j.core.PcapNativeException;
@@ -24,6 +39,9 @@ import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
 import presenter.LlmSettingsPresenter;
 import presenter.LogPresenter;
+import presenter.SecurityScanPresenter;
+import presenter.UserMessages;
+import presenter.ViewFormat;
 import processor.DelayLogProcessor;
 import processor.DetailLogProcessor;
 import processor.SummaryLogProcessor;
@@ -31,16 +49,55 @@ import service.FileLogFileService;
 
 import java.awt.Desktop;
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
-import java.util.Collections;
+import java.util.logging.FileHandler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
+import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 public class PacketLogViewer extends Application {
+
+    private static final Logger LOGGER = Logger.getLogger("netpacksys.ui");
+    private static final int RECENT_FILES_LIMIT = 5;
+    private static PacketLogViewer instance;
+
+    static {
+        try {
+            Path logDir = Path.of(System.getProperty("user.home", "."), ".netpacksys");
+            Files.createDirectories(logDir);
+            FileHandler handler = new FileHandler(logDir.resolve("ui.log").toString(), 1_000_000, 3, true);
+            handler.setFormatter(new SimpleFormatter());
+            LOGGER.addHandler(handler);
+            LOGGER.setUseParentHandlers(false);
+            LOGGER.setLevel(Level.ALL);
+        } catch (IOException e) {
+            System.err.println("Could not set up the UI log file: " + e.getMessage());
+        }
+    }
+
+    private final Preferences prefs = Preferences.userNodeForPackage(PacketLogViewer.class);
+    private final LogPresenter logPresenter = new LogPresenter(
+            new FileLogFileService(), new SummaryLogProcessor(), new DetailLogProcessor(), new DelayLogProcessor());
+    private final SecurityScanPresenter securityScanPresenter = new SecurityScanPresenter();
+
+    private final ObservableList<PacketRecord> masterRecords = FXCollections.observableArrayList();
+    private FilteredList<PacketRecord> filteredRecords;
+    private SortedList<PacketRecord> sortedRecords;
 
     private TableView<PacketRecord> packetRecordTableView;
     private TextArea packetDetailsTextArea;
@@ -50,167 +107,390 @@ public class PacketLogViewer extends Application {
     private TextField minDistinctHostsField;
     private TextField windowMinutesField;
     private TextField watchlistPortsField;
+    private Label securityErrorLabel;
     private TableView<SecurityAlert> securityAlertTableView;
+    private Label securityCountLabel;
     private List<PacketEvidence> currentEvidenceRows = List.of();
-    private LogPresenter logPresenter;
+    private boolean hasScanned = false;
+
+    private TextField filterField;
+    private Label fileStatusLabel;
+    private Label messageLabel;
+    private ProgressIndicator busyIndicator;
+    private Label busyLabel;
+    private Timeline autoClearTimeline;
+    private String pendingHint = "";
+
+    private Button newCaptureButton;
+    private Button openLogButton;
+    private Button reloadButton;
+    private MenuItem newCaptureMenuItem;
+    private MenuItem openLogMenuItem;
+    private MenuItem reloadMenuItem;
+    private Menu recentMenu;
+
+    private Tab packetsTab;
+    private TabPane mainTabPane;
     private Stage primaryStage;
-    
+    private UserManualWindow userManualWindow;
+
+    private String currentLogPath;
+    private String currentFileName;
+    private String firstTimestamp;
+    private boolean useAbsoluteTime = true;
+    private PacketRecord flashedRecord;
+
+    private volatile boolean captureInProgress = false;
+    private volatile int remainingCaptureSeconds = 0;
+
+    private record CaptureRequest(Config config, PcapNetworkInterface nif) {
+    }
+
     @Override
     public void start(Stage primaryStage) {
+        instance = this;
         this.primaryStage = primaryStage;
-        
-        // Set application icon
-        try {
-            // Looking for icon in the root or local directory
-            File iconFile = new File("../../nps_icon.png");
-            if (!iconFile.exists()) {
-                iconFile = new File("nps_icon.png");
-            }
-            if (iconFile.exists()) {
-                primaryStage.getIcons().add(new Image(new FileInputStream(iconFile)));
+
+        try (InputStream iconStream = PacketLogViewer.class.getResourceAsStream("/nps_icon.png")) {
+            if (iconStream != null) {
+                primaryStage.getIcons().add(new Image(iconStream));
             }
         } catch (Exception e) {
-            System.err.println("Could not load application icon: " + e.getMessage());
+            LOGGER.log(Level.WARNING, "Could not load the application icon", e);
         }
 
-        logPresenter = new LogPresenter(
-            new FileLogFileService(),
-            new SummaryLogProcessor(),
-            new DetailLogProcessor(),
-            new DelayLogProcessor()
-        );
-        
+        filteredRecords = new FilteredList<>(masterRecords, r -> true);
+
         packetRecordTableView = createPacketTableView();
+        sortedRecords = new SortedList<>(filteredRecords);
+        sortedRecords.comparatorProperty().bind(packetRecordTableView.comparatorProperty());
+        packetRecordTableView.setItems(sortedRecords);
+        packetRecordTableView.setPlaceholder(new Label("No packets loaded — use New Capture (Ctrl+N) or Open Log (Ctrl+O)"));
+
         packetDetailsTextArea = new TextArea();
         packetDetailsTextArea.setEditable(false);
         packetDetailsTextArea.setWrapText(true);
         packetDetailsTextArea.setPrefRowCount(15);
-        
-        Button newCaptureButton = new Button("New Capture");
-        newCaptureButton.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white;");
-        newCaptureButton.setOnAction(event -> displayCaptureConfigurationDialog());
-        
-        Button llmSettingsButton = new Button("LLM Settings...");
-        llmSettingsButton.setOnAction(event -> new LlmSettingsDialog(new LlmSettingsPresenter(),
-                LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
-                .show(primaryStage));
+        packetDetailsTextArea.getStyleClass().add("mono");
 
-        UserManualWindow userManualWindow = new UserManualWindow();
-        Button userManualButton = new Button("User Manual");
-        userManualButton.setTooltip(new Tooltip("Read how every feature works (F1)"));
-        userManualButton.setOnAction(event -> userManualWindow.show(primaryStage));
+        userManualWindow = new UserManualWindow();
 
-        HBox topControlBar = new HBox(10);
-        topControlBar.setPadding(new Insets(10));
-        topControlBar.getChildren().addAll(newCaptureButton, llmSettingsButton, userManualButton);
+        MenuBar menuBar = buildMenuBar();
+        ToolBar toolBar = buildToolBar();
 
         SplitPane mainSplitPane = new SplitPane();
-        mainSplitPane.setOrientation(javafx.geometry.Orientation.VERTICAL);
-
+        mainSplitPane.setOrientation(Orientation.VERTICAL);
         VBox packetListSection = new VBox(5, new Label("Packet List (Select to view details):"), packetRecordTableView);
         packetListSection.setPadding(new Insets(10));
-
         VBox packetDetailsSection = new VBox(5, new Label("Packet Details:"), packetDetailsTextArea);
         packetDetailsSection.setPadding(new Insets(10));
-
         mainSplitPane.getItems().addAll(packetListSection, packetDetailsSection);
         mainSplitPane.setDividerPositions(0.6);
 
-        TabPane mainTabPane = new TabPane();
+        mainTabPane = new TabPane();
         mainTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-
-        Tab packetsTab = new Tab("Packets", mainSplitPane);
+        packetsTab = new Tab("Packets", mainSplitPane);
         Tab delayAnalysisTab = new Tab("Delay Analysis", createDelayAnalysisView());
         Tab securityTab = new Tab("Security", createSecurityView());
         mainTabPane.getTabs().addAll(packetsTab, delayAnalysisTab, securityTab);
 
+        HBox statusBar = buildStatusBar();
+
+        VBox top = new VBox(menuBar, toolBar);
         BorderPane mainLayout = new BorderPane();
-        mainLayout.setTop(topControlBar);
+        mainLayout.setTop(top);
         mainLayout.setCenter(mainTabPane);
+        mainLayout.setBottom(statusBar);
 
         Scene mainScene = new Scene(mainLayout, 1000, 800);
-        primaryStage.setTitle("NetPackSys - Network Packet Capture and Delay Analysis System");
-        mainScene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.F1),
-                () -> userManualWindow.show(primaryStage));
+        mainScene.getStylesheets().add(getClass().getResource("/app.css").toExternalForm());
+        mainScene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN),
+                () -> filterField.requestFocus());
+
+        primaryStage.setTitle("NetPackSys");
         primaryStage.setScene(mainScene);
+        primaryStage.setOnCloseRequest(this::onCloseRequest);
         primaryStage.show();
-        
-        loadLogFile("packet_analysis_log.txt");
+
+        loadLogFileAsync("packet_analysis_log.txt", true);
     }
-    
+
+    // ---------------------------------------------------------------- menu / toolbar
+
+    private MenuBar buildMenuBar() {
+        openLogMenuItem = new MenuItem("Open Log…");
+        openLogMenuItem.setAccelerator(new KeyCodeCombination(KeyCode.O, KeyCombination.CONTROL_DOWN));
+        openLogMenuItem.setOnAction(e -> openLogChooser());
+
+        reloadMenuItem = new MenuItem("Reload");
+        reloadMenuItem.setAccelerator(new KeyCodeCombination(KeyCode.F5));
+        reloadMenuItem.setOnAction(e -> reload());
+
+        recentMenu = new Menu("Recent");
+        rebuildRecentMenu();
+
+        MenuItem exportPacketsItem = new MenuItem("Export packets (CSV)…");
+        exportPacketsItem.setOnAction(e -> exportPacketsCsv());
+
+        MenuItem viewLogItem = new MenuItem("View Log File");
+        viewLogItem.setOnAction(e -> {
+            if (currentLogPath != null) {
+                openLogFileInEditor(currentLogPath);
+            }
+        });
+
+        MenuItem exitItem = new MenuItem("Exit");
+        exitItem.setOnAction(e -> primaryStage.close());
+
+        Menu fileMenu = new Menu("File", null, openLogMenuItem, reloadMenuItem, recentMenu,
+                exportPacketsItem, viewLogItem, new SeparatorMenuItem(), exitItem);
+
+        newCaptureMenuItem = new MenuItem("New Capture…");
+        newCaptureMenuItem.setAccelerator(new KeyCodeCombination(KeyCode.N, KeyCombination.CONTROL_DOWN));
+        newCaptureMenuItem.setOnAction(e -> displayCaptureConfigurationDialog());
+        Menu captureMenu = new Menu("Capture", null, newCaptureMenuItem);
+
+        ToggleGroup timeGroup = new ToggleGroup();
+        RadioMenuItem absoluteTimeItem = new RadioMenuItem("Absolute time");
+        RadioMenuItem relativeTimeItem = new RadioMenuItem("Relative time");
+        absoluteTimeItem.setToggleGroup(timeGroup);
+        relativeTimeItem.setToggleGroup(timeGroup);
+        absoluteTimeItem.setSelected(true);
+        absoluteTimeItem.setOnAction(e -> {
+            useAbsoluteTime = true;
+            packetRecordTableView.refresh();
+            updateFileStatus();
+        });
+        relativeTimeItem.setOnAction(e -> {
+            useAbsoluteTime = false;
+            packetRecordTableView.refresh();
+            updateFileStatus();
+        });
+
+        CheckMenuItem animationsItem = new CheckMenuItem("Animations");
+        animationsItem.setSelected(prefs.getBoolean("animationsOn", true));
+        animationsItem.selectedProperty().addListener((obs, was, isNow) -> prefs.putBoolean("animationsOn", isNow));
+
+        Menu viewMenu = new Menu("View", null, absoluteTimeItem, relativeTimeItem,
+                new SeparatorMenuItem(), animationsItem);
+
+        MenuItem llmSettingsItem = new MenuItem("LLM Settings…");
+        llmSettingsItem.setOnAction(e -> new LlmSettingsDialog(new LlmSettingsPresenter(),
+                LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
+                .show(primaryStage));
+        Menu toolsMenu = new Menu("Tools", null, llmSettingsItem);
+
+        MenuItem aboutItem = new MenuItem("About");
+        aboutItem.setOnAction(e -> showAboutDialog());
+        MenuItem userManualItem = new MenuItem("User Manual");
+        userManualItem.setAccelerator(new KeyCodeCombination(KeyCode.F1));
+        userManualItem.setOnAction(e -> userManualWindow.show(primaryStage));
+        Menu helpMenu = new Menu("Help", null, aboutItem, userManualItem);
+
+        return new MenuBar(fileMenu, captureMenu, viewMenu, toolsMenu, helpMenu);
+    }
+
+    private ToolBar buildToolBar() {
+        newCaptureButton = new Button("New Capture");
+        newCaptureButton.getStyleClass().add("button-primary");
+        newCaptureButton.setTooltip(new Tooltip("Start a new capture (Ctrl+N)"));
+        newCaptureButton.setOnAction(e -> displayCaptureConfigurationDialog());
+
+        openLogButton = new Button("Open Log…");
+        openLogButton.setTooltip(new Tooltip("Open a saved log file (Ctrl+O)"));
+        openLogButton.setOnAction(e -> openLogChooser());
+
+        reloadButton = new Button("Reload");
+        reloadButton.setTooltip(new Tooltip("Reload the current log file (F5)"));
+        reloadButton.setOnAction(e -> reload());
+
+        Button viewLogButton = new Button("View Log File");
+        viewLogButton.setTooltip(new Tooltip("Open the raw log file in your system editor"));
+        viewLogButton.setOnAction(e -> {
+            if (currentLogPath != null) {
+                openLogFileInEditor(currentLogPath);
+            }
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        filterField = new TextField();
+        filterField.setPromptText("Filter: IP, protocol, text…");
+        filterField.setTooltip(new Tooltip("Filter the packet list (Ctrl+F)"));
+        filterField.setPrefWidth(260);
+        filterField.textProperty().addListener((obs, old, text) -> applyFilter(text));
+        filterField.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ESCAPE) {
+                filterField.clear();
+            }
+        });
+
+        Button clearFilterButton = new Button("✕");
+        clearFilterButton.setTooltip(new Tooltip("Clear the filter"));
+        clearFilterButton.setOnAction(e -> filterField.clear());
+
+        return new ToolBar(newCaptureButton, openLogButton, reloadButton, viewLogButton, spacer,
+                filterField, clearFilterButton);
+    }
+
+    private void applyFilter(String text) {
+        filteredRecords.setPredicate(r -> ViewFormat.matches(r, text));
+        packetRecordTableView.setPlaceholder(new Label(masterRecords.isEmpty()
+                ? "No packets loaded — use New Capture (Ctrl+N) or Open Log (Ctrl+O)"
+                : "No packets match the filter"));
+        updateFileStatus();
+    }
+
+    private HBox buildStatusBar() {
+        fileStatusLabel = new Label(ViewFormat.statusLine("(no file)", 0, 0, null, null));
+        messageLabel = new Label();
+        messageLabel.setOnMouseClicked(e -> {
+            if (!pendingHint.isEmpty()) {
+                Alert hint = new Alert(Alert.AlertType.INFORMATION);
+                hint.initOwner(primaryStage);
+                hint.setTitle("Hint");
+                hint.setHeaderText(null);
+                hint.setContentText(pendingHint);
+                hint.showAndWait();
+            }
+        });
+        busyIndicator = new ProgressIndicator();
+        busyIndicator.setMaxSize(16, 16);
+        busyIndicator.setVisible(false);
+        busyLabel = new Label();
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox bar = new HBox(10, fileStatusLabel, messageLabel, spacer, busyIndicator, busyLabel);
+        bar.getStyleClass().add("status-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        return bar;
+    }
+
+    // ---------------------------------------------------------------- packets table
+
     private TableView<PacketRecord> createPacketTableView() {
         TableView<PacketRecord> table = new TableView<>();
-        
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
         TableColumn<PacketRecord, String> frameNumberColumn = new TableColumn<>("No.");
         frameNumberColumn.setCellValueFactory(data -> new SimpleStringProperty(String.valueOf(data.getValue().frameNo())));
+        frameNumberColumn.setComparator(ViewFormat.numericComparator());
+        rightAlign(frameNumberColumn);
         frameNumberColumn.setPrefWidth(50);
-        
+
         TableColumn<PacketRecord, String> timestampColumn = new TableColumn<>("Time");
-        timestampColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().timestamp()));
+        timestampColumn.setCellValueFactory(data -> new SimpleStringProperty(currentTimeDisplay(data.getValue())));
         timestampColumn.setPrefWidth(200);
-        
+
         TableColumn<PacketRecord, String> sourceIpColumn = new TableColumn<>("Source");
         sourceIpColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().srcIp()));
         sourceIpColumn.setPrefWidth(120);
-        
+
         TableColumn<PacketRecord, String> destinationIpColumn = new TableColumn<>("Destination");
         destinationIpColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().dstIp()));
         destinationIpColumn.setPrefWidth(120);
-        
+
         TableColumn<PacketRecord, String> protocolColumn = new TableColumn<>("Protocol");
         protocolColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().protocol()));
         protocolColumn.setPrefWidth(80);
-        
+
         TableColumn<PacketRecord, String> lengthColumn = new TableColumn<>("Length");
         lengthColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().length()));
+        lengthColumn.setComparator(ViewFormat.numericComparator());
+        rightAlign(lengthColumn);
         lengthColumn.setPrefWidth(60);
-        
+
         TableColumn<PacketRecord, String> informationColumn = new TableColumn<>("Info");
         informationColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().info()));
-        informationColumn.setPrefWidth(250);
-        
-        TableColumn<PacketRecord, String> nodalDelayColumn = new TableColumn<>("Nodal Delay");
-        nodalDelayColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().totalDelay()));
-        nodalDelayColumn.setPrefWidth(100);
-        
-        table.getColumns().addAll(List.of(frameNumberColumn, timestampColumn, sourceIpColumn, destinationIpColumn, protocolColumn, lengthColumn, informationColumn, nodalDelayColumn));
-        
-        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue != null) {
-                packetDetailsTextArea.setText(newValue.rawContent());
-            } else {
-                packetDetailsTextArea.clear();
+        informationColumn.setCellFactory(c -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setTooltip(empty || item == null || item.isEmpty() ? null : new Tooltip(item));
             }
         });
-        
+        informationColumn.setPrefWidth(250);
+
+        TableColumn<PacketRecord, String> nodalDelayColumn = new TableColumn<>("Nodal Delay");
+        nodalDelayColumn.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().totalDelay()));
+        nodalDelayColumn.setComparator(ViewFormat.numericComparator());
+        rightAlign(nodalDelayColumn);
+        nodalDelayColumn.setPrefWidth(100);
+
+        table.getColumns().addAll(List.of(frameNumberColumn, timestampColumn, sourceIpColumn, destinationIpColumn,
+                protocolColumn, lengthColumn, informationColumn, nodalDelayColumn));
+
+        table.setRowFactory(tv -> new TableRow<>() {
+            @Override
+            protected void updateItem(PacketRecord item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeIf(c -> c.startsWith("proto-") || c.equals("row-flash"));
+                if (!empty && item != null) {
+                    getStyleClass().add(ViewFormat.protocolStyleClass(item.protocol()));
+                    if (item == flashedRecord) {
+                        getStyleClass().add("row-flash");
+                    }
+                }
+            }
+        });
+
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldValue, newValue) -> {
+            packetDetailsTextArea.setText(newValue == null ? "" : newValue.rawContent());
+        });
+
         return table;
     }
+
+    private static <S> void rightAlign(TableColumn<S, String> col) {
+        col.setCellFactory(c -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setAlignment(Pos.CENTER_RIGHT);
+            }
+        });
+    }
+
+    private String currentTimeDisplay(PacketRecord r) {
+        return useAbsoluteTime ? r.timestamp() : ViewFormat.relativeTime(r.timestamp(), firstTimestamp);
+    }
+
+    // ---------------------------------------------------------------- delay / security tabs
 
     private javafx.scene.Node createDelayAnalysisView() {
         delaySummaryTextArea = new TextArea();
         delaySummaryTextArea.setEditable(false);
         delaySummaryTextArea.setWrapText(false);
+        delaySummaryTextArea.getStyleClass().add("mono");
 
         delayDetailTextArea = new TextArea();
         delayDetailTextArea.setEditable(false);
         delayDetailTextArea.setWrapText(false);
+        delayDetailTextArea.getStyleClass().add("mono");
 
         SplitPane split = new SplitPane();
-        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        split.getItems().addAll(
-                new VBox(5, new Label("Per-Frame Delay Summary (bottleneck breakdown):"), delaySummaryTextArea),
-                new VBox(5, new Label("All Delay Fields (every layer):"), delayDetailTextArea));
+        split.setOrientation(Orientation.VERTICAL);
+        Label summaryTitle = new Label("Per-Frame Delay Summary (bottleneck breakdown):");
+        summaryTitle.getStyleClass().add("section-title");
+        Label detailTitle = new Label("All Delay Fields (every layer):");
+        detailTitle.getStyleClass().add("section-title");
+        split.getItems().addAll(new VBox(5, summaryTitle, delaySummaryTextArea), new VBox(5, detailTitle, delayDetailTextArea));
         split.setDividerPositions(0.5);
 
         VBox container = new VBox(5, split);
         container.setPadding(new Insets(10));
-        VBox.setVgrow(split, javafx.scene.layout.Priority.ALWAYS);
+        VBox.setVgrow(split, Priority.ALWAYS);
         return container;
     }
 
     private javafx.scene.Node createSecurityView() {
-        minDistinctPortsField = new TextField(String.valueOf(50));
-        minDistinctHostsField = new TextField(String.valueOf(20));
+        minDistinctPortsField = new TextField("50");
+        minDistinctHostsField = new TextField("20");
         windowMinutesField = new TextField("10");
         watchlistPortsField = new TextField("23,445,3389,4444,6667");
 
@@ -223,17 +503,22 @@ public class PacketLogViewer extends Application {
         configGrid.addRow(2, new Label("Window (minutes):"), windowMinutesField);
         configGrid.addRow(3, new Label("Suspicious-port watchlist (comma-separated):"), watchlistPortsField);
 
+        securityErrorLabel = new Label();
+        securityErrorLabel.getStyleClass().add("inline-error");
+        securityErrorLabel.setVisible(false);
+
         Button scanButton = new Button("Run Security Scan");
-        scanButton.setStyle("-fx-background-color: #d32f2f; -fx-text-fill: white;");
         scanButton.setOnAction(e -> runSecurityScan());
 
         securityAlertTableView = new TableView<>();
+        securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
+
         TableColumn<SecurityAlert, String> idCol = new TableColumn<>("Alert ID");
         idCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().alertId()));
         idCol.setPrefWidth(70);
 
         TableColumn<SecurityAlert, String> typeCol = new TableColumn<>("Type");
-        typeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().type().name()));
+        typeCol.setCellValueFactory(d -> new SimpleStringProperty(ViewFormat.humanize(d.getValue().type())));
         typeCol.setPrefWidth(130);
 
         TableColumn<SecurityAlert, String> srcCol = new TableColumn<>("Source IP");
@@ -254,177 +539,522 @@ public class PacketLogViewer extends Application {
         explanationCol.setPrefWidth(220);
 
         TableColumn<SecurityAlert, String> confidenceCol = new TableColumn<>("Confidence");
-        confidenceCol.setCellValueFactory(d -> new SimpleStringProperty(
-                String.format("%.2f", d.getValue().confidence())));
+        confidenceCol.setCellValueFactory(d -> new SimpleStringProperty(ViewFormat.percent(d.getValue().confidence())));
+        confidenceCol.setComparator(ViewFormat.numericComparator());
+        rightAlign(confidenceCol);
         confidenceCol.setPrefWidth(80);
 
         securityAlertTableView.getColumns().addAll(List.of(
                 idCol, typeCol, srcCol, targetCol, factCol, explanationCol, confidenceCol));
+        securityAlertTableView.setRowFactory(tv -> {
+            TableRow<SecurityAlert> row = new TableRow<>();
+            row.setOnMouseClicked(e -> {
+                if (e.getClickCount() == 2 && !row.isEmpty()) {
+                    SecurityAlert alert = row.getItem();
+                    if (!alert.evidenceFrameNos().isEmpty()) {
+                        selectFrame(alert.evidenceFrameNos().get(0));
+                    }
+                }
+            });
+            return row;
+        });
 
-        VBox container = new VBox(10, configGrid, scanButton,
-                new Label("Alerts (from the currently loaded log):"), securityAlertTableView);
+        securityCountLabel = new Label("0 alerts");
+
+        Button exportAlertsButton = new Button("Export alerts (CSV)…");
+        exportAlertsButton.setOnAction(e -> exportAlertsCsv());
+
+        HBox resultHeader = new HBox(10, securityCountLabel, exportAlertsButton);
+        resultHeader.setAlignment(Pos.CENTER_LEFT);
+
+        VBox container = new VBox(10, configGrid, securityErrorLabel, scanButton,
+                new Label("Alerts (from the currently loaded log):"), resultHeader, securityAlertTableView);
         container.setPadding(new Insets(10));
-        VBox.setVgrow(securityAlertTableView, javafx.scene.layout.Priority.ALWAYS);
+        VBox.setVgrow(securityAlertTableView, Priority.ALWAYS);
         return container;
     }
 
     private void runSecurityScan() {
-        try {
-            int minDistinctPorts = Integer.parseInt(minDistinctPortsField.getText().trim());
-            int minDistinctHosts = Integer.parseInt(minDistinctHostsField.getText().trim());
-            int windowMinutes = Integer.parseInt(windowMinutesField.getText().trim());
-            Set<Integer> watchlist = Set.copyOf(
-                    java.util.Arrays.stream(watchlistPortsField.getText().split(","))
-                            .map(String::trim)
-                            .filter(s -> !s.isEmpty())
-                            .map(Integer::parseInt)
-                            .collect(Collectors.toSet()));
+        SecurityScanPresenter.ScanResult result = securityScanPresenter.scan(
+                minDistinctPortsField.getText(), minDistinctHostsField.getText(),
+                windowMinutesField.getText(), watchlistPortsField.getText(), currentEvidenceRows);
 
-            PortScanDetector portScanDetector = new PortScanDetector(
-                    minDistinctPorts, minDistinctHosts, Duration.ofMinutes(windowMinutes));
-            SuspiciousTrafficDetector suspiciousTrafficDetector = new SuspiciousTrafficDetector(watchlist);
-
-            List<SecurityAlert> alerts = new ArrayList<>();
-            alerts.addAll(portScanDetector.detect(currentEvidenceRows));
-            alerts.addAll(suspiciousTrafficDetector.detect(currentEvidenceRows));
-
-            securityAlertTableView.setItems(FXCollections.observableArrayList(alerts));
-        } catch (NumberFormatException ex) {
-            showAlert(Alert.AlertType.ERROR, "Invalid Configuration",
-                    "Thresholds and watchlist ports must be whole numbers: " + ex.getMessage());
-        }
-    }
-
-    private void loadLogFile(String logFilePath) {
-        LogPresenter.LogData logData = logPresenter.loadLog(logFilePath);
-
-        if (logData.hasError()) {
-            packetDetailsTextArea.setText("Error loading log: " + logData.errorMessage);
-            packetRecordTableView.getItems().clear();
-            currentEvidenceRows = List.of();
-        } else {
-            packetRecordTableView.getItems().setAll(logData.records);
-            if (!logData.records.isEmpty()) {
-                packetRecordTableView.getSelectionModel().selectFirst();
-            }
-            delaySummaryTextArea.setText(String.join("\n", logData.summaryLines));
-            delayDetailTextArea.setText(String.join("\n", logData.delayLines));
-            currentEvidenceRows = logData.evidenceRows;
+        hasScanned = true;
+        if (result.error() != null) {
+            securityErrorLabel.setText(result.error());
+            securityErrorLabel.setVisible(true);
             securityAlertTableView.getItems().clear();
+            securityCountLabel.setText("0 alerts");
+            return;
+        }
+        securityErrorLabel.setVisible(false);
+        securityAlertTableView.setPlaceholder(new Label("No alerts for these thresholds"));
+        securityAlertTableView.setItems(FXCollections.observableArrayList(result.alerts()));
+        securityCountLabel.setText(result.alerts().size() + " alerts");
+    }
+
+    private void exportAlertsCsv() {
+        List<String> header = List.of("Alert ID", "Type", "Source IP", "Target IP", "Observed Fact", "Explanation", "Confidence");
+        List<List<String>> rows = new ArrayList<>();
+        for (SecurityAlert a : securityAlertTableView.getItems()) {
+            rows.add(List.of(a.alertId(), ViewFormat.humanize(a.type()), a.sourceIp(),
+                    a.targetIp() == null ? "(many)" : a.targetIp(), a.observedFact(), a.explanation(),
+                    ViewFormat.percent(a.confidence())));
+        }
+        saveCsv("alerts.csv", ViewFormat.toCsv(header, rows), rows.size());
+    }
+
+    private void exportPacketsCsv() {
+        List<String> header = List.of("No.", "Time", "Source", "Destination", "Protocol", "Length", "Info", "Nodal Delay");
+        List<List<String>> rows = new ArrayList<>();
+        for (PacketRecord r : sortedRecords) {
+            rows.add(List.of(String.valueOf(r.frameNo()), currentTimeDisplay(r), r.srcIp(), r.dstIp(),
+                    r.protocol(), r.length(), r.info(), r.totalDelay()));
+        }
+        saveCsv("packets.csv", ViewFormat.toCsv(header, rows), rows.size());
+    }
+
+    private void saveCsv(String initialName, String csv, int rowCount) {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Export CSV");
+        fc.setInitialFileName(initialName);
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
+        File file = fc.showSaveDialog(primaryStage);
+        if (file == null) {
+            return;
+        }
+        try {
+            Files.writeString(file.toPath(), csv);
+            showStatus(new UserMessages.UserMessage(UserMessages.Level.SUCCESS, "Export complete",
+                    "Exported " + rowCount + " rows to " + file.getName() + ".", "", ""));
+        } catch (IOException e) {
+            showErrorDialog(UserMessages.fromException(UserMessages.Operation.EXPORT, e));
         }
     }
+
+    // ---------------------------------------------------------------- load / reload / recent
+
+    private void openLogChooser() {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Open Log");
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Text log", "*.txt"));
+        File file = fc.showOpenDialog(primaryStage);
+        if (file != null) {
+            loadLogFileAsync(file.getAbsolutePath(), false);
+        }
+    }
+
+    private void reload() {
+        if (currentLogPath != null) {
+            loadLogFileAsync(currentLogPath, false);
+        }
+    }
+
+    private void loadLogFileAsync(String path, boolean isStartup) {
+        if (isStartup && !Files.exists(Path.of(path))) {
+            showStatus(new UserMessages.UserMessage(UserMessages.Level.INFO, "No log loaded yet",
+                    "Start a capture or open a log file to begin.", "", ""));
+            return;
+        }
+
+        setBusy(true, "Loading " + new File(path).getName());
+        packetRecordTableView.setPlaceholder(new ProgressIndicator());
+
+        Task<LogPresenter.LogData> task = new Task<>() {
+            @Override
+            protected LogPresenter.LogData call() {
+                return logPresenter.loadLog(path);
+            }
+        };
+        task.setOnSucceeded(e -> {
+            setBusy(false, null);
+            applyLogData(task.getValue(), path);
+        });
+        task.setOnFailed(e -> {
+            setBusy(false, null);
+            clearAllTabs();
+            showErrorDialog(UserMessages.fromException(UserMessages.Operation.LOAD_LOG, task.getException()));
+        });
+
+        Thread loadThread = new Thread(task, "log-load-thread");
+        loadThread.setDaemon(true);
+        loadThread.start();
+    }
+
+    private void applyLogData(LogPresenter.LogData data, String path) {
+        String fileName = new File(path).getName();
+        if (data.hasError()) {
+            clearAllTabs();
+            UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.LOAD_LOG, data.error);
+            showStatus(msg);
+            showErrorDialog(msg);
+            return;
+        }
+
+        currentLogPath = path;
+        currentFileName = fileName;
+        masterRecords.setAll(data.records);
+        firstTimestamp = masterRecords.isEmpty() ? null : masterRecords.get(0).timestamp();
+        if (!masterRecords.isEmpty()) {
+            packetRecordTableView.getSelectionModel().selectFirst();
+        }
+        delaySummaryTextArea.setText(String.join("\n", data.summaryLines));
+        delayDetailTextArea.setText(String.join("\n", data.delayLines));
+        currentEvidenceRows = data.evidenceRows;
+        securityAlertTableView.getItems().clear();
+        hasScanned = false;
+        securityErrorLabel.setVisible(false);
+        securityCountLabel.setText("0 alerts");
+        securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
+
+        primaryStage.setTitle("NetPackSys — " + fileName);
+        addRecentFile(path);
+        applyFilter(filterField.getText());
+        updateFileStatus();
+        showStatus(UserMessages.loadResult(fileName, data.records.size(), data.skippedBlocks, data.loadMillis));
+    }
+
+    private void clearAllTabs() {
+        masterRecords.clear();
+        packetDetailsTextArea.clear();
+        delaySummaryTextArea.clear();
+        delayDetailTextArea.clear();
+        securityAlertTableView.getItems().clear();
+        securityErrorLabel.setVisible(false);
+        hasScanned = false;
+        currentEvidenceRows = List.of();
+        updateFileStatus();
+    }
+
+    private void updateFileStatus() {
+        String firstTs = masterRecords.isEmpty() ? null : currentTimeDisplay(masterRecords.get(0));
+        String lastTs = masterRecords.isEmpty() ? null : currentTimeDisplay(masterRecords.get(masterRecords.size() - 1));
+        fileStatusLabel.setText(ViewFormat.statusLine(currentFileName == null ? "(no file)" : currentFileName,
+                filteredRecords.size(), masterRecords.size(), firstTs, lastTs));
+    }
+
+    private List<String> loadRecentFiles() {
+        List<String> list = new ArrayList<>();
+        for (int i = 0; i < RECENT_FILES_LIMIT; i++) {
+            String v = prefs.get("recent" + i, null);
+            if (v != null) {
+                list.add(v);
+            }
+        }
+        return list;
+    }
+
+    private void saveRecentFiles(List<String> list) {
+        for (int i = 0; i < RECENT_FILES_LIMIT; i++) {
+            if (i < list.size()) {
+                prefs.put("recent" + i, list.get(i));
+            } else {
+                prefs.remove("recent" + i);
+            }
+        }
+    }
+
+    private void addRecentFile(String path) {
+        List<String> list = new ArrayList<>(loadRecentFiles());
+        list.remove(path);
+        list.add(0, path);
+        while (list.size() > RECENT_FILES_LIMIT) {
+            list.remove(list.size() - 1);
+        }
+        saveRecentFiles(list);
+        rebuildRecentMenu();
+    }
+
+    private void rebuildRecentMenu() {
+        recentMenu.getItems().clear();
+        List<String> files = loadRecentFiles();
+        if (files.isEmpty()) {
+            MenuItem none = new MenuItem("(none)");
+            none.setDisable(true);
+            recentMenu.getItems().add(none);
+            return;
+        }
+        for (String path : files) {
+            MenuItem item = new MenuItem(path);
+            item.setOnAction(e -> openRecent(path));
+            recentMenu.getItems().add(item);
+        }
+    }
+
+    private void openRecent(String path) {
+        if (!Files.exists(Path.of(path))) {
+            List<String> files = new ArrayList<>(loadRecentFiles());
+            files.remove(path);
+            saveRecentFiles(files);
+            rebuildRecentMenu();
+            showStatus(UserMessages.fromException(UserMessages.Operation.LOAD_LOG,
+                    new java.nio.file.NoSuchFileException(path)));
+            return;
+        }
+        loadLogFileAsync(path, false);
+    }
+
+    // ---------------------------------------------------------------- capture
 
     private void displayCaptureConfigurationDialog() {
+        List<PcapNetworkInterface> availableDevices;
+        boolean npcapUnavailable;
         try {
-            List<PcapNetworkInterface> availableDevices = Pcaps.findAllDevs();
-            
-            Dialog<Config> captureDialog = new Dialog<>();
-            captureDialog.setTitle("New Packet Capture");
-            captureDialog.setHeaderText("Packet Capture Configuration");
-
-            ButtonType startButtonType = new ButtonType("Start", ButtonBar.ButtonData.OK_DONE);
-            captureDialog.getDialogPane().getButtonTypes().addAll(startButtonType, ButtonType.CANCEL);
-
-            GridPane dialogGridPane = new GridPane();
-            dialogGridPane.setHgap(10);
-            dialogGridPane.setVgap(10);
-            dialogGridPane.setPadding(new Insets(20, 150, 10, 10));
-
-            // Interface
-            ComboBox<Object> networkInterfaceComboBox = new ComboBox<>();
-            networkInterfaceComboBox.getItems().add("Simulation Mode");
-            if (availableDevices != null) {
-                networkInterfaceComboBox.getItems().addAll(availableDevices);
-            }
-            networkInterfaceComboBox.getSelectionModel().selectFirst();
-            
-            networkInterfaceComboBox.setCellFactory(param -> new ListCell<>() {
-                @Override
-                protected void updateItem(Object item, boolean empty) {
-                    super.updateItem(item, empty);
-                    if (empty || item == null) {
-                        setText(null);
-                    } else if (item instanceof PcapNetworkInterface networkInterface) {
-                        String description = networkInterface.getDescription() != null ? networkInterface.getDescription() : networkInterface.getName();
-                        setText(description + " [" + networkInterface.getName() + "]");
-                    } else {
-                        setText(item.toString());
-                    }
-                }
-            });
-            networkInterfaceComboBox.setButtonCell(networkInterfaceComboBox.getCellFactory().call(null));
-            networkInterfaceComboBox.setPrefWidth(400);
-
-            // Inputs
-            TextField durationTextField = new TextField("10");
-            TextField protocolTextField = new TextField("ALL");
-            protocolTextField.setPromptText("HTTP, DNS, TLS, TCP, UDP or ALL");
-            TextField outputFileTextField = new TextField("packet_analysis_log.txt");
-
-            dialogGridPane.add(new Label("Interface:"), 0, 0);
-            dialogGridPane.add(networkInterfaceComboBox, 1, 0);
-            dialogGridPane.add(new Label("Duration (sec):"), 0, 1);
-            dialogGridPane.add(durationTextField, 1, 1);
-            dialogGridPane.add(new Label("Protocols:"), 0, 2);
-            dialogGridPane.add(protocolTextField, 1, 2);
-            dialogGridPane.add(new Label("Output File:"), 0, 3);
-            dialogGridPane.add(outputFileTextField, 1, 3);
-            
-            Label adminHint = new Label("⚠️ Administrator privileges required for live capture");
-            adminHint.setStyle("-fx-text-fill: #b00020; -fx-font-size: 11px;");
-            dialogGridPane.add(adminHint, 1, 4);
-
-            captureDialog.getDialogPane().setContent(dialogGridPane);
-
-            captureDialog.setResultConverter(dialogButton -> {
-                if (dialogButton != startButtonType) {
-                    return null;
-                }
-
-                Object selectedItem = networkInterfaceComboBox.getValue();
-                String interfaceName;
-                String networkDescription;
-                
-                if (selectedItem instanceof PcapNetworkInterface networkInterface) {
-                    interfaceName = networkInterface.getName();
-                    networkDescription = networkInterface.getDescription() != null ? networkInterface.getDescription() : networkInterface.getName();
-                } else {
-                    interfaceName = "sim";
-                    networkDescription = "SIMULATED";
-                }
-
-                int captureDurationSeconds = 10;
-                try {
-                    String durationInputText = durationTextField.getText().trim();
-                    if (!durationInputText.isEmpty()) captureDurationSeconds = Integer.parseInt(durationInputText);
-                } catch (NumberFormatException ignored) {}
-                
-                String protocolInputText = protocolTextField.getText().trim();
-                Set<String> protocolSet = Config.parseProtocols(protocolInputText);
-                
-                String outputFileText = outputFileTextField.getText().trim();
-                if (outputFileText.isEmpty()) outputFileText = "packet_analysis_log.txt";
-
-                return new Config(interfaceName, networkDescription, captureDurationSeconds, protocolSet, outputFileText);
-            });
-
-            captureDialog.showAndWait().ifPresent(this::executePacketCapture);
-
+            availableDevices = Pcaps.findAllDevs();
+            npcapUnavailable = availableDevices == null || availableDevices.isEmpty();
         } catch (PcapNativeException e) {
-            showAlert(Alert.AlertType.ERROR, "Initialization Error", "Failed to list interfaces: " + e.getMessage());
+            availableDevices = List.of();
+            npcapUnavailable = true;
+        } catch (Throwable t) {
+            // Without Npcap installed, pcap4j/JNA can fail to load the native library itself
+            // (UnsatisfiedLinkError/NoClassDefFoundError), not the PcapNativeException it normally
+            // throws for a libpcap-level error. Either way the dialog must still open with only
+            // Simulation Mode (F8), so this intentionally catches Throwable rather than letting it
+            // reach the global handler and pre-empt the dialog.
+            LOGGER.log(Level.WARNING, "Could not list capture interfaces", t);
+            availableDevices = List.of();
+            npcapUnavailable = true;
+        }
+
+        Dialog<CaptureRequest> captureDialog = new Dialog<>();
+        captureDialog.setTitle("New Packet Capture");
+        captureDialog.setHeaderText("Packet Capture Configuration");
+
+        ButtonType startButtonType = new ButtonType("Start", ButtonBar.ButtonData.OK_DONE);
+        captureDialog.getDialogPane().getButtonTypes().addAll(startButtonType, ButtonType.CANCEL);
+
+        GridPane dialogGridPane = new GridPane();
+        dialogGridPane.setHgap(10);
+        dialogGridPane.setVgap(10);
+        dialogGridPane.setPadding(new Insets(20, 150, 10, 10));
+
+        ComboBox<Object> networkInterfaceComboBox = new ComboBox<>();
+        networkInterfaceComboBox.getItems().add("Simulation Mode");
+        networkInterfaceComboBox.getItems().addAll(availableDevices);
+        networkInterfaceComboBox.getSelectionModel().selectFirst();
+        networkInterfaceComboBox.setCellFactory(param -> new ListCell<>() {
+            @Override
+            protected void updateItem(Object item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else if (item instanceof PcapNetworkInterface networkInterface) {
+                    String description = networkInterface.getDescription() != null
+                            ? networkInterface.getDescription() : networkInterface.getName();
+                    setText(description + " [" + networkInterface.getName() + "]");
+                } else {
+                    setText(item.toString());
+                }
+            }
+        });
+        networkInterfaceComboBox.setButtonCell(networkInterfaceComboBox.getCellFactory().call(null));
+        networkInterfaceComboBox.setPrefWidth(400);
+
+        TextField durationTextField = new TextField("10");
+        Label durationErrorLabel = new Label();
+        durationErrorLabel.getStyleClass().add("inline-error");
+        durationErrorLabel.setVisible(false);
+
+        Map<String, CheckBox> protocolBoxes = new LinkedHashMap<>();
+        for (String name : List.of("ALL", "TCP", "UDP", "HTTP", "DNS", "TLS")) {
+            protocolBoxes.put(name, new CheckBox(name));
+        }
+        protocolBoxes.get("ALL").setSelected(true);
+        boolean[] updatingBoxes = {false};
+        protocolBoxes.get("ALL").selectedProperty().addListener((obs, was, isNow) -> {
+            if (updatingBoxes[0] || !isNow) {
+                return;
+            }
+            updatingBoxes[0] = true;
+            protocolBoxes.forEach((name, box) -> {
+                if (!name.equals("ALL")) {
+                    box.setSelected(false);
+                }
+            });
+            updatingBoxes[0] = false;
+        });
+        for (String name : List.of("TCP", "UDP", "HTTP", "DNS", "TLS")) {
+            protocolBoxes.get(name).selectedProperty().addListener((obs, was, isNow) -> {
+                if (updatingBoxes[0] || !isNow) {
+                    return;
+                }
+                updatingBoxes[0] = true;
+                protocolBoxes.get("ALL").setSelected(false);
+                updatingBoxes[0] = false;
+            });
+        }
+        HBox protocolBox = new HBox(10);
+        protocolBox.getChildren().addAll(protocolBoxes.values());
+
+        TextField outputFileTextField = new TextField("packet_analysis_log.txt");
+
+        dialogGridPane.add(new Label("Interface:"), 0, 0);
+        dialogGridPane.add(networkInterfaceComboBox, 1, 0);
+        dialogGridPane.add(new Label("Duration (sec):"), 0, 1);
+        dialogGridPane.add(durationTextField, 1, 1);
+        dialogGridPane.add(durationErrorLabel, 1, 2);
+        dialogGridPane.add(new Label("Protocols:"), 0, 3);
+        dialogGridPane.add(protocolBox, 1, 3);
+        dialogGridPane.add(new Label("Output File:"), 0, 4);
+        dialogGridPane.add(outputFileTextField, 1, 4);
+
+        if (npcapUnavailable) {
+            Label hint = new Label("Live interfaces unavailable (Npcap missing or not Administrator).");
+            hint.getStyleClass().add("hint-label");
+            dialogGridPane.add(hint, 1, 5);
+        } else {
+            Label adminHint = new Label("Administrator privileges are required for live capture.");
+            adminHint.getStyleClass().add("hint-label");
+            dialogGridPane.add(adminHint, 1, 5);
+        }
+
+        captureDialog.getDialogPane().setContent(dialogGridPane);
+
+        Button startButton = (Button) captureDialog.getDialogPane().lookupButton(startButtonType);
+        Runnable validate = () -> startButton.setDisable(!isValidDuration(durationTextField.getText()));
+        durationTextField.textProperty().addListener((obs, old, text) -> {
+            boolean valid = isValidDuration(text);
+            durationErrorLabel.setVisible(!valid);
+            durationErrorLabel.setText(valid ? "" : "Duration must be a whole number ≥ 1 second.");
+            startButton.setDisable(!valid);
+        });
+        validate.run();
+
+        captureDialog.setResultConverter(dialogButton -> {
+            if (dialogButton != startButtonType) {
+                return null;
+            }
+            Object selectedItem = networkInterfaceComboBox.getValue();
+            String interfaceName;
+            String networkDescription;
+            PcapNetworkInterface nif = null;
+            if (selectedItem instanceof PcapNetworkInterface networkInterface) {
+                nif = networkInterface;
+                interfaceName = networkInterface.getName();
+                networkDescription = networkInterface.getDescription() != null
+                        ? networkInterface.getDescription() : networkInterface.getName();
+            } else {
+                interfaceName = "sim";
+                networkDescription = "SIMULATED";
+            }
+
+            int captureDurationSeconds = Integer.parseInt(durationTextField.getText().trim());
+            Set<String> checked = protocolBoxes.entrySet().stream()
+                    .filter(entry -> entry.getValue().isSelected())
+                    .map(Map.Entry::getKey)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            Set<String> protocolSet = Config.parseProtocols(ViewFormat.protocolsCsv(checked));
+
+            String outputFileText = outputFileTextField.getText().trim();
+            if (outputFileText.isEmpty()) {
+                outputFileText = "packet_analysis_log.txt";
+            }
+
+            return new CaptureRequest(
+                    new Config(interfaceName, networkDescription, captureDurationSeconds, protocolSet, outputFileText),
+                    nif);
+        });
+
+        captureDialog.showAndWait().ifPresent(this::handleCaptureRequest);
+    }
+
+    private static boolean isValidDuration(String text) {
+        try {
+            return Integer.parseInt(text.trim()) >= 1;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 
-    private void executePacketCapture(Config configuration) {
-        Alert progressAlert = new Alert(Alert.AlertType.INFORMATION);
-        progressAlert.setTitle("Capturing...");
-        progressAlert.setHeaderText("Packet Capture in Progress");
-        progressAlert.setContentText("Capturing on " + configuration.iface() + " for " + configuration.durationSec() + " seconds...");
-        progressAlert.initModality(Modality.WINDOW_MODAL);
-        progressAlert.initOwner(primaryStage);
-        
-        progressAlert.getDialogPane().lookupButton(ButtonType.OK).setDisable(true); 
-        progressAlert.show();
+    private void handleCaptureRequest(CaptureRequest request) {
+        File outFile = new File(request.config().outFile());
+        if (outFile.exists()) {
+            ButtonType replace = new ButtonType("Replace", ButtonBar.ButtonData.OK_DONE);
+            ButtonType chooseAnother = new ButtonType("Choose another name…", ButtonBar.ButtonData.OTHER);
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+            confirm.initOwner(primaryStage);
+            confirm.setTitle("Replace log file?");
+            confirm.setHeaderText("Replace " + outFile.getName() + "?");
+            confirm.setContentText(outFile.getName() + " is " + UserMessages.fileSize(outFile.length())
+                    + ", last modified " + lastModifiedText(outFile) + ". The current log will be overwritten.");
+            confirm.getButtonTypes().setAll(replace, chooseAnother, ButtonType.CANCEL);
+
+            var result = confirm.showAndWait();
+            if (result.isEmpty() || result.get() == ButtonType.CANCEL) {
+                return;
+            }
+            if (result.get() == chooseAnother) {
+                FileChooser fc = new FileChooser();
+                fc.setTitle("Choose output file");
+                fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Text log", "*.txt"));
+                File chosen = fc.showSaveDialog(primaryStage);
+                if (chosen == null) {
+                    return;
+                }
+                Config c = request.config();
+                request = new CaptureRequest(
+                        new Config(c.iface(), c.usedNetwork(), c.durationSec(), c.protocols(), chosen.getAbsolutePath()),
+                        request.nif());
+            }
+        }
+        executePacketCapture(request.config(), request.nif());
+    }
+
+    private static String lastModifiedText(File file) {
+        return DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.ENGLISH)
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(file.lastModified()));
+    }
+
+    private void executePacketCapture(Config configuration, PcapNetworkInterface nif) {
+        if (nif != null) {
+            try {
+                preflightCheck(nif);
+            } catch (Exception e) {
+                showErrorDialog(UserMessages.fromException(UserMessages.Operation.CAPTURE, e));
+                return;
+            }
+        }
+
+        captureInProgress = true;
+        remainingCaptureSeconds = configuration.durationSec();
+        setBusy(true, "Capturing on " + configuration.iface());
+
+        Stage progressStage = new Stage();
+        progressStage.initOwner(primaryStage);
+        // Not modal: the main window must stay closable (and its onCloseRequest must still fire) so the
+        // C2 "quit while capturing?" confirmation can be reached. setBusy(true) already disables the
+        // actions that would conflict with a running capture.
+        progressStage.setTitle("Capturing…");
+        progressStage.setOnCloseRequest(javafx.event.Event::consume);
+
+        int totalSeconds = Math.max(configuration.durationSec(), 1);
+        ProgressBar progressBar = new ProgressBar(0);
+        progressBar.setPrefWidth(320);
+        Label progressLabel = new Label("Capturing on " + configuration.iface() + " — 0 of " + totalSeconds + " s");
+        Label cantCancelLabel = new Label("A running capture can't be cancelled.");
+        cantCancelLabel.getStyleClass().add("hint-label");
+        VBox box = new VBox(10, progressLabel, progressBar, cantCancelLabel);
+        box.setPadding(new Insets(20));
+        progressStage.setScene(new Scene(box));
+        progressStage.show();
+
+        int[] elapsed = {0};
+        Timeline ticker = new Timeline();
+        ticker.getKeyFrames().add(new KeyFrame(javafx.util.Duration.seconds(1), e -> {
+            elapsed[0]++;
+            remainingCaptureSeconds = Math.max(totalSeconds - elapsed[0], 0);
+            if (elapsed[0] >= totalSeconds) {
+                progressBar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+                progressLabel.setText("Finishing — writing the log file…");
+                ticker.stop();
+            } else {
+                progressBar.setProgress((double) elapsed[0] / totalSeconds);
+                progressLabel.setText("Capturing on " + configuration.iface() + " — " + elapsed[0] + " of " + totalSeconds + " s");
+            }
+        }));
+        ticker.setCycleCount(totalSeconds);
+        ticker.play();
 
         Task<Long> captureTask = new Task<>() {
             @Override
@@ -433,69 +1063,247 @@ public class PacketLogViewer extends Application {
             }
         };
 
-        captureTask.setOnSucceeded(workerStateEvent -> {
-            progressAlert.setResult(ButtonType.OK);
-            progressAlert.close();
-            
-            long capturedPacketCount = (long) workerStateEvent.getSource().getValue();
-            
-            // Auto reload table
-            loadLogFile(configuration.outFile());
+        captureTask.setOnSucceeded(e -> {
+            ticker.stop();
+            progressStage.close();
+            captureInProgress = false;
+            setBusy(false, null);
 
-            // Show completion alert with option to View Log
-            Alert completeAlert = new Alert(Alert.AlertType.INFORMATION);
-            completeAlert.setTitle("Capture Complete");
-            completeAlert.setHeaderText("Capture Finished Successfully");
-            completeAlert.setContentText("Captured " + capturedPacketCount + " packets.\nTable updated.");
-            
-            ButtonType viewLogButtonType = new ButtonType("View Log File", ButtonBar.ButtonData.OTHER);
-            completeAlert.getButtonTypes().add(viewLogButtonType);
-            
-            completeAlert.showAndWait().ifPresent(buttonType -> {
-                if (buttonType == viewLogButtonType) {
-                    openLogFileInEditor(configuration.outFile());
-                }
-            });
+            long capturedPacketCount = captureTask.getValue();
+            loadLogFileAsync(configuration.outFile(), false);
+
+            UserMessages.UserMessage msg = UserMessages.captureResult(capturedPacketCount, configuration.durationSec(),
+                    ViewFormat.protocolsCsv(configuration.protocols()), configuration.outFile());
+            showStatus(msg);
+            if (msg.level() == UserMessages.Level.SUCCESS) {
+                Alert completeAlert = new Alert(Alert.AlertType.INFORMATION);
+                completeAlert.initOwner(primaryStage);
+                completeAlert.setTitle(msg.title());
+                completeAlert.setHeaderText(msg.title());
+                completeAlert.setContentText(msg.what());
+                ButtonType viewLogButtonType = new ButtonType("View Log File", ButtonBar.ButtonData.OTHER);
+                completeAlert.getButtonTypes().add(viewLogButtonType);
+                completeAlert.showAndWait().ifPresent(buttonType -> {
+                    if (buttonType == viewLogButtonType) {
+                        openLogFileInEditor(configuration.outFile());
+                    }
+                });
+            } else {
+                showWarningDialog(msg);
+            }
         });
 
-        captureTask.setOnFailed(workerStateEvent -> {
-            progressAlert.setResult(ButtonType.OK);
-            progressAlert.close();
-            Throwable exception = workerStateEvent.getSource().getException();
-            showAlert(Alert.AlertType.ERROR, "Capture Failed", exception.getMessage());
+        captureTask.setOnFailed(e -> {
+            ticker.stop();
+            progressStage.close();
+            captureInProgress = false;
+            setBusy(false, null);
+            showErrorDialog(UserMessages.fromException(UserMessages.Operation.CAPTURE, captureTask.getException()));
         });
 
-        new Thread(captureTask).start();
+        Thread captureThread = new Thread(captureTask, "capture-thread");
+        captureThread.setDaemon(true);
+        captureThread.start();
+    }
+
+    private static void preflightCheck(PcapNetworkInterface nif) throws Exception {
+        var handle = nif.openLive(65536, PcapNetworkInterface.PromiscuousMode.PROMISCUOUS, 10);
+        handle.close();
+    }
+
+    private void onCloseRequest(javafx.stage.WindowEvent event) {
+        if (!captureInProgress) {
+            return;
+        }
+        event.consume();
+        ButtonType keepRunning = new ButtonType("Keep running", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType quit = new ButtonType("Quit", ButtonBar.ButtonData.OK_DONE);
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.initOwner(primaryStage);
+        confirm.setTitle("Quit while capturing?");
+        confirm.setHeaderText("A capture is still running (" + remainingCaptureSeconds + " s left). Quit now?");
+        confirm.setContentText("The log file may be incomplete.");
+        confirm.getButtonTypes().setAll(keepRunning, quit);
+        ((Button) confirm.getDialogPane().lookupButton(keepRunning)).setDefaultButton(true);
+        ((Button) confirm.getDialogPane().lookupButton(quit)).setDefaultButton(false);
+
+        confirm.showAndWait().ifPresent(choice -> {
+            if (choice == quit) {
+                Platform.exit();
+            }
+        });
     }
 
     private void openLogFileInEditor(String filePath) {
         try {
             File logFile = new File(filePath);
-            if (logFile.exists()) {
-                // Try to use Desktop API
-                if (Desktop.isDesktopSupported()) {
-                    Desktop.getDesktop().open(logFile);
-                } else {
-                    // Fallback for systems where Desktop is not supported (unlikely on Windows)
-                    new ProcessBuilder("notepad.exe", filePath).start();
-                }
+            if (!logFile.exists()) {
+                showErrorDialog(UserMessages.fromException(UserMessages.Operation.OPEN_EXTERNAL,
+                        new java.nio.file.NoSuchFileException(filePath)));
+                return;
+            }
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(logFile);
             } else {
-                showAlert(Alert.AlertType.ERROR, "File Not Found", "The log file does not exist: " + filePath);
+                new ProcessBuilder("notepad.exe", filePath).start();
             }
         } catch (Exception e) {
-            showAlert(Alert.AlertType.ERROR, "Open Error", "Failed to open log file: " + e.getMessage());
+            showErrorDialog(UserMessages.fromException(UserMessages.Operation.OPEN_EXTERNAL, e));
         }
     }
 
-    private void showAlert(Alert.AlertType alertType, String title, String contentText) {
-        Alert alert = new Alert(alertType);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(contentText);
+    // ---------------------------------------------------------------- feedback / motion
+
+    private void setBusy(boolean busy, String reason) {
+        newCaptureButton.setDisable(busy);
+        openLogButton.setDisable(busy);
+        reloadButton.setDisable(busy);
+        newCaptureMenuItem.setDisable(busy);
+        openLogMenuItem.setDisable(busy);
+        reloadMenuItem.setDisable(busy);
+        String tip = busy ? "Disabled while " + reason + " runs" : null;
+        newCaptureButton.setTooltip(new Tooltip(tip != null ? tip : "Start a new capture (Ctrl+N)"));
+        busyIndicator.setVisible(busy);
+        busyLabel.setText(busy && reason != null ? reason + "…" : "");
+    }
+
+    private boolean animationsOn() {
+        return prefs.getBoolean("animationsOn", true);
+    }
+
+    void selectFrame(long frameNo) {
+        mainTabPane.getSelectionModel().select(packetsTab);
+        PacketRecord match = masterRecords.stream().filter(r -> r.frameNo() == frameNo).findFirst().orElse(null);
+        if (match == null) {
+            return;
+        }
+        if (!filteredRecords.contains(match)) {
+            filterField.clear();
+        }
+        packetRecordTableView.getSelectionModel().select(match);
+        int idx = sortedRecords.indexOf(match);
+        if (idx >= 0) {
+            packetRecordTableView.scrollTo(idx);
+        }
+        flashRow(match);
+    }
+
+    private void flashRow(PacketRecord record) {
+        flashedRecord = record;
+        packetRecordTableView.refresh();
+        long ms = ViewFormat.motionMillis(600, animationsOn());
+        if (ms <= 0) {
+            flashedRecord = null;
+            packetRecordTableView.refresh();
+            return;
+        }
+        PauseTransition pt = new PauseTransition(javafx.util.Duration.millis(ms));
+        pt.setOnFinished(e -> {
+            flashedRecord = null;
+            packetRecordTableView.refresh();
+        });
+        pt.play();
+    }
+
+    private void showStatus(UserMessages.UserMessage msg) {
+        String icon = switch (msg.level()) {
+            case SUCCESS -> "✓ ";
+            case INFO -> "ℹ ";
+            case WARNING -> "⚠ ";
+            case ERROR -> "✖ ";
+        };
+        String styleClass = switch (msg.level()) {
+            case SUCCESS -> "status-success";
+            case INFO -> "status-info";
+            case WARNING -> "status-warning";
+            case ERROR -> "status-error";
+        };
+        messageLabel.getStyleClass().removeAll("status-info", "status-success", "status-warning", "status-error");
+        messageLabel.getStyleClass().add(styleClass);
+        messageLabel.setText(icon + (msg.what().isEmpty() ? msg.title() : msg.what()));
+        pendingHint = msg.hint();
+
+        if (autoClearTimeline != null) {
+            autoClearTimeline.stop();
+        }
+        fadeInMessage();
+        if (msg.level() == UserMessages.Level.INFO || msg.level() == UserMessages.Level.SUCCESS) {
+            autoClearTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(8), e -> fadeOutMessage()));
+            autoClearTimeline.play();
+        }
+    }
+
+    private void fadeInMessage() {
+        double fromOpacity = animationsOn() ? 0 : 1;
+        messageLabel.setOpacity(fromOpacity);
+        FadeTransition ft = new FadeTransition(
+                javafx.util.Duration.millis(Math.max(ViewFormat.motionMillis(150, animationsOn()), 1)), messageLabel);
+        ft.setFromValue(fromOpacity);
+        ft.setToValue(1);
+        ft.play();
+    }
+
+    private void fadeOutMessage() {
+        FadeTransition ft = new FadeTransition(
+                javafx.util.Duration.millis(Math.max(ViewFormat.motionMillis(300, animationsOn()), 1)), messageLabel);
+        ft.setFromValue(1);
+        ft.setToValue(0);
+        ft.setOnFinished(e -> {
+            messageLabel.setText("");
+            messageLabel.setOpacity(1);
+            pendingHint = "";
+        });
+        ft.play();
+    }
+
+    private void showErrorDialog(UserMessages.UserMessage msg) {
+        LOGGER.log(Level.SEVERE, msg.title() + ": " + msg.details());
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(primaryStage);
+        alert.setTitle(msg.title());
+        alert.setHeaderText(msg.title());
+        alert.setContentText(msg.what() + (msg.hint().isEmpty() ? "" : "\n\n" + msg.hint()));
+
+        TextArea detailsArea = new TextArea(msg.details());
+        detailsArea.setEditable(false);
+        detailsArea.setWrapText(true);
+        detailsArea.setPrefRowCount(3);
+        Button copyButton = new Button("Copy");
+        copyButton.setOnAction(e -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(msg.details());
+            Clipboard.getSystemClipboard().setContent(content);
+        });
+        alert.getDialogPane().setExpandableContent(new VBox(5, detailsArea, copyButton));
         alert.showAndWait();
     }
-    
+
+    private void showWarningDialog(UserMessages.UserMessage msg) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.initOwner(primaryStage);
+        alert.setTitle(msg.title());
+        alert.setHeaderText(msg.title());
+        alert.setContentText(msg.what() + (msg.hint().isEmpty() ? "" : "\n\n" + msg.hint()));
+        alert.showAndWait();
+    }
+
+    private void showAboutDialog() {
+        Alert about = new Alert(Alert.AlertType.INFORMATION);
+        about.initOwner(primaryStage);
+        about.setTitle("About NetPackSys");
+        about.setHeaderText("NetPackSys");
+        about.setContentText("Viewer version: 1.0\nCore artifact version: 1.0-SNAPSHOT");
+        about.showAndWait();
+    }
+
     public static void main(String[] args) {
+        Thread.setDefaultUncaughtExceptionHandler((thread, ex) -> {
+            LOGGER.log(Level.SEVERE, "Uncaught exception on " + thread.getName(), ex);
+            if (instance != null && instance.primaryStage != null) {
+                Platform.runLater(() -> instance.showErrorDialog(
+                        UserMessages.fromException(UserMessages.Operation.STARTUP, ex)));
+            }
+        });
         launch(args);
     }
 }

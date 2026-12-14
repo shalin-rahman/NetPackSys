@@ -195,3 +195,128 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   (~936 requests) exceeds the daily cap, so tail rows would fail as fake rejections. Stopped the 3-rep run; added an optional
   `repeats` arg to `GroundedAnswerEvaluator.main` (`[repoRoot] [repeats=3]`) and ran `-Dexec.args=". 1"` with
   `NPS_LLM_MAX_ATTEMPTS=10` (process only). Reps 2-3 would need another day's quota.
+- 2026-12-13 (later session): before spending more quota on a full re-run, did a quick smoke test on the 429
+  hypothesis. Added a third optional `caseLimit` arg to `GroundedAnswerEvaluator.main`
+  (`[repoRoot] [repeats=3] [caseLimit=all]`, `GroundedAnswerEvaluator.java:223-235`) so a tiny slice of `cases.jsonl`
+  can be run without touching daily quota meaningfully. Ran `-Dexec.args=". 1 4"` (first 4 cases, all `baseline`,
+  all `answerable:true`, 1 repeat → 12 runs / ≤24 requests) on Groq `openai/gpt-oss-120b`, `NPS_LLM_MAX_ATTEMPTS=10`,
+  via PowerShell with User-scope `NPS_LLM_API_KEY`/`NPS_LLM_MODEL` pulled into the process env (the Bash tool's
+  `tools/mvn.sh` doesn't see User-scope vars set outside its own session — see memory `bash-powershell-env-isolation`;
+  used `mvn --% org.codehaus.mojo:exec-maven-plugin:3.1.1:java -Dexec.mainClass=... ...` — the `--%` stop-parsing
+  token was needed, a bare `-Dexec.mainClass=...` got mis-split by PowerShell into a bogus lifecycle-phase arg).
+  Result: `c001`/`c002` (open-ended questions: "what protocols appear", "how many packets") were **not** rejected
+  in any of A/B/C, with real multi-token output (168-279 output tokens) — a clear improvement over the ~95-97%
+  rejection the two pre-T04d runs saw. `c003`/`c004` ("what time does the capture's window start/end") **were**
+  rejected in all of A/B/C, but with a real, non-trivial response (38-47 output tokens, ~2.5s), not the
+  near-zero-token signature a swallowed 429 would leave — so these two look like genuine
+  `QueryPrompt`/`QueryValidator` misses on this question shape, not rate-limiting. Root `mvn test`: 171/171,
+  no regressions from the `caseLimit` addition. `summary.csv`/`annotation_sample.csv` were overwritten again
+  (still not per-run); the three per-condition CSVs are timestamped `20261213-174305-openai_gpt-oss-120b-*.csv`.
+  **Reading**: the 429 hypothesis is partly confirmed (rejection dropped sharply on 2/4 cases) but doesn't fully
+  explain the earlier near-total rejection rate — some question shapes (here, time-window questions) still fail
+  for a different, model/prompt-level reason even with retries in place and real tokens coming back. n=4 is too
+  small to extrapolate a new overall rate from.
+- 2026-12-13 (same session, root cause found): per user's choice, investigated the `c003`/`c004` rejection
+  before spending more quota. Wrote a throwaway `core.eval.DebugQueryDump` (not committed — deleted after use)
+  that calls `NlQueryService.ask()` directly for the two questions and prints `rawLlmOutput`/`validation`/`spec`.
+  Both returned `{"intent":"UNSUPPORTED","limit":1}`, `reasons: [UNSUPPORTED_INTENT]` — **the model answered
+  correctly per its own system prompt**: `QueryIntent` has no MIN/MAX-timestamp or capture-metadata intent, and
+  `QuerySpec`/`QueryCompiler` have no ordering/sort support at all (checked: no `ORDER BY ts`, no sort field in
+  the schema, `QueryPrompt.systemPrompt()` instructs `UNSUPPORTED` for exactly this case). So "what time does
+  this capture's window start/end" **cannot be expressed in the current closed query language** — this is not a
+  `QueryValidator` bug, not a prompt-wording issue, and not a 429/rate-limit artifact.
+  - **This is a cases.jsonl labeling problem, not a pipeline bug.** `grep` for this question shape across
+    `cases.jsonl` finds **9 of 52 cases** (`c003,c004,c017,c018,c029,c030,c035,c043,c044` — the "window
+    start/end" question for every scenario, plus `c035`'s composite) marked `"answerable":true` with
+    `gold_facts` pointing at `ScenarioDatasets.truth()`'s `windowStart`/`windowEnd` keys, which exist in the
+    *scenario ground truth* but are not reachable through `NlQueryService`'s intent set. 9/52 = 17.3% of all
+    cases structurally reject regardless of model or retry behavior — large enough to be a real, model-independent
+    floor on the measured rejection rate in every run so far (T08's `qwen` run, both T12 Groq runs, and this
+    smoke test), separate from whatever fraction is genuine model/429 unreliability.
+  - Not fixed in this session (fixing it means either (a) adding a MIN/MAX-timestamp or ORDER-BY capability to
+    `QueryIntent`/`QuerySpec`/`QueryCompiler` — a real schema change, out of T12's Scope, candidate for a new
+    `T06b`-style task against the query compiler, not T12 — or (b) relabeling these 9 cases `"answerable":false`
+    in `cases.jsonl`, which *is* in T12's Scope (the case set) but changes what "answerable" has meant in every
+    prior run, breaking comparability with the `qwen`/`gpt-oss-120b` full-run numbers already in `results/`).
+    Left as an open question below rather than picked unilaterally.
+- **Next session starts here**: two independent findings are now on the table — (1) the 429 retry fix helps
+  (2/4 smoke cases cleared) but (2) ~17% of cases.jsonl can never pass regardless of model/retries (window
+  start/end question shape, see above). Ask the user: (a) run the full 1-rep/52-case Groq pass now anyway, to
+  get a real number that already accounts for both effects (quota allowing — check today's usage first, since
+  the earlier aborted 3-rep attempt may have spent some of it); and separately (b) whether to fix the 9
+  mislabeled cases now (relabel `answerable:false` in `cases.jsonl`, cheap, in-scope) or file a `T06b` to add
+  real window-bounds query support first (bigger, changes the query language, out of T12's scope) before
+  relabeling. `annotation_sample.csv` is still blank and unannotated either way.
+- 2026-12-13 (same session, full real run under the retry fix): per user's choice, ran the full 1-rep/52-case
+  pass (`-Dexec.args=". 1"`, Groq `openai/gpt-oss-120b`, `NPS_LLM_MAX_ATTEMPTS=10`, same PowerShell/`--%`
+  invocation as the smoke test). Produced
+  `eval/grounded-answer/results/{20261213-175612-openai_gpt-oss-120b-{A_UNGROUNDED,B_RAW_CONTEXT,C_GROUNDED}.csv,
+  summary.csv,annotation_sample.csv}` (summary/annotation overwritten again, not per-run). Root `mvn test`
+  171/171 after, no regressions (no code changed for this run).
+  - **Rejection counts, out of 52 each**: `A_UNGROUNDED` 40 (76.9%), `B_RAW_CONTEXT` 42 (80.8%), `C_GROUNDED`
+    42 (80.8%). Down sharply from the 3-rep pre-retry-fix run's ~95-97% (151-154/156) — **confirms the 429
+    hypothesis did explain a real, large chunk of the earlier near-total rejection rate.**
+  - **Isolating the two known confounds from this run's `C_GROUNDED` CSV**: all 9 structurally-unanswerable
+    window-start/end cases rejected, as expected (100%, matches the DebugQueryDump finding above) — that's
+    the 17.3% floor accounted for. Of the other 43 cases, **33 still rejected (76.7%)** — checked their
+    `output_tokens`/`query_ms` columns: 27-201 real output tokens, ~2.3-3.5s query time, no near-zero-token/
+    long-backoff signature anywhere in that list. So **neither the 429 fix nor the window-bounds schema gap
+    explains this remaining ~77% rejection rate on cases the schema can express** — this is a third, still-open
+    finding: `openai/gpt-oss-120b` on Groq, with retries working and well-formed questions, mostly produces
+    query JSON `QueryValidator` rejects for some other reason (wrong field names, missing `limit`, wrong
+    `intent`, malformed JSON — not determined; would need raw-output inspection on a `caseLimit`-sized
+    sample, same technique as the `DebugQueryDump` check above, to find out which).
+  - Net picture across all three now-identified causes: ~17% structural (window-bounds gap, fixable only by
+    a query-language change), ~15-20 points attributable to 429s (now mostly fixed), and the largest remaining
+    share (~77% of the still-expressible cases) unexplained model/prompt reliability — worth a `QueryPrompt`/
+    few-shot-example investigation before trying another model, same open thread T08 left and this session
+    narrows further but doesn't close.
+- **Next session starts here**: three options, not mutually exclusive: (1) dump raw rejected query JSON for a
+  handful of the 33 still-failing well-formed cases (reuse the `DebugQueryDump` pattern from above — recreate
+  it, it was deleted) to see concretely what `QueryValidator` objects to; (2) decide on the 9 window-bounds
+  cases — relabel `answerable:false` in `cases.jsonl` (in-scope, cheap) vs. file a `T06b` for real window-bounds
+  query support (bigger, out of T12 scope); (3) annotate `annotation_sample.csv` (built from this run) as-is,
+  accepting the current ~80% rejection rate as the honest number for this model/pipeline state. `annotation_sample.csv`
+  is still blank.
+- 2026-12-14 (new session, root cause narrowed further): dug into the 33 rejected non-window `C_GROUNDED` cases
+  from the full run above before picking a next step. **16 of the 33 are the 4 named-gap `"answerable":false`
+  cases** (`c010,c011,c012,c013,c023,c024,c025,c026,c036,c037,c038,c039,c049,c050,c051,c052` — process name, user
+  account, intent, TLS/application payload content, 4 per scenario) — the Contract's own named gaps, and
+  `UNSUPPORTED_INTENT`/`rejected=true` is the **correct** response for these, not a failure. Counting them as
+  rejections (as the raw rejection-rate numbers above do) overstates the real problem. That leaves only
+  **17 of 43 non-window cases (39.5%) that are genuinely `answerable:true` and schema-expressible** yet still
+  rejected — a smaller, more precise number than the "76.7% of non-window cases" figure in the previous entry.
+  - Recreated `core.eval.DebugQueryDump` (same throwaway pattern, deleted after use again) targeting 7 of those
+    17 (`c008,c014,c015,c027,c032,c040,c041` — one or two per scenario, each mapping cleanly onto an existing
+    intent: port distribution → `PROTOCOL_BREAKDOWN`/`PORT_ACTIVITY`, "which IP was scanning" → `TOP_TALKERS`,
+    "which host generated the DNS burst" → `TOP_TALKERS`, "which flow had high delay" → `DELAY_STATS`).
+    **All 7 came back the identical `{"intent":"UNSUPPORTED","limit":1}`** — not varied or borderline failures,
+    a uniform default.
+  - Tested the competing hypothesis that `reasoning_effort` (default `"low"` for Groq `gpt-oss-*` since T04c)
+    is the cause: re-ran the same 7 with `NPS_LLM_REASONING_EFFORT=high` (process-only env override, no file/code
+    change). Result: **worse, not better** — 6 of 7 came back with an empty `rawLlmOutput` (`MALFORMED_JSON`),
+    meaning the full `MAX_TOKENS=512` budget was consumed by hidden reasoning before any visible output, the
+    exact failure mode T04c was written to avoid. This confirms T04c's `"low"` default is already the right
+    choice for this model on Groq, and that tuning effort upward is a dead end, not the fix.
+  - **Conclusion**: `QueryPrompt.systemPrompt()` (`src/core/llm/query/QueryPrompt.java`) lists only the bare
+    enum *names* of allowed intents (`TOP_TALKERS, PORT_ACTIVITY, PROTOCOL_BREAKDOWN, DELAY_STATS, ...`) with no
+    description of what each one answers and no few-shot examples. The model has nothing to map a natural-language
+    question onto a specific intent beyond guessing from the name, and conservatively defaults to `UNSUPPORTED`
+    for anything not obviously keyword-matching an intent name. This is a **prompt-design gap in `QueryPrompt`
+    (T05's artifact)**, not an eval-harness defect (T12), not 429s/infra (T04d, already fixed), not a
+    `reasoning_effort` tuning issue (T04c, already correctly set), and not `QueryValidator` being overly strict
+    (T05) — the model itself declines before validation ever sees a real candidate query for most of these.
+  - **Revised overall picture for `C_GROUNDED`, full 52-case run**: ~17.3% structurally unanswerable (window
+    bounds, schema gap), ~30.8% correctly-declined-by-design (`answerable:false`, Contract's named gaps), leaving
+    ~39.5% of the *remaining* genuinely-answerable-and-expressible cases still failing — almost entirely to this
+    one cause (intent-mapping ambiguity in the prompt), now that 429s are fixed and effort tuning is ruled out.
+  - Root `mvn test`: 171/171 after cleanup, no regressions (debug tool deleted, no production code changed this
+    entry; only `GroundedAnswerEvaluator`'s `caseLimit` arg from the earlier entry remains).
+- **Next session starts here**: the likely highest-leverage fix for both T08's and T12's numbers is adding
+  one-line descriptions and/or 2-3 few-shot examples per intent to `QueryPrompt.systemPrompt()` — but that's a
+  change to T05's artifact, out of T12's `## Scope`. Recommend writing a `T05b-query-prompt-intent-clarity.md`
+  spec for it rather than growing T12 further; T12 itself should probably wait for that fix before spending more
+  quota on another full run or starting manual annotation, since both would currently be measuring this same
+  prompt gap rather than the pipeline's actual grounding/verification quality. The 9 window-bounds cases (separate
+  schema gap, see earlier entries) are still an open relabel-vs-fix decision. `annotation_sample.csv` is still
+  blank.

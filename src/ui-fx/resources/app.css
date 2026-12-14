@@ -1,0 +1,83 @@
+/* NetPackSys viewer stylesheet (T13b). Neutral greys, one accent, red only for errors. */
+
+.root {
+    -fx-font-family: "Segoe UI", sans-serif;
+    -fx-base: #f4f5f7;
+}
+
+.menu-bar, .tool-bar {
+    -fx-background-color: #e9ebee;
+}
+
+.section-title {
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-text-fill: #333333;
+}
+
+.mono {
+    -fx-font-family: "Consolas", "Courier New", monospace;
+}
+
+.button-primary {
+    -fx-background-color: #1565c0;
+    -fx-text-fill: white;
+}
+.button-primary:hover {
+    -fx-background-color: #1259a8;
+}
+
+.status-bar {
+    -fx-background-color: #e9ebee;
+    -fx-padding: 4 10 4 10;
+}
+
+.status-info, .status-success {
+    -fx-text-fill: #2e7d32;
+}
+.status-warning {
+    -fx-text-fill: #c77700;
+}
+.status-error {
+    -fx-text-fill: #b00020;
+}
+
+.proto-tcp { -fx-background-color: #eef3fb; }
+.proto-udp { -fx-background-color: #eef9f0; }
+.proto-dns { -fx-background-color: #fbf6ea; }
+.proto-http { -fx-background-color: #f3eefb; }
+.proto-tls { -fx-background-color: #eafaf8; }
+.proto-other { -fx-background-color: transparent; }
+
+.table-row-cell:selected.proto-tcp,
+.table-row-cell:selected.proto-udp,
+.table-row-cell:selected.proto-dns,
+.table-row-cell:selected.proto-http,
+.table-row-cell:selected.proto-tls,
+.table-row-cell:selected.proto-other {
+    -fx-background-color: -fx-selection-bar;
+}
+
+.row-flash {
+    -fx-background-color: derive(#1565c0, 80%);
+}
+
+.badge {
+    -fx-padding: 2 8 2 8;
+    -fx-background-radius: 10;
+    -fx-font-size: 11px;
+}
+.badge-ok { -fx-background-color: #e3f3e3; -fx-text-fill: #2e7d32; }
+.badge-warn { -fx-background-color: #fdeecb; -fx-text-fill: #c77700; }
+.badge-error { -fx-background-color: #fbe3e6; -fx-text-fill: #b00020; }
+.badge-muted { -fx-background-color: #e9ebee; -fx-text-fill: #666666; }
+
+.inline-error {
+    -fx-text-fill: #b00020;
+    -fx-font-size: 11px;
+}
+
+.hint-label {
+    -fx-text-fill: #888888;
+    -fx-font-size: 11px;
+}

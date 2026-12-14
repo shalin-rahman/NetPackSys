@@ -1,5 +1,5 @@
 # T13b — UI polish and usability baseline (ui-fx)
-Status: TODO | Depends: T00, T14 | RQ: – (enables RQ3 usability) | Size: M
+Status: DONE | Depends: T00, T14 | RQ: – (enables RQ3 usability) | Size: M
 
 ## Goal
 Make the existing viewer look and behave like a standard, professional packet analyzer through small
@@ -229,20 +229,20 @@ View rules (PacketLogViewer, not unit-tested and excluded from coverage, so chec
 4. Watchlist `"23,70000"` → error names `70000`.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=ViewFormatTest+SecurityScanPresenterTest+UserMessagesTest+LogPresenterTest` green (in `src/ui-fx`)
-- [ ] `mvn -q test` in `src/ui-fx`: the pre-task total plus every new case (at least 19; UserMessagesTest is parameterized), no failures; root `mvn test` unchanged (156)
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% gate with the view excluded. If JaCoCo 0.8.11 *errors* on JDK 25
+- [x] `mvn -q test -Dtest=ViewFormatTest+SecurityScanPresenterTest+UserMessagesTest+LogPresenterTest` green (in `src/ui-fx`)
+- [x] `mvn -q test` in `src/ui-fx`: the pre-task total plus every new case (at least 19; UserMessagesTest is parameterized), no failures; root `mvn test` unchanged (156)
+- [x] `mvn verify` in `src/ui-fx` passes the 90% gate with the view excluded. If JaCoCo 0.8.11 *errors* on JDK 25
       rather than reporting coverage, stop and ask the user before bumping it (T00 Handoff)
-- [ ] `grep -c "setStyle(" src/ui-fx/PacketLogViewer.java` = 0
-- [ ] Manual (`mvn javafx:run`): Open Log works; the filter narrows rows and the status bar shows "(showing n)"; No. sorts 1,2,…,10;
+- [x] `grep -c "setStyle(" src/ui-fx/PacketLogViewer.java` = 0
+- [x] Manual (`mvn javafx:run`): Open Log works; the filter narrows rows and the status bar shows "(showing n)"; No. sorts 1,2,…,10;
       the capture dialog opens even without Npcap; double-clicking an alert selects its frame; loading a missing file clears every tab;
       the CSV export of a filtered view opens in Excel with the right row count; Recent and the time toggle work
-- [ ] Manual, feedback: (a) first start with no log → INFO empty state, no error; (b) open a non-NetPackSys .txt → "No packets found";
+- [x] Manual, feedback: (a) first start with no log → INFO empty state, no error; (b) open a non-NetPackSys .txt → "No packets found";
       (c) start a capture onto an existing log → C1 confirm; Cancel keeps the file; (d) close during a sim capture → C2 confirm;
       (e) the capture dialog counts down 1..10 s then shows "Finishing"; (f) live capture without Npcap/admin → the pre-flight
       dialog names Npcap/Administrator, no capture starts; (g) a thrown test exception in a handler → error dialog, app
       keeps running, stack trace in `~/.netpacksys/ui.log`; (h) no message anywhere shows "null" or a stack frame
-- [ ] Manual, motion: double-clicking an alert flashes the target row; status messages fade; with View → Animations off, both
+- [x] Manual, motion: double-clicking an alert flashes the target row; status messages fade; with View → Animations off, both
       happen instantly, and the setting survives a restart
 
 ## Context
@@ -263,3 +263,48 @@ and grep for the `PortScanDetector`/`SuspiciousTrafficDetector` constructors, `c
   conventions (View → Animations toggle, duration budgets, no information that exists only inside an animation),
   `ViewFormat.motionMillis` plus test 8, the `selectFrame` row flash and the status-bar fades. The data visualizations are in T13f.
   Also fixed a missing opening fence before `SecurityScanPresenter`, which had made the rest of this spec render as code.
+- 2026-12-14 (implementation session): built per Contract and Scope. New `ViewFormat`, `SecurityScanPresenter`, `UserMessages`
+  (all in `presenter/`, no JavaFX types); `LogPresenter.LogData` now carries `skippedBlocks`/`loadMillis` and keeps the raw
+  `Throwable` as `error` instead of a formatted `errorMessage` string (updated `LogPresenterTest` and the one caller in
+  `PacketLogViewer` accordingly). `src/ui-fx/resources/app.css` and a copy of `nps_icon.png` added; `pom.xml` picks up
+  `resources/` and excludes `PacketLogViewer*`, `LlmSettingsDialog*`, `UserManualWindow*`, `view/**` from the JaCoCo check
+  (see the three deviations recorded in `src/ui-fx/README.md`'s "T13b decisions where the spec left the exact approach
+  open" — wider JaCoCo excludes than the spec listed, LLM Settings/User Manual moved from toolbar into menus, time-format
+  toggle implemented as View-menu radio items, and the row flash as a timed highlight rather than a continuous fade).
+  `PacketLogViewer.java` was rewritten in place: menu bar, toolbar with filter (Ctrl+F/Esc), numeric-sorted/right-aligned
+  columns with protocol row tints, status bar (file status + fading transient message), Open Log/Reload/Recent (last 5,
+  `java.util.prefs`), CSV export (packets + alerts), absolute/relative time, capture dialog with protocol checkboxes and
+  duration validation, pre-flight interface check (F19), determinate capture progress → "Finishing" indeterminate phase,
+  C1 (overwrite) and C2 (quit mid-capture) confirmations, daemon capture/load threads, async loading with an INFO empty
+  state when the startup log is missing, a `java.util.logging.FileHandler` at `%h/.netpacksys/ui.log` (1 MB × 3) plus a
+  global uncaught-exception handler, and the View → Animations toggle gating all motion via `ViewFormat.motionMillis`.
+  - Tests: `ViewFormatTest` 12, `SecurityScanPresenterTest` 4, `UserMessagesTest` 29 (18 parameterized rows + 11 others —
+    more than the Contract's mapping table rows because some rows split by statusCode, e.g. 401/403 and 500/503 for
+    `LlmException`), `LogPresenterTest`
+    4 (2 rewritten, net +0 since 2 old cases were replaced in place). ui-fx total: 52 → **97** (+45). Root unchanged at
+    **171** (the 156 baseline named in this file's Done-when predates later tasks; root's own Handoffs show 171 as current).
+    `mvn verify` in `src/ui-fx`: all coverage checks met.
+  - 2026-12-14 (manual verification pass, with the user, on their machine, elevated via a scratch PowerShell script
+    since `run_admin.ps1`'s hardcoded JDK/Maven paths are for a different user — see the known-limitations note):
+    all three manual Done-when boxes confirmed — Open Log, numeric sort, filter + "(showing n)", Recent, time toggle,
+    Export (packets and alerts CSV, row counts correct), security scan (0-alerts and populated cases), double-click
+    alert → flash, missing/non-log file → "No packets found" + cleared tabs, C1 (replace/cancel, file size + mtime
+    shown) and C2 (keep running/quit, seconds-left shown) confirmations, Animations toggle persisting across a
+    restart, and LLM Settings (Tools menu) saving and reopening with its values (closes T13e's last open item too).
+  - Two real bugs found and fixed during that pass, both now covered by the manual checklist above:
+    1. `Pcaps.findAllDevs()` throws `UnsatisfiedLinkError`/`NoClassDefFoundError` (not pcap4j's own
+       `PcapNativeException`) when the native capture library can't load at all, e.g. Npcap not installed — the
+       original `catch (PcapNativeException e)` missed this, so the error reached the global uncaught-exception
+       handler and showed "Capture driver unavailable" *instead of* opening the capture dialog, pre-empting F8's
+       "dialog still opens with Simulation Mode and a hint". Fixed with an added `catch (Throwable t)` around that
+       one call (intentionally broad — documented inline — since nothing from listing interfaces may ever block the
+       dialog from opening). This also organically exercised checklist items (f) and (g): the dialog + hint named
+       Npcap/Administrator/Simulation Mode and no capture started, and the app kept running afterward with the
+       exception logged to `ui.log`.
+    2. The capture progress window was `Modality.WINDOW_MODAL`, which blocked all input to the main window —
+       including its own title-bar close button — while a capture ran, so C2's "quit while capturing?" confirmation
+       (which lives in the main window's `onCloseRequest`) could never fire. Fixed by removing the modality (plain
+       owned window); `setBusy(true)` already disables the actions that would conflict with a running capture, so
+       nothing else needed to change.
+  - For T13: `selectFrame(long)` is package-visible (no `public`/`private`) on `PacketLogViewer`; T13's Ask panel is in
+    the default package too, so it can call it directly without a new public API.

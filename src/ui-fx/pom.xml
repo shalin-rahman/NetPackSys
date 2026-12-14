@@ -66,6 +66,10 @@
                     <include>USER_MANUAL.md</include>
                 </includes>
             </resource>
+            <!-- app.css and the window icon (T13b), loaded from the classpath. -->
+            <resource>
+                <directory>resources</directory>
+            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -108,6 +112,13 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <excludes>
+                                <!-- JavaFX view classes: no display in the build, checked by hand (T13b). -->
+                                <exclude>PacketLogViewer*</exclude>
+                                <exclude>LlmSettingsDialog*</exclude>
+                                <exclude>UserManualWindow*</exclude>
+                                <exclude>view/**</exclude>
+                            </excludes>
                             <rules>
                                 <rule>
                                     <element>PACKAGE</element>

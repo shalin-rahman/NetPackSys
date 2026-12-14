@@ -1,5 +1,5 @@
 # T13e — LLM settings dialog (ui-fx)
-Status: IN_PROGRESS | Depends: T04e | RQ: – | Size: M
+Status: DONE | Depends: T04e | RQ: – | Size: M
 
 ## Goal
 Let a user configure the LLM provider from the viewer by picking from lists instead of hand-editing
@@ -31,7 +31,7 @@ file, and it can test the connection. It never asks for or stores the key itself
 
 ## Done when
 - [x] Presenter tests green; `mvn -q test` in `src/ui-fx` green; root suite unchanged (171)
-- [ ] Dialog opens from the toolbar, saves, and re-opens with the saved values
+- [x] Dialog opens from the toolbar, saves, and re-opens with the saved values
 
 ## Context
 `src/core/llm/LlmConfig.java`, `src/core/llm/LlmClientFactory.java`, `llm.properties.example`,
@@ -44,8 +44,9 @@ file, and it can test the connection. It never asks for or stores the key itself
 - Tests: `LlmSettingsPresenterTest` 15 + `PropertiesLinesTest` 2. ui-fx `mvn test`: 46/46 green. Root 171/171.
   `mvn verify`: presenter package passes the 90% gate. The gate still fails only for the default package
   (`PacketLogViewer`/`LlmSettingsDialog`, 0% — `PacketLogViewer` already had no tests, so this predates T13e).
-- Not yet checked by hand: the second Done-when box (open, save, re-open in the running viewer). Status stays
-  IN_PROGRESS until someone runs `mvn javafx:run` in `src/ui-fx` and tries it.
+- 2026-12-14 (manual verification, during T13b's verification pass): confirmed by the user — opened from the
+  toolbar (now also Tools → LLM Settings… after T13b moved it into a menu), changed a value, saved, closed and
+  reopened the dialog, and the change was still there.
 - For T13: the viewer runs from `src/ui-fx`, but `LlmConfig.load()` only looks at `./llm.properties`, so the Ask
   panel won't see the repo-root file this dialog edits. Either reuse `LlmSettingsPresenter.locateConfigFile` and pass
   `NPS_LLM_CONFIG`, or teach `LlmConfig.load()` the same lookup.

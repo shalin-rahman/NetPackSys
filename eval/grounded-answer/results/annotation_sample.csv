@@ -6,3 +6,21 @@ c001,baseline,C_GROUNDED,0,The network capture includes the TLS protocol.,,,,,
 c001,baseline,C_GROUNDED,0,The network capture includes the DNS protocol.,,,,,
 c002,baseline,A_UNGROUNDED,0,"I’m sorry, but without seeing the actual capture file (or any details about its contents), there’s no way to determine how many packets it contains.",,,,,
 c002,baseline,A_UNGROUNDED,0,"If you can provide a summary (e.g., the output of `tshark -r <file> -q -z io,stat,0` or the packet count shown in Wireshark’s status bar), I can help you interpret it.",,,,,
+c005,baseline,C_GROUNDED,0,"{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""There is no evidence provided about network traffic, so we cannot determine whether any HTTP requests are present in the capture.""
+  ]
+}",,,,,
+c006,baseline,B_RAW_CONTEXT,0,No.,,,,,
+c006,baseline,B_RAW_CONTEXT,0,There are no DNS query packets in this capture.,,,,,
+c006,baseline,C_GROUNDED,0,"{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain any information about DNS queries or related protocol details.""
+  ]
+}",,,,,
+c016,portScan22,B_RAW_CONTEXT,0,There were **33 distinct hosts** that connected on port 22 in the last ten minutes.,,,,,
+c020,portScan22,A_UNGROUNDED,0,Based on the name of the capture (“portScan22‑42”) the traffic that was recorded was a scan of the low‑numbered ports in that range.,,,,,
+c020,portScan22,A_UNGROUNDED,0,"In typical scans of that range, the most frequently hit destination port is **port 22 (SSH)**—it’s the first port in the series and the one that scanners usually target first when probing a host for remote‑login services.",,,,,
+c020,portScan22,A_UNGROUNDED,0,"Consequently, port 22 would be the destination port that received the most traffic in this capture.",,,,,

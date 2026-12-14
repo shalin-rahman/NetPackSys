@@ -83,17 +83,18 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T05 | `QuerySpec` + `QueryValidator` + `AccessPolicy` | T00 | 1 | M | DONE |
 | T06 | `QueryCompiler` + `ReadOnlyExecutor` | T01,T05 | 1 | M | DONE |
 | T07 | NL→query pipeline | T04,T06 | 1 | M | DONE |
+| T07b | `QueryPrompt` intent clarity (descriptions + examples) | T07 | 1,2 | S | TODO |
 | T08 | Query accuracy evaluation harness + question set | T03,T07 | 1 | M | DONE |
 | T08b | Multi-column gold rows (TOP_TALKERS/PORT_ACTIVITY) | T08 | 1 | S | DONE |
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
 | T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
-| T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | TODO |
+| T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | TODO |
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | TODO |
 | T13d | UI "Load demo scenario" | T03,T13c | – | S | TODO |
-| T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | IN_PROGRESS |
+| T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | TODO |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | TODO |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |

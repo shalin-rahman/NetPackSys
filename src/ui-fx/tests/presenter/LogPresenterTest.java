@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
@@ -93,25 +94,38 @@ class LogPresenterTest {
     }
 
     @Test
-    void loadLog_fileNotFound_returnsError() throws IOException {
+    void loadLog_fileNotFound_keepsThrowable() throws IOException {
         when(mockFileService.readLogFile(any(Path.class)))
-            .thenThrow(new IOException("File not found"));
-        
+            .thenThrow(new NoSuchFileException("nonexistent.log"));
+
         LogPresenter.LogData result = presenter.loadLog("nonexistent.log");
-        
+
         assertTrue(result.hasError());
-        assertNotNull(result.errorMessage);
-        assertTrue(result.errorMessage.contains("File not found"));
+        assertNotNull(result.error);
+        assertInstanceOf(NoSuchFileException.class, result.error);
     }
-    
+
     @Test
-    void loadLog_ioException_returnsError() throws IOException {
-        when(mockFileService.readLogFile(any(Path.class)))
-            .thenThrow(new IOException("Read error"));
-        
-        LogPresenter.LogData result = presenter.loadLog("error.log");
-        
-        assertTrue(result.hasError());
-        assertNotNull(result.errorMessage);
+    void loadLog_oneGarbageBlock_countsSkippedBlock() throws IOException {
+        List<String> allLines = Arrays.asList(
+            "GARBAGE\tFoo=Bar",
+            "----",
+            "FRAME\tFrameNo=1\tTimestamp=2026-01-01T00:00:00Z\tLen=100",
+            "NETWORK\tSrcIP=10.0.0.1\tDstIP=10.0.0.2",
+            "TRANSPORT\tSrcPort=1234\tDstPort=80\tProto=TCP",
+            "APP\tAppProto=HTTP\tFirstLine=GET /",
+            "----"
+        );
+
+        when(mockFileService.readLogFile(any(Path.class))).thenReturn(allLines);
+        when(mockSummaryProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDetailProcessor.process(allLines)).thenReturn(Collections.emptyList());
+        when(mockDelayProcessor.process(allLines)).thenReturn(Collections.emptyList());
+
+        LogPresenter.LogData result = presenter.loadLog("test.log");
+
+        assertFalse(result.hasError());
+        assertEquals(1, result.skippedBlocks);
+        assertEquals(1, result.evidenceRows.size());
     }
 }

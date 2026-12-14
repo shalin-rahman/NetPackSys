@@ -5,7 +5,6 @@ import core.evidence.TabRowLogImporter;
 import processor.LogProcessor;
 import service.LogFileService;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
@@ -30,21 +29,22 @@ public class LogPresenter {
     }
     
     public LogData loadLog(String filePath) {
+        long start = System.currentTimeMillis();
         try {
             List<String> allLines = fileService.readLogFile(Path.of(filePath));
-            
+
             List<String> summaryLines = summaryProcessor.process(allLines);
             List<String> detailLines = detailProcessor.process(allLines);
             List<String> delayLines = delayProcessor.process(allLines);
             List<model.PacketRecord> records = tableProcessor.process(allLines);
-            List<PacketEvidence> evidenceRows = new TabRowLogImporter().parse("ui", allLines).rows();
+            TabRowLogImporter.Result result = new TabRowLogImporter().parse("ui", allLines);
+            long millis = System.currentTimeMillis() - start;
 
-            return new LogData(summaryLines, detailLines, delayLines, records, evidenceRows);
+            return new LogData(summaryLines, detailLines, delayLines, records,
+                    result.rows(), result.skippedBlocks(), millis);
 
-        } catch (IOException e) {
-            return LogData.error("Error reading file: " + e.getMessage());
         } catch (Exception e) {
-            return LogData.error("Unexpected error: " + e.getMessage());
+            return LogData.error(e);
         }
     }
 
@@ -54,33 +54,40 @@ public class LogPresenter {
         public final List<String> delayLines;
         public final List<model.PacketRecord> records;
         public final List<PacketEvidence> evidenceRows;
-        public final String errorMessage;
+        public final int skippedBlocks;
+        public final long loadMillis;
+        public final Throwable error;
 
         public LogData(List<String> summary, List<String> detail, List<String> delay,
-                        List<model.PacketRecord> records, List<PacketEvidence> evidenceRows) {
+                        List<model.PacketRecord> records, List<PacketEvidence> evidenceRows,
+                        int skippedBlocks, long loadMillis) {
             this.summaryLines = summary;
             this.detailLines = detail;
             this.delayLines = delay;
             this.records = records;
             this.evidenceRows = evidenceRows;
-            this.errorMessage = null;
+            this.skippedBlocks = skippedBlocks;
+            this.loadMillis = loadMillis;
+            this.error = null;
         }
 
-        private LogData(String error) {
+        private LogData(Throwable error) {
             this.summaryLines = Collections.emptyList();
             this.detailLines = Collections.emptyList();
             this.delayLines = Collections.emptyList();
             this.records = Collections.emptyList();
             this.evidenceRows = Collections.emptyList();
-            this.errorMessage = error;
+            this.skippedBlocks = 0;
+            this.loadMillis = 0;
+            this.error = error;
         }
-        
-        public static LogData error(String msg) {
-            return new LogData(msg);
+
+        public static LogData error(Throwable error) {
+            return new LogData(error);
         }
-        
+
         public boolean hasError() {
-            return errorMessage != null;
+            return error != null;
         }
     }
 }

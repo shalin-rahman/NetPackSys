@@ -1,123 +1,322 @@
 # Abstract
 
-This report presents the design, implementation, and theoretical analysis of a Concurrent Network Packet Analyzer (NETPACKSYS)— a scalable network monitoring system developed using Java Virtual Threads and Structured Concurrency. The NETPACKSYS demonstrates how modern Java concurrency can be effectively combined with object-oriented design principles to achieve high performance, modularity, and clarity. It integrates advanced design patterns, domain modeling, and concurrency mechanisms to analyze packets in real-time with microsecond precision. Beyond implementation, this report systematically evaluates its object-oriented architecture, concurrency models, and performance trade-offs, while aligning its design with the SOLID principles and modern Java design patterns.
+This report presents the design and implementation of **NETPACKSYS**, a Java network packet
+analyzer built around object-oriented design principles, and its companion JavaFX log viewer.
+The system captures (or simulates) live network traffic, decomposes each packet through a
+layered parsing pipeline, computes per-layer nodal delays, persists results to both a
+human-readable log and a queryable SQLite evidence store, screens traffic for suspicious
+patterns, and lets a user ask natural-language questions about a capture that are answered
+through an LLM pipeline grounded in — and verified against — the captured evidence. The report
+walks through the architecture, the design patterns and SOLID principles applied across its two
+Maven projects, and the testing strategy that keeps both in sync.
 
 ---
 
 # Objective
 
-The objective of the NETPACKSYS is to develop a modular and scalable network analyzer that:
-• Captures and processes live network packets concurrently.
-• Leverages Virtual Threads to achieve high concurrency with minimal memory overhead.
-• Utilizes Structured Concurrency to maintain lifecycle safety.
-• Applies design patterns and OOP principles systematically.
-• Produces accurate delay metrics and transparent, reproducible results.
+The objective of NETPACKSYS is a modular, testable network analysis platform that:
+- Captures live packets (via pcap4j) or generates them deterministically in a simulation mode,
+  so the pipeline is runnable and testable without administrator rights or a live network.
+- Decomposes each packet through an open, extensible chain of layer and application parsers.
+- Computes and reports processing/transmission/propagation/queuing delay at the packet level.
+- Produces a durable, reproducible log (console + file) and a structured evidence store that
+  later analysis (statistics, security detection, LLM querying) can read without re-parsing logs.
+- Detects suspicious traffic patterns (port scans, high-volume senders) from the same evidence.
+- Answers natural-language questions about a capture through an LLM, constrained to a validated,
+  read-only query plan and — for explanations — verified claim-by-claim against the evidence
+  before being shown to a user, so the system never presents an ungrounded LLM guess as fact.
+- Keeps the above behind interfaces, so a Strategy, Factory or Adapter can be swapped (simulated
+  vs. live capture, a different LLM provider, a different detector) without touching callers.
 
 ---
 
-# Description
+# System Overview
 
-The analyzer leverages Java Virtual Threads, allowing the creation of thousands of lightweight tasks for concurrent I/O and processing. Structured Concurrency is applied to manage and synchronize concurrent packet-processing tasks safely. The system measures and records nodal delays at multiple levels and produces tab-separated Wireshark-style log files. Each packet’s timestamp, protocol, and computed delay are logged both to the console and a persistent file (packet_analysis_log.txt) for verification and analysis.
+NETPACKSYS is two independent Maven projects, not a multi-module build:
+
+| Project | Artifact | Role |
+|---|---|---|
+| `/pom.xml` (`src/core`, `src/tests`) | `org.example:NetPackSys` | Capture, parsing, delay analysis, logging, evidence store, security detection, LLM query/grounding layer, CLI entry point. |
+| `src/ui-fx/pom.xml` (`src/ui-fx`) | `netpacksys:packet-log-viewer` | JavaFX desktop viewer for the logs the core produces; depends on the core artifact, so core is built and `mvn install`ed first. |
+
+The two projects communicate through a **contract, not a shared dependency graph upward**: the
+core's `TabRowPacketFormatter` defines the tab-row log format, and the UI's `TableLogProcessor`
+parses it independently, tolerant of older log versions. This keeps the UI from depending on the
+core's internal classes, only on the text format they agree on.
 
 ---
 
-# Implementation Idea
+# Domain Model
 
-The analyzer integrates object-oriented design, Java concurrency, and domain-driven modeling to build a scalable and maintainable architecture.
+The domain is modeled with small, immutable `record` types wherever a value has no identity or
+behaviour of its own beyond its data — favouring composition and value semantics over inheritance:
 
-'' 1 Capture and Processing Flow
-Using the pcap4j library, the system captures live packets from a network interface. Each packet is immediately dispatched to a virtual thread for parsing and delay computation. Packets are processed in structured batches, ensuring all tasks complete safely before new batches begin.
-public final class PacketProcessor {
-private final List<LayerParser> parsers;
-private final StructuredBatchExecutor executor;
+```java
+// src/core/Config.java — immutable run configuration, normalizes user-facing aliases
+public record Config(String iface, String usedNetwork, int durationSec,
+                      Set<String> protocols, String outFile) {
+    public Config {
+        // "HTTPS" is a user-friendly alias; parsers emit "TLS", so it is normalized here.
+        if (protocols != null && protocols.contains("HTTPS")) { /* ... */ }
+    }
+}
 
-    public void process(PcapPacketStub packet, long frameNo) {
-        PacketContext ctx = new PacketContext(frameNo, packet);
-        for (LayerParser parser : parsers) {
-            parser.parse(ctx);
+// src/core/DelayInfo.java — one layer's contribution to a packet's nodal delay
+public record DelayInfo(double processingDelay, double transmissionDelay,
+                         double propagationDelay, double queuingDelay, String calculation) {
+    public double totalDelay() { return processingDelay + transmissionDelay + propagationDelay + queuingDelay; }
+}
+
+// src/core/evidence/PacketEvidence.java — one packet's queryable, persisted row
+public record PacketEvidence(String captureId, long frameNo, Instant ts,
+        String srcIp, String dstIp, Integer srcPort, Integer dstPort,
+        String transport, String appProto, int length, Double totalDelayMs,
+        String info, Map<String, String> appFields) { }
+```
+
+`PacketContext` (the one mutable domain object) carries a packet's state as it is handed down the
+parser chain — the per-layer field maps, the running payload slice, and the accumulated
+`DelayInfo` per layer — and exposes the aggregates (`getTotalNodalDelay()`, etc.) that the
+formatter and the evidence writer both read.
+
+---
+
+# Object-Oriented Design & Patterns
+
+## Strategy — swappable behaviour behind one interface
+
+The codebase leans on **Strategy** everywhere a behaviour has more than one legitimate
+implementation. Each interface below has its contract reduced to a single method, and callers
+depend only on the interface:
+
+```java
+// src/core/capture/CaptureService.java
+public interface CaptureService extends AutoCloseable {
+    void startCapture(PacketHandler handler, int maxSeconds) throws Exception;
+}
+```
+Implemented by `PcapCaptureService` (live, pcap4j-backed) and `SimulatedCaptureService`
+(deterministic synthetic traffic via `SyntheticPacketFactory`). `PacketAnalyzerApp` chooses
+between them with one `if` on `Config.iface()` and otherwise treats both identically — the rest
+of the pipeline (processor, parsers, formatter, writers) never knows which one is running.
+
+```java
+// src/core/parser/LayerParser.java
+public interface LayerParser { void parse(PacketContext ctx); }
+```
+`FrameParser → LinkParser → NetworkParser → TransportParser` are composed as an ordered
+`List<LayerParser>` in `PacketAnalyzerApp` and run in sequence by `PacketProcessor.process()` —
+each parser reads the payload left by the one before it and narrows it further, which is a
+**Chain of Responsibility** laid over the same Strategy interface.
+
+```java
+// src/core/parser/ApplicationParserRegistry.java
+public final class ApplicationParserRegistry {
+    private final List<ApplicationParser> parsers = List.of(new HttpParser(), new TlsParser(), new DnsParser());
+    public void parse(PacketContext ctx, TransportInfo t) {
+        for (ApplicationParser parser : parsers) {
+            if (parser.canParse(ctx, t)) { /* dispatch, stop at first match */ }
         }
-    }}
+        // falls back to an explicit "UNKNOWN" application layer
+    }
+}
+```
+This is the same chain idea at the application layer, each `ApplicationParser` (`HttpParser`,
+`TlsParser`, `DnsParser`) deciding for itself whether it recognizes the transport-layer payload
+via `canParse(...)`, so adding a new protocol means adding one class, not editing a dispatcher.
 
-'' 2 Structured Concurrency Execution
-The StructuredBatchExecutor component ensures controlled concurrency, using lightweight threads and batch task scopes:
-public static final class StructuredBatchExecutor {
-private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+`PacketFormatter` (→ `TabRowPacketFormatter`), `OutputWriter` (→ `ConsoleOutputAccumulator`,
+`FileOutputWriter`) and `SecurityDetector` (→ `PortScanDetector`, `SuspiciousTrafficDetector`)
+follow the same shape: one narrow interface, interchangeable implementations, and a composing
+class (`PacketProcessor`, `SecurityScanPresenter`) that depends only on the interface.
 
-    public <T> Future<T> submitBatchTask(Callable<T> task) {
-        return executor.submit(task);
-    }}
+## Factory + Adapter — the LLM provider boundary
 
-'' 3 Delay Analysis and Output
-Each packet’s delay is represented through a DelayInfo record:
-    
-    public  record DelayInfo(
-    double processingDelay,
-    double transmissionDelay,
-    double propagationDelay,
-    double queuingDelay
-    ) { }
-    
-These delays are calculated based on packet size, link speed, and simulated propagation parameters. Output is logged in both console and file form for verification and reproducibility.
+```java
+// src/core/llm/LlmClientFactory.java
+public static LlmClient create(LlmConfig config) {
+    return switch (config.provider()) {
+        case GROQ, OPENAI, OPENROUTER, OPENAI_COMPATIBLE -> new OpenAiCompatibleLlmClient(config);
+        case ANTHROPIC -> new AnthropicLlmClient(config);
+        case GEMINI -> new GeminiLlmClient(config);
+    };
+}
+```
+`LlmClientFactory.fromEnvironment()` is the single construction point for every real LLM call in
+the system (`NlQueryService`, `GroundedAnswerService`, the UI settings dialog); nothing
+constructs a provider client directly. Each concrete client is an **Adapter**: it translates the
+common `LlmRequest`/`LlmResponse` shape to a specific vendor's HTTP/JSON wire format, so the
+pipelines that consume `LlmClient` are provider-agnostic. Tests substitute a `ScriptedLlmClient`
+or a local `StubHttpServer`, never the network — the same seam that lets production swap
+providers lets tests swap in determinism.
+
+## Pipeline / Facade — orchestrating multi-step LLM workflows
+
+```java
+// src/core/llm/query/NlQueryService.java
+// One call: natural-language question + role -> validated, executed, read-only result.
+public NlQueryOutcome ask(String question, Role role, String captureId) { ... }
+```
+`NlQueryService` is a **Facade** over `QueryCompiler`, `QueryValidator` and `ReadOnlyExecutor`:
+the LLM's raw text output is compiled into a `QuerySpec`, validated against an `AccessPolicy`
+(e.g. a `VIEWER` role is denied payload-derived fields such as `info` and `app.*`, an `ANALYST`
+is not), and only then executed read-only against the SQLite evidence store. A rejected or
+invalid plan never reaches the database.
+
+```java
+// src/core/llm/grounding/GroundedAnswerService.java
+// One call: question -> evidence (via the query-accuracy pipeline) -> explanation
+// under a chosen condition -> verified claims.
+public ExplanationOutcome explain(String question, Role role, String captureId, Condition condition) { ... }
+```
+`GroundedAnswerService` composes `NlQueryService` (to get evidence), `PromptBuilder` (to build a
+prompt grounded in that evidence, under one of three experimental conditions A/B/C used by the
+evaluation harness) and `ClaimVerifier` (to check each sentence the LLM produced against the
+evidence bundle and label it supported/unsupported) before returning an `ExplanationOutcome`.
+The LLM is never trusted on its own; its output is treated as a hypothesis to verify, not a fact.
+
+## Repository — the evidence and alert stores
+
+`SqliteEvidenceStore` and `SqliteAlertStore` are DAO-style repositories: they own all SQL and
+JDBC resource handling for packet evidence and security alerts respectively, and hand back
+domain records (`PacketEvidence`, `SecurityAlert`) to callers that never see a `ResultSet`.
+`TabRowLogImporter` is the bridge that turns a text log back into the same `PacketEvidence` rows,
+so the evidence store can be populated from a log file as well as from a live run.
+
+## Model–View–Presenter — the JavaFX viewer
+
+`src/ui-fx` keeps all decision logic in `presenter/` (plain Java, unit-tested, held to a 90%
+JaCoCo line-coverage gate) and leaves `PacketLogViewer` and `view/` as thin JavaFX wiring:
+
+- `LogPresenter` loads a log file through `LogFileService`, runs it through several
+  `LogProcessor<T>` strategies (`SummaryLogProcessor`, `DetailLogProcessor`, `DelayLogProcessor`,
+  `TableLogProcessor`) in parallel-by-concern, and returns one `LogData` bundle the view renders.
+- `SecurityScanPresenter` drives the security-detection view the same way, over the same
+  evidence rows the core's `SecurityDetector`s consume.
+- `UserMessages` is the single source of user-facing text (errors, progress, confirmations), so
+  the view never shows a raw exception message or a stack trace.
+
+This separation is what makes `mvn verify`'s 90%-coverage gate meaningful: the logic worth
+testing is concentrated in presenters that don't need a JavaFX runtime to unit-test.
+
+---
+
+# Concurrency Model
+
+Packet capture and packet processing are decoupled: a single capture thread hands each packet to
+`StructuredBatchExecutor`, which submits it to `Executors.newVirtualThreadPerTaskExecutor()` so
+thousands of lightweight per-packet processing tasks can run concurrently without one
+OS thread per packet. A `Phaser` tracks in-flight tasks so `shutdownAndAwait()` can block until
+every submitted packet has finished processing before the run reports its final count and closes
+the log file — giving the batch a structured, all-or-nothing completion point without hand-rolled
+`CountDownLatch` bookkeeping.
+
+```java
+// src/core/StructuredBatchExecutor.java
+public <T> Future<T> submitBatchTask(Callable<T> task) {
+    phaser.register();
+    Future<T> future = executor.submit(() -> { try { return task.call(); } finally { phaser.arriveAndDeregister(); } });
+    tasks.add(future);
+    return future;
+}
+public void shutdownAndAwait() {
+    phaser.arriveAndAwaitAdvance();
+    executor.shutdown();
+    /* ... bounded awaitTermination, then shutdownNow as a fallback ... */
+}
+```
+
+---
+
+# Security Detection
+
+`SecurityDetector` implementations (`PortScanDetector`, `SuspiciousTrafficDetector`) run over the
+same `List<PacketEvidence>` the query layer reads, each with its own, independently tunable
+thresholds (e.g. `PortScanDetector`'s distinct-port/distinct-host counts over a sliding time
+window), and emit `SecurityAlert`s that are persisted via `SqliteAlertStore` and surfaced in the
+UI by `SecurityScanPresenter`. Because detectors only depend on `PacketEvidence`, a new detector
+needs no change to capture, parsing or storage.
 
 ---
 
 # Technologies Used
 
-1. Language: Java 21+ / 22
-2. Libraries: pcap4j (for live packet capture)
-3. Concurrency: Virtual Threads, Structured Concurrency (ExecutorService, Phaser)
-4. Utilities: Java Streams, Atomic Variables, File I/O
-5. Patterns Applied: Template Method, Modular Composition, Record-based Domain Modeling
-6. Environment: IntelliJ IDEA, Java SDK 22
+1. **Language**: Java 21 (compiled with Temurin JDK 25 via `<release>21</release>`).
+2. **Capture**: pcap4j (`pcap4j-core`, `pcap4j-packetfactory-static`).
+3. **Concurrency**: `Executors.newVirtualThreadPerTaskExecutor()`, `Phaser`-coordinated structured
+   batch completion, `AtomicLong` counters.
+4. **Persistence**: SQLite (`org.xerial:sqlite-jdbc`) for the evidence and alert stores.
+5. **LLM layer**: Jackson (`jackson-databind`) for JSON; a provider-agnostic `LlmClient`
+   abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs.
+6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
+   `view/`, `model/`, `processor/`, `service/`).
+7. **Testing**: JUnit 5 across both projects (37 core test classes, 12 UI-fx presenter test
+   classes); JaCoCo enforces 90% line coverage per package in `ui-fx`.
+8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,
+   Repository, Model–View–Presenter, record-based immutable domain modeling.
 
 ---
 
-# System Design Overview
+# SOLID Principles in Practice
 
-The analyzer follows modular OOP design guided by SOLID principles. Each component serves a single purpose—packet capture, parsing, delay analysis, and logging. While some classical patterns (e.g., Factory, Strategy) are conceptually applied, the design emphasizes structured modularity and modern concurrency models.
+| Principle | Where it shows up |
+|---|---|
+| **S**ingle Responsibility | Capture, parsing, delay math, formatting, writing and persistence are each one interface/class; `PacketProcessor` only orchestrates them. |
+| **O**pen/Closed | New protocols (`ApplicationParser`), capture sources (`CaptureService`), LLM providers (`LlmClient`), or detectors (`SecurityDetector`) are added as new classes, not by editing existing dispatch logic. |
+| **L**iskov Substitution | `PcapCaptureService` and `SimulatedCaptureService` are fully interchangeable behind `CaptureService`; likewise any `LlmClient` adapter behind the pipelines that consume it. |
+| **I**nterface Segregation | Interfaces are one-method contracts (`LayerParser.parse`, `OutputWriter.writeRows`, `SecurityDetector.detect`) — no fat interfaces forcing unused methods on implementers. |
+| **D**ependency Inversion | `PacketProcessor`, `NlQueryService` and `GroundedAnswerService` depend on interfaces/constructor-injected collaborators, never on concrete provider or capture classes; `LlmClientFactory` is the one place concretions are chosen. |
 
 ---
 
 # Architecture & Directory Structure
-The project has been refactored for clarity and modularity (replacing the old `netpacksys` package structure):
 
-*   **`src/core/`**: Core analyzer logic (Package: `core`).
-*   **`src/tests/`**: Unit tests for the core analyzer (Package: `core`).
-*   **`src/ui-fx/`**: JavaFX Log Viewer module (Packages: `model`, `processor`, `presenter`, `service`; `view` is planned in T13).
+- **`src/core/`** — capture (`capture/`), parsing (`parser/`), delay/output (`formatter/`,
+  `output/`), evidence persistence (`evidence/`), security detection (`security/`), the LLM
+  query/grounding layer (`llm/`, `llm/query/`, `llm/grounding/`), evaluation harnesses (`eval/`),
+  and the CLI entry point (`PacketAnalyzer`, `PacketAnalyzerApp`).
+- **`src/tests/`** — JUnit 5 tests for the above, package-mirrored.
+- **`src/ui-fx/`** — JavaFX log viewer: `model/`, `processor/`, `presenter/`, `service/`, plus
+  `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow` and a `tests/presenter/` suite.
+- **`specs/`** — one Markdown spec per LLM-layer task (`T00`…`T14`), each with a Status and
+  Handoff section, indexed in `specs/README.md`; the LLM layer and UI work are built task-by-task
+  against these specs rather than in one pass.
+
+---
 
 # User Manual
 
-See [docs/USER_MANUAL.md](docs/USER_MANUAL.md) for every current and planned feature. The viewer also shows it: click **User Manual** in the toolbar or press F1.
+See [docs/USER_MANUAL.md](docs/USER_MANUAL.md) for every current and planned feature. The viewer
+also shows it: click **User Manual** in the toolbar or press F1.
+
+---
 
 # Building & Testing
 
 ## Core module
-1) Ensure JDK 21+ is available.
-2) Run tests:
 ```bash
-mvn clean test
-```
-3) Package and Run:
-```bash
+mvn -q test                       # all core tests
+mvn -q test -Dtest=ConfigTest     # a single test class
+mvn -q install -DskipTests        # install core so ui-fx can depend on it
 mvn package
 java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
 ```
 
-## JavaFX Viewer (UI)
-The UI module allows for interactive packet capture and analysis.
-
-### Running with Administrator Privileges (Required for Live Capture)
+## JavaFX viewer (ui-fx)
 ```powershell
 cd src/ui-fx
-.\run_admin.ps1
+mvn -q test          # presenter unit tests
+mvn verify           # also enforces the 90% JaCoCo line-coverage gate
+mvn javafx:run        # run the viewer (Simulation Mode without elevation)
+.\run_admin.ps1       # run elevated, for live capture (Admin + Npcap required)
 ```
-*This script will request elevation via UAC.*
+Live capture needs Administrator privileges and Npcap; use interface `sim` / "Simulation Mode"
+otherwise.
 
-### Running via Maven (Simulation Mode only)
-```powershell
-cd src/ui-fx
-mvn clean javafx:run
-```
 ### Planned UI work
-The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics, demo scenarios) is in specs T13b, T13, T13c and T13d.
-See [src/ui-fx/README.md](src/ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a summary and its current known limitations.
+The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics views, demo
+scenarios, animated evidence replay) is tracked in specs `T13`–`T13g`; the LLM query-accuracy and
+grounded-answer evaluation work is tracked in `T08`–`T12`. See
+[specs/README.md](specs/README.md) for the full, current task index and status, and
+[src/ui-fx/README.md](src/ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
+summary and known limitations.
