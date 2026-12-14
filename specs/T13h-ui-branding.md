@@ -118,6 +118,10 @@ and a title-bar/taskbar icon built from that same pulse motif (the old `nps_icon
   re-queried (On). (3) Title bar (16px), taskbar button and Alt-Tab thumbnail all show the redrawn cyan pulse on
   the dark badge — crisp at 4–8× zoom, no letter fragments, not the old artwork. (4) Accent: `New Capture` and the
   selected row read cyan-teal, not blue. All Done-when boxes checked → Status DONE.
-- Follow-up observation (not in scope, not fixed): the selected row's cell text stays dark (protocol-tint text
-  colour) on the deep-teal `-fx-accent` selection bar, so it's low-contrast; the Contract's ~5.5:1 assumes white
-  text. Worth a small task to force `-fx-text-fill: white` on `:selected` rows if the user agrees.
+- 2026-12-15 (follow-up fix, user-requested): selected packet rows showed dark text on the deep-teal bar whenever
+  the table lacked focus (e.g. on launch). Cause: the `.table-row-cell:selected.proto-*` rule always paints
+  `-fx-selection-bar`, but Modena's text ladder keys off the `-fx-background` lookup, which it sets to the
+  light-grey `-fx-selection-bar-non-focused` when unfocused. Fix in `app.css` only: that rule now also sets
+  `-fx-background: -fx-selection-bar`, plus `-fx-text-fill: white` on its `.table-cell`s. Verified live
+  (`javafx:run`, screenshots): white text on teal both unfocused-on-launch and after clicking a row. CSS-only,
+  no testable logic; `ui-fx` compiles clean.
