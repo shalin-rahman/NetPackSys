@@ -1,5 +1,5 @@
 # T15 — HTTP `Host` header capture
-Status: TODO | Depends: T00 | RQ: 1,2 | Size: S
+Status: IN_PROGRESS | Depends: T00 | RQ: 1,2 | Size: S
 
 ## Goal
 Capture the `Host` header from plain-HTTP requests so a visited site can be identified for HTTP
@@ -52,11 +52,11 @@ A separate code review flagged the same gap on 2026-12-14 (Medium), and it was c
    before for a request/response pair (guards against regressing the parser while adding `Host`).
 
 ## Done when
-- [ ] `mvn -q test -Dtest=HttpParserTest` green
-- [ ] `mvn -q test` green (compare to this session's baseline: root 178)
+- [x] `mvn -q test -Dtest=HttpParserTest` green
+- [x] `mvn -q test` green (compare to this session's baseline: root 178)
 - [ ] Manual: `mvn javafx:run`, load or capture a log with plain-HTTP traffic containing a `Host:` header,
       confirm the Packets tab / Ask panel shows `app.Host` for those rows (needs a display — leave to the user)
-- [ ] Confirm (by reading, not modifying) that ui-fx's `TableLogProcessor` already parses `app_fields`
+- [x] Confirm (by reading, not modifying) that ui-fx's `TableLogProcessor` already parses `app_fields`
       generically and needs no change for the new `Host` key; if it does need a change, stop and write that
       as part of this task's Scope instead of a silent extra edit.
 
@@ -69,4 +69,10 @@ A separate code review flagged the same gap on 2026-12-14 (Medium), and it was c
 - `specs/T07b-query-prompt-intent-clarity.md`'s Handoff (2026-12-14 entry) — this task's origin
 
 ## Handoff
-(filled at close)
+- 2026-12-16: `HttpParser` adds `Host` (requests only, case-insensitive, trimmed, header block only: stops at the first
+  blank line, so a body line cannot match). New `HttpParserTest` 5/5: the spec's cases 1:1, and #4 also checks a lowercase
+  `hOsT:` and bare-LF line ends. Root `mvn test` 229/229 (178 was stale; other tasks have added tests since).
+- `TableLogProcessor` needs no change: it keeps the whole raw block (so `Host=` shows in row details) and only picks
+  `FirstLine`/`SNI`/`Query`/`Info` for the Info column. HTTP rows keep `FirstLine` as Info, as before.
+- Left: the manual `javafx:run` check (user). Follow-up, not required: mention `app.Host` next to `SNI`/`Query` in
+  `QueryPrompt`'s visited-domain guidance (T07b). Status IN_PROGRESS until the manual check is done.

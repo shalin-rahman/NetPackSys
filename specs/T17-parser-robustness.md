@@ -1,5 +1,5 @@
 # T17 — Parser robustness: non-TCP/UDP transport, TCP data offset, VLAN-tagged IPv4
-Status: TODO | Depends: T00 | RQ: 1,2 | Size: M
+Status: IN_PROGRESS | Depends: T00 | RQ: 1,2 | Size: M
 
 ## Goal
 ICMP and other non-TCP/UDP packets, TCP segments with options, and 802.1Q-tagged IPv4 frames are parsed and
@@ -60,8 +60,8 @@ virtual-thread task and no one reads the `Future`.
    produces NETWORK `SrcIP`/`DstIP` and TRANSPORT ports in the output rows.
 
 ## Done when
-- [ ] `bash tools/mvn.sh -q test -Dtest='TransportParserTest,LinkParserTest'` green
-- [ ] `bash tools/mvn.sh -q test` green (no drop from the previous Handoff's root total)
+- [x] `bash tools/mvn.sh -q test -Dtest='TransportParserTest,LinkParserTest'` green
+- [x] `bash tools/mvn.sh -q test` green (no drop from the previous Handoff's root total)
 - [ ] Manual (needs Admin + Npcap; leave to the user): a live capture with `ping` running and the `ICMP` filter
       writes ICMP rows
 
@@ -73,4 +73,10 @@ virtual-thread task and no one reads the `Future`.
 - `specs/_context/log-format.md`
 
 ## Handoff
-(filled at close)
+**2026-12-16** — Code + tests done; only the manual live-ICMP check is left (user, Admin + Npcap).
+- `TransportParserTest` 6 + `LinkParserTest` 3 green; full root suite 238/238 green (includes T15's uncommitted HttpParserTest). Only the expected sqlite warnings.
+- Non-TCP/UDP: `TransportParser` returns right after reading `Proto`, with no TRANSPORT layer and no TRANSPORT `DelayInfo`. DELAY_SUMMARY then sums only the layers that exist, the same as the existing `raw.length < 8` early return.
+- Malformed TCP offset (<20 or >len): `headerLen = raw.length`, so `PayloadLen=0` and the next-layer payload is empty; ports, Proto and flags are still emitted.
+- `LinkParser`: one `ipOffset` (14 or 18). LINK is now added before VLAN, matching `_context/log-format.md` (FRAME, LINK, [VLAN], …); before this it was VLAN, LINK. Both carry the same IP payload.
+- Extra test beyond the spec: data offset < 20 (0x10) → malformed.
+- Next: user runs `ping` with a live capture and the `ICMP` filter, then flips T17 to DONE.

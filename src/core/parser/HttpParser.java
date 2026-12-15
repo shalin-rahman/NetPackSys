@@ -41,6 +41,10 @@ public final class HttpParser implements ApplicationParser {
                             m.put("Method", parts[0]);
                             m.put("Path", parts[1]);
                         }
+                        String host = hostHeader(payload);
+                        if (host != null) {
+                            m.put("Host", host);
+                        }
                     }
                 }
             }
@@ -70,6 +74,18 @@ public final class HttpParser implements ApplicationParser {
         m.put("TotalDelay", String.format("%.6f ms", delayInfo.totalDelay()));
 
         return m;
+    }
+
+    /** Trimmed value of the first {@code Host:} header (case-insensitive) before the blank line ending the headers, else null. */
+    private static String hostHeader(String payload) {
+        return payload.lines()
+                .skip(1)
+                .takeWhile(line -> !line.isBlank())
+                .filter(line -> line.regionMatches(true, 0, "Host:", 0, 5))
+                .map(line -> line.substring(5).trim())
+                .filter(value -> !value.isEmpty())
+                .findFirst()
+                .orElse(null);
     }
 }
 

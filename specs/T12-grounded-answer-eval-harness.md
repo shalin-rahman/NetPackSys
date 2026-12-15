@@ -387,3 +387,9 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   `fallback.*`, so every row stays `openai/gpt-oss-120b`. (3) Restart VS Code so the vars are visible. Then this session:
   smoke run `-Dexec.args=". 1 4"` (expect `LLM: ... switching to ...` on stderr as keys run out), then the full `". 1"`,
   then annotation.
+- 2026-12-15 (session start): checklist not met yet. Only `NPS_LLM_API_KEY` exists at User scope (`GROQ_API_KEY_2..5`
+  unset). User chose to add keys first. Done this session: local `llm.properties` now has
+  `api_key_env=NPS_LLM_API_KEY,GROQ_API_KEY_2,GROQ_API_KEY_3,GROQ_API_KEY_4`, with no `fallback.*` (single model).
+  Unset vars are skipped. **Waiting on the user** to set `GROQ_API_KEY_2..4` (User scope) and restart VS Code. Then:
+  smoke `". 1 4"`, full `". 1"` (with `NPS_LLM_REASONING_EFFORT=low` for the process, as before), regenerate and annotate.
+  No code changed. Status stays IN_PROGRESS.

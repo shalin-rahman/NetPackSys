@@ -63,22 +63,22 @@ public final class LinkParser implements LayerParser {
         m.put("LinkRate", String.format("%.0f Mbps", linkRate / 1_000_000));
         m.put("Distance", String.format("%.1f m", distance));
 
+        int ipOffset = 14;
+        Map<String, String> vlan = null;
         if (etherType == 0x8100 || etherType == 0x88a8) {
             if (raw.length < 18) return;
             etherType = ((raw[16] & 0xFF) << 8) | (raw[17] & 0xFF);
+            ipOffset = 18;
 
-            Map<String, String> vlan = new LinkedHashMap<>();
+            vlan = new LinkedHashMap<>();
             vlan.put("VLANID", String.valueOf(((raw[14] & 0x0F) << 8) | (raw[15] & 0xFF)));
             vlan.put("EtherType", String.format("0x%04x", etherType));
-
-            ctx.addLayer("VLAN", vlan, Arrays.copyOfRange(raw, 18, raw.length));
-            raw = Arrays.copyOfRange(raw, 18, raw.length);
         }
 
-        if (etherType == 0x0800) {
-            ctx.addLayer("LINK", m, Arrays.copyOfRange(raw, 14, raw.length));
-        } else {
-            ctx.addLayer("LINK", m, new byte[0]);
+        byte[] ipPayload = etherType == 0x0800 ? Arrays.copyOfRange(raw, ipOffset, raw.length) : new byte[0];
+        ctx.addLayer("LINK", m, ipPayload);
+        if (vlan != null) {
+            ctx.addLayer("VLAN", vlan, ipPayload);
         }
     }
 

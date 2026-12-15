@@ -29,6 +29,7 @@ public final class TransportParser implements LayerParser {
         if (network == null) return;
 
         int proto = Integer.parseInt(network.get("Proto"));
+        if (proto != 6 && proto != 17) return; // e.g. ICMP: no TRANSPORT layer and no TRANSPORT delay
         byte[] raw = ctx.payload();
         if (raw.length < 8) return;
 
@@ -41,7 +42,8 @@ public final class TransportParser implements LayerParser {
             int srcPort = ((raw[0] & 0xFF) << 8) | (raw[1] & 0xFF);
             int dstPort = ((raw[2] & 0xFF) << 8) | (raw[3] & 0xFF);
             int flags = raw[13] & 0x3F;
-            headerLen = (raw[12] >> 4) * 4;
+            headerLen = ((raw[12] & 0xFF) >> 4) * 4;
+            if (headerLen < 20 || headerLen > raw.length) headerLen = raw.length; // malformed: no payload
             payloadSize = raw.length - headerLen;
 
             m.put("SrcPort", String.valueOf(srcPort));

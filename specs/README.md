@@ -103,10 +103,10 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | IN_PROGRESS |
 | T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | DONE |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
-| T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
+| T15 | HTTP `Host` header capture | T00 | 1,2 | S | IN_PROGRESS |
 | T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | DONE |
 | T16 | Propagate capture failures (core → CLI/UI) | T13b | – | M | IN_PROGRESS |
-| T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | TODO |
+| T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | IN_PROGRESS |
 | T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | DONE |
 | T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | TODO |
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
