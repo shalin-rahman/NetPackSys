@@ -110,3 +110,5 @@ the docs listed under Scope, the T04g Handoff.
   now splits an `api_key_env` list. Before, it said "A,B is not set" and the connection test refused to run.
   Dialog UI unchanged, and it edits only the primary profile.
 - Follow-up: per-row `model` column in the eval run CSVs (T12b/T08d) if a T12 re-run switches model mid-run.
+- 2026-12-15: committed (737f740, docs in b7d79b4). Flip to DONE once the user's key setup in T12's checklist works in the
+  smoke run (switch lines seen on stderr, no "No API key" error).

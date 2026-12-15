@@ -222,6 +222,11 @@ T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every vie
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
 `ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
 
+**Next up (2026-12-15).** By the Next-task rule this is T12: the critical path, IN_PROGRESS, all deps DONE. It waits on the
+user's key setup (T12 Handoff "next-session checklist"), which also closes T04h. User-only checks still open: T19
+`javafx:run` from `ui-fx/`, and `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`). If T12 has to
+wait, the rule picks T06d (VIEWER-role data leak); the review notes above rank T17 first by impact.
+
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```
 src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporter

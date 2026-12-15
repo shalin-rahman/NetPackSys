@@ -381,3 +381,9 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   `llm.properties`. Watch stderr for `LLM: ... switching to ...`. If the switch moves to another *model*, the run is
   mixed-model: the CSV file name shows only the primary model, and there is no per-row model column (T12b/T08d follow-up).
   To keep one model, use extra keys without `fallback.*`.
+- 2026-12-15 (next-session checklist, after T04h/T19 were committed). User first: (1) set extra Groq keys as User-scope env
+  vars (`GROQ_API_KEY_2`, `_3`, ...). Each allows 100 req/day and a full 1-rep run needs >300, so use 4+ keys or split the
+  run across days. (2) In local `llm.properties`, set `api_key_env=GROQ_API_KEY,GROQ_API_KEY_2,...` and **no**
+  `fallback.*`, so every row stays `openai/gpt-oss-120b`. (3) Restart VS Code so the vars are visible. Then this session:
+  smoke run `-Dexec.args=". 1 4"` (expect `LLM: ... switching to ...` on stderr as keys run out), then the full `". 1"`,
+  then annotation.
