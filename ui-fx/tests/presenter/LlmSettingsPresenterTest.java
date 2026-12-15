@@ -144,6 +144,26 @@ class LlmSettingsPresenterTest {
     }
 
     @Test
+    void saveKeepsKeyListAndFallbackProfiles() throws IOException {
+        List<String> fallbacks = List.of("fallback.1.provider=GROQ", "fallback.1.model=llama-3.3-70b-versatile",
+                "fallback.1.api_key_env=GROQ_API_KEY,GROQ_API_KEY_2");
+        Path f = dir.resolve("llm.properties");
+        Files.write(f, List.of("provider=GROQ", "model=openai/gpt-oss-120b",
+                "api_key_env=GROQ_API_KEY,GROQ_API_KEY_2", fallbacks.get(0), fallbacks.get(1), fallbacks.get(2)));
+        LlmSettingsPresenter p = presenter(Map.of("GROQ_API_KEY_2", "k2"));
+        LlmSettings s = p.load(f);
+
+        LlmSettingsPresenter.KeyStatus status = p.keyStatus(s);
+        assertTrue(status.ok());
+        assertEquals("Key found in GROQ_API_KEY_2.", status.message());
+
+        p.save(f, s);
+        List<String> lines = Files.readAllLines(f, StandardCharsets.UTF_8);
+        assertTrue(lines.contains("api_key_env=GROQ_API_KEY,GROQ_API_KEY_2"), lines.toString());
+        assertTrue(lines.containsAll(fallbacks), lines.toString());
+    }
+
+    @Test
     void saveCreatesNewFileWithHeader() throws IOException {
         Path f = dir.resolve("sub/llm.properties");
         presenter(Map.of()).save(f, new LlmSettings(Provider.OPENAI_COMPATIBLE, "llama3.1",

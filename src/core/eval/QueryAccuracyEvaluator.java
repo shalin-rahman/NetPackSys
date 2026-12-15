@@ -209,8 +209,9 @@ public final class QueryAccuracyEvaluator {
                 }
             }
 
-            LlmConfig llmConfig = LlmConfig.load();
-            LlmClient llm = LlmClientFactory.create(llmConfig);
+            List<LlmConfig> llmProfiles = LlmConfig.loadProfiles(); // keys + fallback profiles fail over (T04h)
+            LlmConfig llmConfig = llmProfiles.get(0);
+            LlmClient llm = LlmClientFactory.create(llmProfiles);
             NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
 

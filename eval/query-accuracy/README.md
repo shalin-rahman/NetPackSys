@@ -15,6 +15,15 @@ copy `llm.properties.example` from the repo root, which documents every setting)
 | API key | `NPS_LLM_API_KEY` | the provider's own variable, e.g. `GROQ_API_KEY`, `ANTHROPIC_API_KEY` (optional for `OPENAI_COMPATIBLE`) |
 | url | `NPS_LLM_URL` | the provider's endpoint (required for `OPENAI_COMPATIBLE`) |
 | timeout / attempts / effort | `NPS_LLM_TIMEOUT_SECONDS`, `NPS_LLM_MAX_ATTEMPTS`, `NPS_LLM_REASONING_EFFORT` | 60 s / 5 / provider-specific |
+| more keys | `api_key_env=A,B,C` in `llm.properties` | one var; the listed vars are tried in order, `NPS_LLM_API_KEY` first if set |
+| fallback profiles | `fallback.N.provider/model/api_key_env/...` in `llm.properties` | none; tried by number after the primary's keys |
+
+**Failover and mixed-model runs (T04h).** When the active key gets 429/503/529/401/403 after its own retries, the
+run switches to the next key, then the next fallback profile, and stays there. It writes one
+`LLM: <old> failed with HTTP <n>; switching to <new>` line to stderr (env var names only, never keys). The results$
+file name uses the **primary** model, and rows have no model column. A run that switched profile is therefore a mixed-model run: check
+stderr for the switch line and report those results per model, or re-run them on one model. If you need one
+model only, use extra keys but no `fallback.*` profiles.
 
 ```
 bash tools/mvn.sh compile

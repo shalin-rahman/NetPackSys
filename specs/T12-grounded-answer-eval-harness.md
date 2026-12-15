@@ -1,5 +1,5 @@
 # T12 — Grounded answer evaluation harness + scenario set
-Status: BLOCKED | Depends: T03, T11 | RQ: 2 | Size: M
+Status: IN_PROGRESS | Depends: T03, T11 | RQ: 2 | Size: M
 
 ## Goal
 Produce the grounded answer numbers for conditions A, B, C, plus a sample for manual annotation.
@@ -376,3 +376,8 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
     mid-run, rows from different models get mixed. Record which model answered (T04h's out-of-scope follow-up: a
     `model` column in the run CSV from `LlmResponse.model()`), or report the numbers per model. Annotation (annotator 1 only,
     kappa "not measured") still follows the new run.
+- 2026-12-15: T04h code and docs are done (failover across keys and `fallback.N.*` profiles). **Re-run unblocked**, so
+  Status is back to IN_PROGRESS. It still needs the user's extra key vars (User scope) and the list/profiles in their local
+  `llm.properties`. Watch stderr for `LLM: ... switching to ...`. If the switch moves to another *model*, the run is
+  mixed-model: the CSV file name shows only the primary model, and there is no per-row model column (T12b/T08d follow-up).
+  To keep one model, use extra keys without `fallback.*`.

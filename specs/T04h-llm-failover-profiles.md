@@ -1,5 +1,5 @@
 # T04h — Multiple LLM keys and models with automatic failover
-Status: TODO | Depends: T04g | RQ: 1,2 | Size: M
+Status: IN_PROGRESS | Depends: T04g | RQ: 1,2 | Size: M
 
 ## Goal
 Let the LLM config hold **several API keys** (for the same provider and model) and **several provider/model profiles**.
@@ -12,7 +12,7 @@ That way a long eval run (T08/T12) or a UI session is not limited to one key's d
 - Modify: `src/core/llm/LlmConfig.java` (key lists + fallback profiles), `src/core/llm/LlmClientFactory.java`
 - Create tests: `src/tests/core/llm/FailoverLlmClientTest.java`; extend `src/tests/core/llm/LlmConfigTest.java`
 - ui-fx check only: confirm that saving from "LLM Settings..." (`presenter/LlmSettingsPresenter`, `PropertiesLines`) keeps
-  `api_key_env` lists and `fallback.N.*` lines it does not edit. Add one test in `src/ui-fx/tests/presenter/PropertiesLinesTest.java`
+  `api_key_env` lists and `fallback.N.*` lines it does not edit. Add one test in `ui-fx/tests/presenter/PropertiesLinesTest.java`
   (or `LlmSettingsPresenterTest`). Don't extend the dialog UI; editing profiles in the dialog is a later task if wanted.
 - **Docs (required, same session):** `llm.properties.example`, `specs/_context/toolchain.md` ("LLM providers" section),
   `RUNBOOK.md` §6 "LLM layer configuration", `eval/grounded-answer/README.md` and `eval/query-accuracy/README.md` (config
@@ -81,16 +81,32 @@ That way a long eval run (T08/T12) or a UI session is not limited to one key's d
 ui-fx: 11. Saving settings keeps an `api_key_env` list and `fallback.N.*` lines unchanged.
 
 ## Done when
-- [ ] `bash tools/mvn.sh test -Dtest='FailoverLlmClientTest,LlmConfigTest'` green; `bash tools/mvn.sh test` green; ui-fx
-      `bash tools/mvn.sh -f src/ui-fx/pom.xml verify` green (coverage gate). No new warnings.
-- [ ] All docs listed under Scope updated (`grep -n "fallback\.\|api_key_env" llm.properties.example RUNBOOK.md specs/_context/toolchain.md eval/*/README.md` shows the new keys)
+- [x] `bash tools/mvn.sh test -Dtest='FailoverLlmClientTest,LlmConfigTest'` green; `bash tools/mvn.sh test` green; ui-fx
+      `bash tools/mvn.sh -f ui-fx/pom.xml verify` green (coverage gate). No new warnings.
+- [x] All docs listed under Scope updated (`grep -n "fallback\.\|api_key_env" llm.properties.example RUNBOOK.md specs/_context/toolchain.md eval/*/README.md` shows the new keys)
 - [ ] User has set the extra key env vars at User scope and added the list/profiles to their local `llm.properties` (user-run; never read key values)
-- [ ] T12 Handoff updated: re-run unblocked; T12 status flipped back from BLOCKED to IN_PROGRESS
+- [x] T12 Handoff updated: re-run unblocked; T12 status flipped back from BLOCKED to IN_PROGRESS
 
 ## Context
 `src/core/llm/{LlmConfig,LlmClientFactory,LlmClient,LlmException,LlmResponse,LlmHttp}.java`, `src/tests/core/llm/LlmConfigTest.java`,
-`src/tests/core/llm/ScriptedLlmClient.java`, `src/ui-fx/presenter/{LlmSettingsPresenter,PropertiesLines}.java` (grep first),
+`src/tests/core/llm/ScriptedLlmClient.java`, `ui-fx/presenter/{LlmSettingsPresenter,PropertiesLines}.java` (grep first),
 the docs listed under Scope, the T04g Handoff.
 
 ## Handoff
-(filled at close)
+- 2026-12-15: Code and docs done; Status **IN_PROGRESS** only for the user-run Done-when item (set extra key vars at User scope
+  and add `api_key_env` lists/`fallback.N.*` to local `llm.properties`; never read key values). Flip it to DONE once that's done.
+- Tests: `FailoverLlmClientTest` 6/6, `LlmConfigTest` 19/19 (+5); root **213/213** (202 + 11); ui-fx `verify` **170/170**
+  (+1), coverage gate met. Only the known sqlite noise.
+- API: `LlmConfig` gains an 8th component, `keyLabel` (the env var name, null when keyless), plus a 7-arg constructor so existing
+  callers and tests are unchanged. It also gains `loadProfiles()`/`resolveProfiles(env, file)` → one config per (profile, key).
+  `resolve()`/`load()` still return the primary's first key and ignore `fallback.*`, so a broken fallback can't break the
+  settings dialog. `LlmClientFactory.create(List<LlmConfig>)` returns the plain client for one config, else a
+  `FailoverLlmClient` (labels `PROVIDER/model [VAR]`). `fromEnvironment()` uses it.
+- Decisions: a fallback without `provider` defaults to GROQ, like the primary. A malformed fallback (unknown provider, missing
+  model/url, bad number) → `IllegalStateException("Invalid fallback.N.* ...")`. Key values are de-duplicated within one
+  profile only. The stderr notice goes through a package-private `Consumer<String>` seam, so tests print nothing.
+- Deviations (out of Scope, both needed): (1) `QueryAccuracyEvaluator`/`GroundedAnswerEvaluator` `main` now use
+  `loadProfiles()` + `create(List)`; without this the T08/T12 runs would never fail over. (2) ui-fx `LlmSettingsPresenter.keyStatus`
+  now splits an `api_key_env` list. Before, it said "A,B is not set" and the connection test refused to run.
+  Dialog UI unchanged, and it edits only the primary profile.
+- Follow-up: per-row `model` column in the eval run CSVs (T12b/T08d) if a T12 re-run switches model mid-run.

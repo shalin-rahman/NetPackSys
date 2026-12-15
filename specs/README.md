@@ -93,7 +93,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
-| T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | BLOCKED |
+| T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | DONE |
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
@@ -112,7 +112,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
-| T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | TODO |
+| T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | IN_PROGRESS |
 

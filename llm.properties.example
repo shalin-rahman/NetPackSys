@@ -24,7 +24,9 @@ model=qwen/qwen3.8-27b
 # Env var holding the key. Default: NPS_LLM_API_KEY, then the provider's standard variable
 # (GROQ_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY).
 # OPENAI_COMPATIBLE may run without a key.
-#api_key_env=GROQ_API_KEY
+# May list several vars, tried in order (unset ones skipped); the next key is used when one is rate-limited
+# (429), overloaded (503/529) or rejected (401/403):
+#api_key_env=GROQ_API_KEY,GROQ_API_KEY_2
 
 # Per-request timeout in seconds (default 60).
 #timeout_seconds=60
@@ -35,3 +37,14 @@ model=qwen/qwen3.8-27b
 # low | medium | high | none. Sent as reasoning_effort (OpenAI-compatible) or output_config.effort
 # (Anthropic); ignored by Gemini. Default: low for Groq openai/gpt-oss-* models, otherwise not sent.
 #reasoning_effort=low
+
+# Fallback profiles, tried by number (gaps allowed) after every key above has failed. Each may set provider, model
+# (required), api_key_env, url, reasoning_effort, timeout_seconds, max_attempts. Anything missing uses that
+# provider's defaults, and NPS_LLM_* env vars do not apply. A profile with no set key var is skipped.
+# A switch is logged to stderr and lasts for the rest of the run. Eval CSVs name the primary model only.
+#fallback.1.provider=GROQ
+#fallback.1.model=llama-3.3-70b-versatile
+#fallback.1.api_key_env=GROQ_API_KEY,GROQ_API_KEY_2
+#fallback.2.provider=GEMINI
+#fallback.2.model=gemini-2.5-flash
+#fallback.2.api_key_env=GEMINI_API_KEY

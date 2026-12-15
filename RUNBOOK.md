@@ -111,6 +111,13 @@ provider client directly in new code.
    (it must exist), else `./llm.properties`, else `../llm.properties` (the repo root, when running from
    `ui-fx`), else `./llm.properties` (absent, so defaults and env vars only). A save in the dialog takes
    effect on the viewer's next Ask, with no restart.
+   **Several keys / fallback models (T04h).** `api_key_env` may be a comma-separated list
+   (`api_key_env=GROQ_API_KEY,GROQ_API_KEY_2`), tried in order after `NPS_LLM_API_KEY`. Numbered `fallback.N.*`
+   entries (`provider`, `model`, `api_key_env`, optional `url`/`reasoning_effort`/`timeout_seconds`/`max_attempts`)
+   add further profiles, tried by number once the primary's keys are used up. Each uses its own provider's
+   defaults. When a key gets 429/503/529/401/403 even after its retries, calls switch to the next key or profile
+   for the rest of the process and log one `LLM: ... switching to ...` line to stderr (env var names only). The
+   settings dialog edits only the primary profile. It keeps a key list and the `fallback.*` lines when it saves.
 5. Unit tests never call a real LLM or the network — they use `ScriptedLlmClient` or a local
    `StubHttpServer`. A real call only happens when you explicitly run the app, a settings-dialog
    connection test, or an evaluation harness's `main()` by hand.

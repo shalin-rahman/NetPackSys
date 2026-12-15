@@ -56,3 +56,12 @@ Keys only ever come from env vars (`NPS_LLM_API_KEY` or the provider's own varia
 Retries: `max_attempts` (default 5) on 429/503/529, honoring `Retry-After`. Free-tier Groq hits 429s on full
 eval runs; use `NPS_LLM_MAX_ATTEMPTS=10` and/or a `caseLimit`. Unit tests never touch the network
 (`ScriptedLlmClient`, `StubHttpServer`).
+
+Multiple keys and fallback profiles (T04h): `api_key_env=GROQ_API_KEY,GROQ_API_KEY_2` lists key vars, tried in
+order after `NPS_LLM_API_KEY`. Unset vars are skipped and a repeated key value is used once. Numbered
+`fallback.N.provider|model|api_key_env|url|reasoning_effort|timeout_seconds|max_attempts` entries add profiles,
+ordered by N. Each uses its own provider's defaults, and `NPS_LLM_*` vars do not apply to it. A fallback with no
+set key var is skipped. `LlmConfig.loadProfiles()` expands all of this to one config per (profile, key).
+`LlmClientFactory.fromEnvironment()`/`create(List)` wraps more than one config in `FailoverLlmClient`. That client
+moves on after a 429/503/529/401/403 that is still failing once the inner retries are used up, never goes back, and
+prints one `LLM: ... switching to ...` line to stderr.

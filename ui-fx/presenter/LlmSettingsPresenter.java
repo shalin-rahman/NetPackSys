@@ -229,8 +229,12 @@ public final class LlmSettingsPresenter {
                     + (keyVar == null ? "the provider's variable" : keyVar)
                     + ". Make sure it holds a " + providerLabel(s.provider()) + " key, or remove it.");
         }
-        if (keyVar != null && isSet(keyVar)) {
-            return new KeyStatus(true, "Key found in " + keyVar + ".");
+        if (keyVar != null) {
+            for (String name : keyVar.split(",")) { // a list of vars, tried in order (T04h)
+                if (isSet(name.trim())) {
+                    return new KeyStatus(true, "Key found in " + name.trim() + ".");
+                }
+            }
         }
         if (s.provider() == Provider.OPENAI_COMPATIBLE) {
             return new KeyStatus(true, "No key set. That is fine for most local servers.");

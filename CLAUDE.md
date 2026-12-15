@@ -61,6 +61,7 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - Real LLM calls go through `LlmClientFactory.fromEnvironment()`; never construct a provider client directly.
   Provider/model/key/url/timeout/retries/effort come from `NPS_LLM_*` env vars over an optional git-ignored
   `llm.properties` (template: `llm.properties.example`). Default provider is Groq. Keys never go in files.
+  `api_key_env` may list several key vars and `fallback.N.*` adds profiles; `FailoverLlmClient` switches on 429/503/529/401/403 (T04h).
   Unit tests use `ScriptedLlmClient` or a local `StubHttpServer`, never the network.
 
 # Compact instructions
