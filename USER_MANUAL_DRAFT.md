@@ -164,6 +164,13 @@ viewer; a question already being answered finishes with the old settings. *(T13i
 this is checked in a running app.)* An API key is never shown or written back into the file by this
 dialog; only the name of the environment variable holding it is saved.
 
+**Several API keys and backup models.** A free API key has a daily request limit. To keep working after that limit
+is reached, list several environment variables in `llm.properties`, e.g. `api_key_env=GROQ_API_KEY,GROQ_API_KEY_2`.
+You can also add backup models as `fallback.1.provider`, `fallback.1.model`, `fallback.1.api_key_env`, and so on
+(see `llm.properties.example`). When a key runs out or is refused, the viewer moves on to the next key, then to the
+next backup model, and keeps using it until you restart. The dialog edits only the main model; it keeps your key list
+and backup models when it saves, and the key status shows the first listed variable that is set.
+
 ## Exporting Data
 
 - **File → Export packets (CSV)…** exports the currently filtered/visible packet table.

@@ -150,6 +150,11 @@ pipelines that consume `LlmClient` are provider-agnostic. Tests substitute a `Sc
 or a local `StubHttpServer`, never the network — the same seam that lets production swap
 providers lets tests swap in determinism.
 
+When `llm.properties` lists several API keys (`api_key_env=A,B`) or `fallback.N.*` profiles, `fromEnvironment()`
+wraps one client per (profile, key) in a `FailoverLlmClient` (a **Decorator** over the same `LlmClient` interface).
+When the active key or model is rate-limited, overloaded or rejected, the next call goes to the next key or profile,
+and it stays there. Callers can't tell the difference (T04h).
+
 ## Pipeline / Facade — orchestrating multi-step LLM workflows
 
 ```java
@@ -251,7 +256,7 @@ needs no change to capture, parsing or storage.
    batch completion, `AtomicLong` counters.
 4. **Persistence**: SQLite (`org.xerial:sqlite-jdbc`) for the evidence and alert stores.
 5. **LLM layer**: Jackson (`jackson-databind`) for JSON; a provider-agnostic `LlmClient`
-   abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs.
+   abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
 6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
 7. **Testing**: JUnit 5 across both projects (37 core test classes, 12 UI-fx presenter test
@@ -282,7 +287,7 @@ needs no change to capture, parsing or storage.
 - **`src/tests/`** — JUnit 5 tests for the above, package-mirrored.
 - **`ui-fx/`** — JavaFX log viewer: `model/`, `processor/`, `presenter/`, `service/`, plus
   `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow` and a `tests/presenter/` suite.
-- **`specs/`** — one Markdown spec per LLM-layer task (`T00`…`T14`), each with a Status and
+- **`specs/`** — one Markdown spec per task (`T00`…`T19`), each with a Status and
   Handoff section, indexed in `specs/README.md`; the LLM layer and UI work are built task-by-task
   against these specs rather than in one pass.
 

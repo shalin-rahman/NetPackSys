@@ -45,8 +45,8 @@ There is no wrapper script for these; use Maven's exec plugin (resolves the runt
 | Entry point | Args (all optional) | Notes |
 |---|---|---|
 | `core.PacketAnalyzer` | – (interactive console) | Live capture needs Admin + Npcap; picks simulation mode (`sim`) otherwise |
-| `core.eval.QueryAccuracyEvaluator` | `[repoRoot=.]` | Real LLM calls (see `llm.properties.example`) |
-| `core.eval.GroundedAnswerEvaluator` | `[repoRoot=.] [repeats=3] [caseLimit]` | Real LLM calls; `caseLimit` for a cheap smoke run |
+| `core.eval.QueryAccuracyEvaluator` | `[repoRoot=.]` | Real LLM calls (see `llm.properties.example`); fails over across listed keys/`fallback.N.*` profiles, logging each switch to stderr |
+| `core.eval.GroundedAnswerEvaluator` | `[repoRoot=.] [repeats=3] [caseLimit]` | Real LLM calls; `caseLimit` for a cheap smoke run; same failover (a model switch makes it a mixed-model run, see `eval/grounded-answer/README.md`) |
 | `core.eval.AnnotationScorer` | `[in=eval/grounded-answer/results/annotation_sample.csv] [out]` | Offline; scores the filled annotation sheet |
 
 ```bash

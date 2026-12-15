@@ -69,7 +69,9 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
     covers at most the first 500 packets. Clicking a target selects its first packet. Loading other data closes the window.
 -   **LLM Settings** (Tools menu; T13e, T13i): edits the same `llm.properties` that the Ask client reads
     (`LlmConfig.locateFile`: `NPS_LLM_CONFIG`, else `./`, else the repo root `../`). A save rebuilds the Ask client,
-    so the next question uses the new settings without a restart.
+    so the next question uses the new settings without a restart. A comma-separated `api_key_env` list and `fallback.N.*`
+    profiles (T04h) survive a save; the key status shows the first set variable in the list. The Ask client fails over
+    across them (`LlmClientFactory.fromEnvironment()`).
 -   **Motion**: a View → Animations toggle (persisted) controls all durations via `ViewFormat.motionMillis`; with it off every
     animation jumps straight to its end state — no information exists only inside an animation.
 

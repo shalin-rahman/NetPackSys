@@ -15,6 +15,7 @@ import java.util.Map;
 public final class TabRowLogImporter {
 
     private static final String BLOCK_END = "----";
+    private static final String NOT_TERMINATED = "Last block not terminated by ---- (log may be truncated)";
 
     public record Result(List<PacketEvidence> rows, int skippedBlocks, List<String> warnings) {}
 
@@ -36,21 +37,13 @@ public final class TabRowLogImporter {
     }
 
     private Result parseLines(String captureId, Iterator<String> lines) {
-        List<PacketEvidence> rows = new ArrayList<>();
-        int skippedBlocks = 0;
-        List<String> warnings = new ArrayList<>();
+        Blocks blocks = new Blocks(captureId);
         Map<String, Map<String, String>> block = new LinkedHashMap<>();
 
         while (lines.hasNext()) {
             String line = lines.next();
             if (BLOCK_END.equals(line)) {
-                PacketEvidence row = buildRow(captureId, block);
-                if (row == null) {
-                    skippedBlocks++;
-                    warnings.add("Skipped block without FRAME.FrameNo");
-                } else {
-                    rows.add(row);
-                }
+                blocks.end(block);
                 block = new LinkedHashMap<>();
                 continue;
             }
@@ -74,7 +67,51 @@ public final class TabRowLogImporter {
             }
         }
 
-        return new Result(rows, skippedBlocks, warnings);
+        // A log cut off mid-capture may lack the final separator (TableLogProcessor reads it the same way).
+        if (!block.isEmpty()) {
+            int before = blocks.rows.size();
+            blocks.end(block);
+            if (blocks.rows.size() > before) {
+                blocks.warnings.add(NOT_TERMINATED);
+            }
+        }
+
+        return new Result(blocks.rows, blocks.skippedBlocks, blocks.warnings);
+    }
+
+    /** Per-parse state: rows so far, skipped blocks, and an older-layout DELAY_SUMMARY waiting for its packet. */
+    private final class Blocks {
+        private final String captureId;
+        private final List<PacketEvidence> rows = new ArrayList<>();
+        private final List<String> warnings = new ArrayList<>();
+        private int skippedBlocks;
+        private Map<String, String> carriedSummary;
+
+        private Blocks(String captureId) {
+            this.captureId = captureId;
+        }
+
+        private void end(Map<String, Map<String, String>> block) {
+            Map<String, String> summary = block.get("DELAY_SUMMARY");
+            if (!block.containsKey("FRAME") && summary != null) {
+                // Older layout: a summary-only block belongs to the packet that follows it.
+                carriedSummary = summary;
+                return;
+            }
+            if (block.containsKey("FRAME")) {
+                if (summary == null && carriedSummary != null) {
+                    block.put("DELAY_SUMMARY", carriedSummary);
+                }
+                carriedSummary = null;
+            }
+            PacketEvidence row = buildRow(captureId, block);
+            if (row == null) {
+                skippedBlocks++;
+                warnings.add("Skipped block without FRAME.FrameNo");
+            } else {
+                rows.add(row);
+            }
+        }
     }
 
     private PacketEvidence buildRow(String captureId, Map<String, Map<String, String>> block) {

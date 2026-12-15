@@ -104,7 +104,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | DONE |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 | T15 | HTTP `Host` header capture | T00 | 1,2 | S | TODO |
-| T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | TODO |
+| T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | DONE |
 | T16 | Propagate capture failures (core → CLI/UI) | T13b | – | M | IN_PROGRESS |
 | T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | TODO |
 | T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | TODO |
@@ -228,7 +228,8 @@ src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporte
 src/core/security/         AlertType, SecurityAlert, SecurityDetector, PortScanDetector,
                            SuspiciousTrafficDetector, SqliteAlertStore
 src/core/llm/              LlmClient, LlmRequest, LlmResponse, ScriptedLlmClient (test),
-                           LlmConfig, LlmClientFactory, OpenAiCompatible/Anthropic/GeminiLlmClient (T04e)
+                           LlmConfig, LlmClientFactory, OpenAiCompatible/Anthropic/GeminiLlmClient (T04e),
+                           FailoverLlmClient (T04h)
 src/core/llm/query/        QuerySpec, QueryIntent, QueryValidator, AccessPolicy, Role,
                            QueryCompiler, ReadOnlyExecutor, NlQueryService
 src/core/llm/grounding/    EvidenceBundle, PromptBuilder, Claim, ClaimVerifier, GroundedAnswerService

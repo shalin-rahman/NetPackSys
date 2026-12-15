@@ -1,5 +1,5 @@
 # T02b — Importer parity with `TableLogProcessor`: final block at EOF, older-layout delay summary
-Status: TODO | Depends: T02 | RQ: 1,2 | Size: S
+Status: DONE | Depends: T02 | RQ: 1,2 | Size: S
 
 ## Goal
 `TabRowLogImporter` turns the last block of a log into evidence even when no `----` follows it, the same
@@ -57,8 +57,8 @@ loses the delay. So every row of an older log has a null `total_delay_ms`, and `
     its own delay (its own summary wins).
 
 ## Done when
-- [ ] `bash tools/mvn.sh -q test -Dtest=TabRowLogImporterTest` green
-- [ ] `bash tools/mvn.sh -q test` green (no drop from the previous Handoff's root total)
+- [x] `bash tools/mvn.sh -q test -Dtest=TabRowLogImporterTest` green
+- [x] `bash tools/mvn.sh -q test` green (no drop from the previous Handoff's root total)
 
 ## Context
 - `src/core/evidence/TabRowLogImporter.java`, `src/tests/core/evidence/TabRowLogImporterTest.java`
@@ -66,4 +66,11 @@ loses the delay. So every row of an older log has a null `total_delay_ms`, and `
 - `specs/_context/log-format.md`
 
 ## Handoff
-(filled at close)
+- 2026-12-15 DONE. `TabRowLogImporterTest` 13/13 (+7, cases 7–13); root **220/220** (213 + 7). No new warnings.
+- Block handling moved into a private inner `Blocks` state holder (rows, warnings, skipped count, carried summary);
+  `parseLines` flushes a non-empty pending block after the loop and adds the "not terminated" warning only if it
+  became a row. Case 13 passed before the change (a block's own summary already won); kept as a regression guard.
+- Matches `TableLogProcessor.endBlock`: a carried summary survives a skipped FRAME-less block and is consumed by the
+  next FRAME block, even one whose FrameNo doesn't parse. An empty block (`----` twice) is still a skipped block
+  with a warning, as before. Unlike the UI, the importer does not trim lines (unchanged; out of scope).
+- IDE shows "not on the classpath" on `TabRowLogImporterTest.java` (IDE state; Maven compiles it). User: "Java: Reload Projects".

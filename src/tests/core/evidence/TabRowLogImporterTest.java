@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -161,5 +162,126 @@ public class TabRowLogImporterTest {
             assertEquals(2, result.rows().size());
             assertEquals(store.count("cap1"), result.rows().size());
         }
+    }
+
+    private static final String NOT_TERMINATED = "Last block not terminated by ---- (log may be truncated)";
+
+    private static List<String> twoBlocksLastUnterminated() {
+        return List.of(
+                "FRAME\tFrameNo=1\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",
+                "NETWORK\tSrcIP=1.1.1.1\tDstIP=2.2.2.2",
+                "TRANSPORT\tSrcPort=1000\tDstPort=80\tProto=TCP",
+                "----",
+                "FRAME\tFrameNo=2\tTimestamp=2024-01-01T00:00:01.000000000Z\tLen=20",
+                "NETWORK\tSrcIP=3.3.3.3\tDstIP=4.4.4.4",
+                "TRANSPORT\tSrcPort=2000\tDstPort=53\tProto=UDP"
+        );
+    }
+
+    @Test
+    public void finalBlockWithoutSeparatorBecomesRowWithWarning() {
+        TabRowLogImporter.Result result = importer.parse("cap1", twoBlocksLastUnterminated());
+
+        assertEquals(2, result.rows().size());
+        PacketEvidence last = result.rows().get(1);
+        assertEquals(2, last.frameNo());
+        assertEquals("3.3.3.3", last.srcIp());
+        assertEquals("4.4.4.4", last.dstIp());
+        assertEquals(2000, last.srcPort());
+        assertEquals(53, last.dstPort());
+        assertTrue(result.warnings().contains(NOT_TERMINATED));
+        assertEquals(0, result.skippedBlocks());
+    }
+
+    @Test
+    public void trailingPartialBlockWithoutFrameIsSkipped() {
+        List<String> lines = List.of(
+                "FRAME\tFrameNo=1\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",
+                "----",
+                "NETWORK\tSrcIP=3.3.3.3\tDstIP=4.4.4.4"
+        );
+
+        TabRowLogImporter.Result result = importer.parse("cap1", lines);
+
+        assertEquals(1, result.rows().size());
+        assertEquals(1, result.skippedBlocks());
+        assertFalse(result.warnings().contains(NOT_TERMINATED));
+    }
+
+    @Test
+    public void blankLinesAfterFinalSeparatorChangeNothing() {
+        List<String> base = List.of(
+                "FRAME\tFrameNo=1\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",
+                "----",
+                "FRAME\tFrameNo=2\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=20",
+                "----"
+        );
+        List<String> withBlanks = new ArrayList<>(base);
+        withBlanks.add("");
+        withBlanks.add("");
+
+        TabRowLogImporter.Result plain = importer.parse("cap1", base);
+        TabRowLogImporter.Result padded = importer.parse("cap1", withBlanks);
+
+        assertEquals(plain.rows(), padded.rows());
+        assertEquals(0, padded.skippedBlocks());
+        assertTrue(padded.warnings().isEmpty());
+    }
+
+    @Test
+    public void importFileKeepsUnterminatedLastBlock(@TempDir Path dir) throws Exception {
+        Path logFile = dir.resolve("packet_analysis_log.txt");
+        Files.write(logFile, twoBlocksLastUnterminated());
+
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            importer.importFile("cap1", logFile, store);
+
+            assertEquals(2, store.count("cap1"));
+        }
+    }
+
+    @Test
+    public void unterminatedLogMatchesUiFrameNumbers() {
+        // Parity: ui-fx TableLogProcessor yields frames [1, 2] for these same lines (core can't depend on ui-fx).
+        List<Long> frames = importer.parse("cap1", twoBlocksLastUnterminated()).rows().stream()
+                .map(PacketEvidence::frameNo).toList();
+
+        assertEquals(List.of(1L, 2L), frames);
+    }
+
+    @Test
+    public void olderLayoutSummaryBlockCarriesToNextPacket() {
+        List<String> lines = List.of(
+                "DELAY_SUMMARY\tTotalNodalDelay=1.5 ms",
+                "----",
+                "FRAME\tFrameNo=7\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",
+                "NETWORK\tSrcIP=1.1.1.1\tDstIP=2.2.2.2",
+                "TRANSPORT\tSrcPort=1000\tDstPort=80\tProto=TCP",
+                "APP\tAppProto=HTTP\tFirstLine=GET / HTTP/1.1",
+                "----"
+        );
+
+        TabRowLogImporter.Result result = importer.parse("cap1", lines);
+
+        assertEquals(1, result.rows().size());
+        assertEquals(1.5, result.rows().get(0).totalDelayMs(), 0.0000001);
+        assertEquals(0, result.skippedBlocks());
+        assertTrue(result.warnings().isEmpty());
+    }
+
+    @Test
+    public void ownDelaySummaryWinsOverCarriedOne() {
+        List<String> lines = List.of(
+                "DELAY_SUMMARY\tTotalNodalDelay=9.0 ms",
+                "----",
+                "FRAME\tFrameNo=1\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",
+                "DELAY_SUMMARY\tTotalNodalDelay=2.5 ms",
+                "----"
+        );
+
+        TabRowLogImporter.Result result = importer.parse("cap1", lines);
+
+        assertEquals(1, result.rows().size());
+        assertEquals(2.5, result.rows().get(0).totalDelayMs(), 0.0000001);
     }
 }

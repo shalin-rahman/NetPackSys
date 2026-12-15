@@ -50,11 +50,11 @@ touches about 77 files and every `src/core` path in the specs; moving ui-fx touc
 3. `LlmSettingsPresenterTest.locateConfigFile*`: the same re-rooting; still equal to `LlmConfig.locateFile`.
 
 ## Done when
-- [ ] No other Claude session is running (`ListAgents`). The T04h work is committed, so the move is its own commit.
+- [x] No other Claude session is running (`ListAgents`). The T04h work is committed, so the move is its own commit.
 - [x] `bash tools/mvn.sh clean test` (root) green 213; `bash tools/mvn.sh -q install -DskipTests`;
       `bash tools/mvn.sh -f ui-fx/pom.xml clean verify` green 170, coverage gate met. No new warnings.
 - [x] `git grep -n "src/ui-fx"` shows only Handoff/history lines.
-- [ ] User runs "Java: Reload Projects" (or reopens the folder). Opening `ui-fx/presenter/LlmSettingsPresenter.java`
+- [x] User runs "Java: Reload Projects" (or reopens the folder). Opening `ui-fx/presenter/LlmSettingsPresenter.java`
       shows no "not on the classpath" warning, and getDiagnostics reports real diagnostics for ui-fx files.
 - [ ] User runs `mvn javafx:run` from `ui-fx/`. The viewer starts, the user manual opens, and LLM Settings shows the
       repo-root `llm.properties` path.
@@ -80,3 +80,7 @@ touches about 77 files and every `src/core` path in the specs; moving ui-fx touc
 - Open (user): "Java: Reload Projects" (VS Code now shows "Project configuration is not up-to-date with pom.xml"), then
   check that no ui-fx file says "not on the classpath"; delete the empty `src/ui-fx`; run `mvn javafx:run` from `ui-fx/`
   (it should start, open the manual, and show the repo-root `llm.properties` in LLM Settings).
+- 2026-12-15 (after commits 497d9f2/737f740): the user reloaded VS Code. getDiagnostics reports no warnings anywhere, and
+  `ui-fx/presenter/LlmSettingsPresenter.java` is clean (no "not on the classpath"). Still open: `docs/USER_MANUAL.md` still
+  says `src/ui-fx`; the user approved the edit, but the agent's permission rules block `docs/`, so the user edits it. The
+  empty `src/ui-fx` folder is still held "busy"; delete it after VS Code restarts. Then `mvn javafx:run` from `ui-fx/`.
