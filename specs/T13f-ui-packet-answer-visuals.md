@@ -6,11 +6,11 @@ Help users see three things that are hard to read from text: where a packet's de
 and which pipeline step produced (or stopped) an LLM answer. Short animations show real data and never fake progress.
 
 ## Scope
-- Create: `src/ui-fx/presenter/VisualModels.java` (pure, static, no JavaFX types), `src/ui-fx/view/PacketVisuals.java`
-  (journey lane + encapsulation boxes), `src/ui-fx/view/PipelineStrip.java`
-- Modify: `src/ui-fx/PacketLogViewer.java` (place `PacketVisuals` in the details pane), `src/ui-fx/view/AskPane.java` (place the
-  strip under the result badge), `src/ui-fx/resources/app.css` (visual classes only), `src/ui-fx/README.md`
-- Create tests: `src/ui-fx/tests/presenter/VisualModelsTest.java`
+- Create: `ui-fx/presenter/VisualModels.java` (pure, static, no JavaFX types), `ui-fx/view/PacketVisuals.java`
+  (journey lane + encapsulation boxes), `ui-fx/view/PipelineStrip.java`
+- Modify: `ui-fx/PacketLogViewer.java` (place `PacketVisuals` in the details pane), `ui-fx/view/AskPane.java` (place the
+  strip under the result badge), `ui-fx/resources/app.css` (visual classes only), `ui-fx/README.md`
+- Create tests: `ui-fx/tests/presenter/VisualModelsTest.java`
 - Out of scope: evidence replay (T13g), new core logic or dependencies, live pipeline progress (core's `explain(...)` is one
   blocking call with no step events, so the strip is built from the finished `AskViewModel`), any change to T13c's
   `PacketDetailPresenter` signatures. Follow T13b's "Motion" conventions (toggle, budgets, `ViewFormat.motionMillis`).
@@ -74,15 +74,15 @@ final class VisualModels {   // package presenter, pure, static
 9. No `Step.detail` in tests 6–8 contains an enum constant name (`RejectReason`/`ClaimLabel` values).
 
 ## Done when
-- [ ] `mvn -q test -Dtest=VisualModelsTest` green (in `src/ui-fx`); full `mvn -q test` = the pre-task total + 9, no failures
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% gate (`view/**` and `PacketLogViewer` are excluded since T13b)
+- [ ] `mvn -q test -Dtest=VisualModelsTest` green (in `ui-fx`); full `mvn -q test` = the pre-task total + 9, no failures
+- [ ] `mvn verify` in `ui-fx` passes the 90% gate (`view/**` and `PacketLogViewer` are excluded since T13b)
 - [ ] Manual: on a sim log, selecting packets plays the journey and the encapsulation; holding ↓ through 50 rows stays smooth with no
       backlog; a rejected question shows the strip stopped at the right chip; with Animations off everything appears at once
 
 ## Context
-T13b "Motion" section and Handoff, T13 and T13c Handoffs, `src/ui-fx/presenter/{PacketDetailPresenter,AskPresenter,ViewFormat}.java`
-(signatures and `AskViewModel` record only), `src/ui-fx/view/AskPane.java`, `src/ui-fx/PacketLogViewer.java` (grep for the details
-pane only), `src/ui-fx/resources/app.css`, `specs/_context/log-format.md`.
+T13b "Motion" section and Handoff, T13 and T13c Handoffs, `ui-fx/presenter/{PacketDetailPresenter,AskPresenter,ViewFormat}.java`
+(signatures and `AskViewModel` record only), `ui-fx/view/AskPane.java`, `ui-fx/PacketLogViewer.java` (grep for the details
+pane only), `ui-fx/resources/app.css`, `specs/_context/log-format.md`.
 
 ## Handoff
 - 2026-12-13 (spec-only session): created when the user asked for small animated views that help users visualize (options chosen:

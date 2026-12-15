@@ -68,7 +68,7 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
     and there are Play/Pause (Space), 0.5×–4× speed, a scrubber and a progress line. A replay runs at most 20 s at 1× and
     covers at most the first 500 packets. Clicking a target selects its first packet. Loading other data closes the window.
 -   **LLM Settings** (Tools menu; T13e, T13i): edits the same `llm.properties` that the Ask client reads
-    (`LlmConfig.locateFile`: `NPS_LLM_CONFIG`, else `./`, else the repo root `../../`). A save rebuilds the Ask client,
+    (`LlmConfig.locateFile`: `NPS_LLM_CONFIG`, else `./`, else the repo root `../`). A save rebuilds the Ask client,
     so the next question uses the new settings without a restart.
 -   **Motion**: a View → Animations toggle (persisted) controls all durations via `ViewFormat.motionMillis`; with it off every
     animation jumps straight to its end state — no information exists only inside an animation.
@@ -175,13 +175,13 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 ## Roadmap (specs in `/specs`, run in this order)
 | Spec | Adds |
 |---|---|
-| [T13](../../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM. Done. |
-| [T13c](../../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown. Done. |
-| [T13d](../../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data. Implemented; manual check pending. |
-| [T13f](../../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip. Implemented; manual check pending. |
-| [T13g](../../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence in its own window. Implemented; manual check pending. |
-| [T13i](../../specs/T13i-llm-settings-apply.md) | LLM Settings and the Ask client read the same `llm.properties`; a save applies without restart. Implemented; manual check pending. |
-| [T16](../../specs/T16-capture-failure-propagation.md) | A capture that fails partway is reported ("Capture stopped early") and its partial log is loaded. Implemented; manual check (needs Npcap) pending. |
+| [T13](../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM. Done. |
+| [T13c](../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown. Done. |
+| [T13d](../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data. Implemented; manual check pending. |
+| [T13f](../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip. Implemented; manual check pending. |
+| [T13g](../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence in its own window. Implemented; manual check pending. |
+| [T13i](../specs/T13i-llm-settings-apply.md) | LLM Settings and the Ask client read the same `llm.properties`; a save applies without restart. Implemented; manual check pending. |
+| [T16](../specs/T16-capture-failure-propagation.md) | A capture that fails partway is reported ("Capture stopped early") and its partial log is loaded. Implemented; manual check (needs Npcap) pending. |
 
 ### UI conventions for new work
 -   Logic goes in `presenter/` (plain Java, unit-tested, under the 90% coverage gate). `view/` classes and `PacketLogViewer` stay thin.

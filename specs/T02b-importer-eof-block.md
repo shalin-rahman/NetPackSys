@@ -62,7 +62,7 @@ loses the delay. So every row of an older log has a null `total_delay_ms`, and `
 
 ## Context
 - `src/core/evidence/TabRowLogImporter.java`, `src/tests/core/evidence/TabRowLogImporterTest.java`
-- `src/ui-fx/processor/TableLogProcessor.java` lines 19-41 (read only: the EOF behaviour to match)
+- `ui-fx/processor/TableLogProcessor.java` lines 19-41 (read only: the EOF behaviour to match)
 - `specs/_context/log-format.md`
 
 ## Handoff

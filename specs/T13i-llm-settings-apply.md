@@ -9,7 +9,7 @@ used by the next Ask without restarting the viewer.
 Raised 2026-12-14 by a whole-codebase code review (findings 5 and 6, confirmed against the code the same day).
 1. **Two locators disagree.** `LlmSettingsPresenter.locateConfigFile` uses `NPS_LLM_CONFIG`, then the first
    existing of `./llm.properties` and `../../llm.properties`. `LlmConfig.load()` uses only `NPS_LLM_CONFIG`, then
-   `./llm.properties`. Under `mvn javafx:run` (working dir `src/ui-fx`) with the file at the repo root (where it
+   `./llm.properties`. Under `mvn javafx:run` (working dir `ui-fx`) with the file at the repo root (where it
    is today), the dialog loads, saves and "Test connection"s `../../llm.properties` successfully, but the Ask
    client never reads it.
 2. **The client is built once.** `PacketLogViewer.rebuildAskService` creates `askLlm` only when it is null, and
@@ -21,16 +21,16 @@ Raised 2026-12-14 by a whole-codebase code review (findings 5 and 6, confirmed a
 Which locator wins?
 - **Move the fallback into core (recommended):** `LlmConfig` gets the `../../llm.properties` fallback too,
   and `LlmSettingsPresenter.locateConfigFile` delegates to it. `mvn javafx:run` then works with the root file.
-- **Drop the fallback from the UI:** simpler, but the dialog then edits an empty `src/ui-fx/llm.properties`.
+- **Drop the fallback from the UI:** simpler, but the dialog then edits an empty `ui-fx/llm.properties`.
   Users would have to set `NPS_LLM_CONFIG` or copy the file.
 
 The Contract assumes the first.
 
 ## Scope
 - Modify: `src/core/llm/LlmConfig.java` (a public static `Path locateFile(Map<String,String> env, Path workingDir)`
-  that `load()` uses), `src/ui-fx/presenter/LlmSettingsPresenter.java` (`locateConfigFile` delegates to it),
-  `src/ui-fx/PacketLogViewer.java` (dialog save → reset the Ask client)
-- Tests: `src/tests/core/llm/LlmConfigTest.java`, `src/ui-fx/tests/presenter/LlmSettingsPresenterTest.java` (add cases)
+  that `load()` uses), `ui-fx/presenter/LlmSettingsPresenter.java` (`locateConfigFile` delegates to it),
+  `ui-fx/PacketLogViewer.java` (dialog save → reset the Ask client)
+- Tests: `src/tests/core/llm/LlmConfigTest.java`, `ui-fx/tests/presenter/LlmSettingsPresenterTest.java` (add cases)
 - Out of scope: the env-var-over-file precedence and the API-key handling (unchanged; keys never go in files).
 
 ## Contract
@@ -45,7 +45,7 @@ The Contract assumes the first.
 
 ## Acceptance tests
 `LlmConfigTest`:
-1. `@TempDir` layout `root/llm.properties` + `root/src/ui-fx/` as the working dir → `locateFile` returns the root
+1. `@TempDir` layout `root/llm.properties` + `root/ui-fx/` as the working dir → `locateFile` returns the root
    file.
 2. With `./llm.properties` present as well, it wins over the `../../` fallback.
 3. `NPS_LLM_CONFIG` set → that path, even when the others exist.
@@ -63,8 +63,8 @@ The Contract assumes the first.
 
 ## Context
 - `src/core/llm/LlmConfig.java` lines 60-90, `src/core/llm/LlmClientFactory.java`
-- `src/ui-fx/presenter/LlmSettingsPresenter.java` lines 55-75, `src/ui-fx/LlmSettingsDialog.java` (save path only)
-- `src/ui-fx/PacketLogViewer.java` lines 320-326 and 888-945
+- `ui-fx/presenter/LlmSettingsPresenter.java` lines 55-75, `ui-fx/LlmSettingsDialog.java` (save path only)
+- `ui-fx/PacketLogViewer.java` lines 320-326 and 888-945
 - `specs/T13e-llm-settings-dialog.md` Handoff (origin of the `../../` fallback)
 
 ## Handoff
@@ -81,3 +81,5 @@ The Contract assumes the first.
     the old "LLM not configured" banner after a successful save until the next log load.
   - **Not yet confirmed (needs a display):** the manual Done-when item (change the model, save, then the next Ask shows the
     new model with no restart). Status stays IN_PROGRESS until it is run.
+- 2026-12-15 (T19): the viewer moved to top-level `ui-fx/`, so the repo-root fallback is now `workingDir/../llm.properties`
+  (was `../../`). The manual check runs `mvn javafx:run` from `ui-fx/`.

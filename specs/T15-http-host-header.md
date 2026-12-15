@@ -65,7 +65,7 @@ A separate code review flagged the same gap on 2026-12-14 (Medium), and it was c
   `SNI` is optionally added), `src/core/parser/DnsParser.java` (for the sibling pattern — `Query`)
 - `specs/_context/log-format.md` (cached log-format summary — read this, not `TabRowPacketFormatter.java`,
   unless the APP-layer writing logic itself needs to change, which it shouldn't for this task)
-- `src/ui-fx/processor/TableLogProcessor.java` (read only, to confirm the generic-parsing assumption above)
+- `ui-fx/processor/TableLogProcessor.java` (read only, to confirm the generic-parsing assumption above)
 - `specs/T07b-query-prompt-intent-clarity.md`'s Handoff (2026-12-14 entry) — this task's origin
 
 ## Handoff

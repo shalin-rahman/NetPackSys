@@ -61,7 +61,7 @@
         <resources>
             <!-- The repository's user manual (docs/USER_MANUAL.md), shown by the viewer's "User Manual" window (presenter.UserManual). -->
             <resource>
-                <directory>${project.basedir}/../../docs</directory>
+                <directory>${project.basedir}/../docs</directory>
                 <includes>
                     <include>USER_MANUAL.md</include>
                 </includes>
@@ -72,7 +72,7 @@
             </resource>
             <!-- Brand logo (transparent PNG), kept in the repo-wide assets/ directory (T13h). -->
             <resource>
-                <directory>${project.basedir}/../../assets</directory>
+                <directory>${project.basedir}/../assets</directory>
                 <includes>
                     <include>netpacksys_logo.png</include>
                 </includes>

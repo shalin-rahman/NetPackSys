@@ -68,7 +68,7 @@ new docx". So this session only recorded the task; the report itself is written 
   (look for a query/answer log).
 - **Non-functional requirements:** one row each for Performance, Reliability, Security, Maintainability,
   Extensibility, Usability, Traceability, Testability, Privacy, Availability. Known points: Security = roles via
-  `AccessPolicy`/`Role` plus input validation, but **no authentication found** in `src/core` or `src/ui-fx` (report as
+  `AccessPolicy`/`Role` plus input validation, but **no authentication found** in `src/core` or `ui-fx` (report as
   a gap); Reliability = T04d/T04g retries, T16 capture-failure handling; Extensibility = T04e providers, `SecurityDetector`
   interface; Privacy = the Ask panel's privacy prompt (T13); Availability = monitoring runs without an LLM.
 - **Evaluation areas (proposal strategy step 8):** detection accuracy, query correctness, LLM factuality,

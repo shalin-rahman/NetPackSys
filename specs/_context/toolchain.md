@@ -1,6 +1,6 @@
 # Toolchain & dependency reference (cached context)
 
-Versions are as pinned in `pom.xml` / `src/ui-fx/pom.xml`; re-check there if a build disagrees.
+Versions are as pinned in `pom.xml` / `ui-fx/pom.xml`; re-check there if a build disagrees.
 Links go to the upstream docs for the pinned line. For repo scripts and entry points, see `tools/README.md`.
 
 ## Build & runtime
@@ -26,7 +26,7 @@ Links go to the upstream docs for the pinned line. For repo scripts and entry po
 
 Expected test noise (not failures): SLF4J "NOP logger" warning (pcap4j), sqlite native-access warning.
 
-## UI (`src/ui-fx/pom.xml`)
+## UI (`ui-fx/pom.xml`)
 
 | Dependency | Version | Used for | Docs |
 |---|---|---|---|
@@ -41,7 +41,7 @@ Expected noise: JaCoCo instrumentation errors on JDK classes.
 ## LLM providers (`core.llm`, via `LlmClientFactory.fromEnvironment()` only)
 
 Config precedence: `NPS_LLM_*` env vars > `llm.properties` (git-ignored; location: `NPS_LLM_CONFIG`, else
-`./llm.properties`, else `../../llm.properties`) > provider default. Template with every key: `llm.properties.example`.
+`./llm.properties`, else `../llm.properties`) > provider default. Template with every key: `llm.properties.example`.
 Keys only ever come from env vars (`NPS_LLM_API_KEY` or the provider's own variable).
 
 | Provider | Key env var | Wire format | Docs |

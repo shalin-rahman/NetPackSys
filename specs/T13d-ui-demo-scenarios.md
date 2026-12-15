@@ -6,9 +6,9 @@ Let a user load one of core's seeded scenarios (baseline, portScan22, dnsBurst, 
 so the Security, Ask and Statistics tabs can be shown on known anomalies.
 
 ## Scope
-- Create: `src/ui-fx/presenter/ScenarioAdapter.java`
-- Modify: `src/ui-fx/PacketLogViewer.java` (File → Load demo scenario ▸ menu), `src/ui-fx/README.md`
-- Create tests: `src/ui-fx/tests/presenter/ScenarioAdapterTest.java`
+- Create: `ui-fx/presenter/ScenarioAdapter.java`
+- Modify: `ui-fx/PacketLogViewer.java` (File → Load demo scenario ▸ menu), `ui-fx/README.md`
+- Create tests: `ui-fx/tests/presenter/ScenarioAdapterTest.java`
 - Out of scope: writing scenarios to a log file, any change to `ScenarioDatasets`, new core logic.
 
 ## Contract
@@ -37,12 +37,12 @@ final class ScenarioAdapter {   // pure, static
 4. An unknown name → `IllegalArgumentException`.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=ScenarioAdapterTest` green (in `src/ui-fx`); full `mvn -q test` = the pre-task total + 4
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% gate
+- [ ] `mvn -q test -Dtest=ScenarioAdapterTest` green (in `ui-fx`); full `mvn -q test` = the pre-task total + 4
+- [ ] `mvn verify` in `ui-fx` passes the 90% gate
 - [ ] Manual: load portScan22 → the Security scan flags port 22 activity, Statistics shows the scanner as top talker, and the SYNTHETIC badge is visible
 
 ## Context
-T13c Handoff, `src/ui-fx/presenter/{EvidenceSession,PacketDetailPresenter}.java`, `src/ui-fx/model/PacketRecord.java`,
+T13c Handoff, `ui-fx/presenter/{EvidenceSession,PacketDetailPresenter}.java`, `ui-fx/model/PacketRecord.java`,
 `specs/_context/log-format.md`; from core, the public signatures of `ScenarioDatasets` and `PacketEvidence` (grep).
 
 ## Handoff

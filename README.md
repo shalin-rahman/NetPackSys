@@ -37,7 +37,7 @@ NETPACKSYS is two independent Maven projects, not a multi-module build:
 | Project | Artifact | Role |
 |---|---|---|
 | `/pom.xml` (`src/core`, `src/tests`) | `org.example:NetPackSys` | Capture, parsing, delay analysis, logging, evidence store, security detection, LLM query/grounding layer, CLI entry point. |
-| `src/ui-fx/pom.xml` (`src/ui-fx`) | `netpacksys:packet-log-viewer` | JavaFX desktop viewer for the logs the core produces; depends on the core artifact, so core is built and `mvn install`ed first. |
+| `ui-fx/pom.xml` (`ui-fx`) | `netpacksys:packet-log-viewer` | JavaFX desktop viewer for the logs the core produces; depends on the core artifact, so core is built and `mvn install`ed first. |
 
 The two projects communicate through a **contract, not a shared dependency graph upward**: the
 core's `TabRowPacketFormatter` defines the tab-row log format, and the UI's `TableLogProcessor`
@@ -185,7 +185,7 @@ so the evidence store can be populated from a log file as well as from a live ru
 
 ## Model–View–Presenter — the JavaFX viewer
 
-`src/ui-fx` keeps all decision logic in `presenter/` (plain Java, unit-tested, held to a 90%
+`ui-fx` keeps all decision logic in `presenter/` (plain Java, unit-tested, held to a 90%
 JaCoCo line-coverage gate) and leaves `PacketLogViewer` and `view/` as thin JavaFX wiring:
 
 - `LogPresenter` loads a log file through `LogFileService`, runs it through several
@@ -280,7 +280,7 @@ needs no change to capture, parsing or storage.
   query/grounding layer (`llm/`, `llm/query/`, `llm/grounding/`), evaluation harnesses (`eval/`),
   and the CLI entry point (`PacketAnalyzer`, `PacketAnalyzerApp`).
 - **`src/tests/`** — JUnit 5 tests for the above, package-mirrored.
-- **`src/ui-fx/`** — JavaFX log viewer: `model/`, `processor/`, `presenter/`, `service/`, plus
+- **`ui-fx/`** — JavaFX log viewer: `model/`, `processor/`, `presenter/`, `service/`, plus
   `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow` and a `tests/presenter/` suite.
 - **`specs/`** — one Markdown spec per LLM-layer task (`T00`…`T14`), each with a Status and
   Handoff section, indexed in `specs/README.md`; the LLM layer and UI work are built task-by-task
@@ -320,7 +320,7 @@ java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
 
 ## JavaFX viewer (ui-fx)
 ```powershell
-cd src/ui-fx
+cd ui-fx
 mvn -q test          # presenter unit tests
 mvn verify           # also enforces the 90% JaCoCo line-coverage gate
 mvn javafx:run        # run the viewer (Simulation Mode without elevation)
@@ -336,5 +336,5 @@ specs `T13`–`T13i` and `T16`. All of it is implemented. T13d, T13f, T13g, T13i
 `IN_PROGRESS` only until their manual checks in a running app are done. The LLM query-accuracy and
 grounded-answer evaluation work is tracked in `T08`–`T12`. See
 [specs/README.md](specs/README.md) for the full, current task index and status, and
-[src/ui-fx/README.md](src/ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
+[ui-fx/README.md](ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
 summary and known limitations.

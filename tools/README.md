@@ -13,8 +13,8 @@ Git Bash doesn't inherit the Windows machine/user `PATH` the way PowerShell does
 bash tools/mvn.sh -q test                              # root (core) tests
 bash tools/mvn.sh -q test -Dtest=ConfigTest            # one class
 bash tools/mvn.sh -q install -DskipTests               # install core so ui-fx can resolve it
-bash tools/mvn.sh -f src/ui-fx/pom.xml test            # ui-fx tests
-bash tools/mvn.sh -f src/ui-fx/pom.xml verify          # ui-fx + 90% JaCoCo line gate
+bash tools/mvn.sh -f ui-fx/pom.xml test            # ui-fx tests
+bash tools/mvn.sh -f ui-fx/pom.xml verify          # ui-fx + 90% JaCoCo line gate
 bash tools/mvn.sh -q test 2>&1 | grep -E "Tests run:|FAIL|ERROR|BUILD"   # keep output small
 ```
 

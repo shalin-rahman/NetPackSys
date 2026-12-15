@@ -63,7 +63,6 @@
                 <configuration>
                     <release>21</release>
                     <excludes>
-                        <exclude>ui-fx/**</exclude>
                         <exclude>tests/**</exclude>
                     </excludes>
                 </configuration>

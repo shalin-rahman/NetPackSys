@@ -14,13 +14,13 @@ import java.util.regex.Pattern;
  */
 public final class UserManual {
 
-    /** Classpath location of the manual (see the resources block in src/ui-fx/pom.xml). */
+    /** Classpath location of the manual (see the resources block in ui-fx/pom.xml). */
     public static final String RESOURCE = "/USER_MANUAL.md";
 
     static final String INTRO_TITLE = "Introduction";
     static final String MISSING_TITLE = "Manual not available";
     static final String MISSING_BODY = "The user manual could not be found in this build.\n\n"
-            + "Rebuild the viewer (mvn -q compile in src/ui-fx), or open docs/USER_MANUAL.md in the project folder.";
+            + "Rebuild the viewer (mvn -q compile in ui-fx), or open docs/USER_MANUAL.md in the project folder.";
 
     private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)\\]\\(([^)]+)\\)");
 

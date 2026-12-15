@@ -30,9 +30,9 @@ The Contract below assumes "load it and warn". If the user chooses otherwise, dr
 - Create: `src/core/capture/CaptureFailedException.java`
 - Modify (core): `src/core/capture/PcapCaptureService.java`, `src/core/PacketAnalyzerApp.java`
   (plus a package-private test constructor), `src/core/PacketAnalyzer.java` (CLI message only, see Contract)
-- Modify (ui-fx): `src/ui-fx/presenter/UserMessages.java`, `src/ui-fx/PacketLogViewer.java` (`setOnFailed` only)
+- Modify (ui-fx): `ui-fx/presenter/UserMessages.java`, `ui-fx/PacketLogViewer.java` (`setOnFailed` only)
 - Tests: `src/tests/core/capture/CaptureFailurePropagationTest.java` (create),
-  `src/ui-fx/tests/presenter/UserMessagesTest.java` (add cases)
+  `ui-fx/tests/presenter/UserMessagesTest.java` (add cases)
 - Out of scope: capture cancellation and a live packet count (excluded by the 2026-12-13 user decision in the
   README), `SimulatedCaptureService` (it doesn't fail), the `NlQueryService`/`GroundedAnswerService` swallows
   (a separate problem; T13 already works around it with `RecordingLlmClient`).
@@ -95,7 +95,7 @@ UI:
 ## Done when
 - [ ] `bash tools/mvn.sh -q test -Dtest=CaptureFailurePropagationTest` green, then root `bash tools/mvn.sh -q test`
       green (no drop from the previous Handoff's root total)
-- [ ] `bash tools/mvn.sh -q install -DskipTests` (root), then in `src/ui-fx`: `-Dtest=UserMessagesTest` green, full
+- [ ] `bash tools/mvn.sh -q install -DskipTests` (root), then in `ui-fx`: `-Dtest=UserMessagesTest` green, full
       `mvn -q test` green, `mvn verify` keeps the 90% JaCoCo gate on `presenter`
 - [ ] Manual (needs a display and Npcap; leave to the user): start a live capture and unplug or disable the adapter
       mid-run → a warning dialog "Capture stopped early" and the partial log is loaded; Simulation Mode still
@@ -104,8 +104,8 @@ UI:
 ## Context
 - `src/core/capture/PcapCaptureService.java`, `src/core/capture/CaptureService.java`, `src/core/PacketAnalyzerApp.java`,
   `src/core/PacketAnalyzer.java` lines 85-135, `src/tests/core/PacketAnalyzerAppTest.java`
-- `src/ui-fx/presenter/UserMessages.java`, `src/ui-fx/tests/presenter/UserMessagesTest.java`
-- `src/ui-fx/PacketLogViewer.java` lines 1368-1412 (the capture `Task` handlers only)
+- `ui-fx/presenter/UserMessages.java`, `ui-fx/tests/presenter/UserMessagesTest.java`
+- `ui-fx/PacketLogViewer.java` lines 1368-1412 (the capture `Task` handlers only)
 - `specs/T13b-ui-polish.md` → "Feedback, errors and progress" section only
 
 ## Handoff

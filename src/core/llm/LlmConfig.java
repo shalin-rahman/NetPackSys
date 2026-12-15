@@ -69,8 +69,8 @@ public record LlmConfig(Provider provider, String url, String model, String apiK
 
     /**
      * Where the config file is: {@code NPS_LLM_CONFIG} if set; otherwise the first existing of
-     * {@code workingDir/llm.properties} and {@code workingDir/../../llm.properties} (the repo root, when the viewer
-     * runs from {@code src/ui-fx}); otherwise {@code workingDir/llm.properties}. The settings dialog uses the same rule.
+     * {@code workingDir/llm.properties} and {@code workingDir/../llm.properties} (the repo root, when the viewer
+     * runs from {@code ui-fx}); otherwise {@code workingDir/llm.properties}. The settings dialog uses the same rule.
      */
     public static Path locateFile(Map<String, String> env, Path workingDir) {
         String explicit = env.get("NPS_LLM_CONFIG");
@@ -81,7 +81,7 @@ public record LlmConfig(Provider provider, String url, String model, String apiK
         if (Files.isRegularFile(local)) {
             return local;
         }
-        Path repoRoot = workingDir.resolve("../..").normalize().resolve(DEFAULT_FILE);
+        Path repoRoot = workingDir.resolve("..").normalize().resolve(DEFAULT_FILE);
         return Files.isRegularFile(repoRoot) ? repoRoot : local;
     }
 

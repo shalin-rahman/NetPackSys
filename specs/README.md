@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, T18, T04h, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, T18, T04h, T19, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -114,6 +114,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | TODO |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
+| T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | IN_PROGRESS |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -170,7 +171,7 @@ T13h's scope grew the same day with a direct user follow-up: re-brand the title-
 predates the logo). Rather than squash the wide wordmark into a square, a new icon was composited from the
 logo's own cyan "pulse" redrawn as a crisp vector zigzag (glow + hot-white core) over a dark badge in the same
 palette as the splash, at 16/32/48/256px (`assets/netpacksys_icon.png` is the 512px source; the sized PNGs are
-`src/ui-fx/resources/nps_icon*.png`, replacing the old single icon). `PacketLogViewer.start()` now adds all four
+`ui-fx/resources/nps_icon*.png`, replacing the old single icon). `PacketLogViewer.start()` now adds all four
 sizes to `primaryStage.getIcons()` so Windows picks the sharp one per context instead of scaling one bitmap.
 T13, T13c and T13h each got a manual-verification pass 2026-12-14 (screen automation against a live `javafx:run` +
 the real Groq provider): T13c's Statistics views and T13h's cyan accent are now confirmed live; T13's privacy prompt,
@@ -217,6 +218,10 @@ keep the report in step with the proposal: all five RQs, every requirement and e
 with gaps stated (on 2026-12-15: RQ3 has no study, RQ5 has no CPU/memory data, detection accuracy has unit tests
 only, and there is no authentication).
 
+T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every viewer file "not on the classpath",
+because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
+`ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
+
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```
 src/core/evidence/         PacketEvidence, SqliteEvidenceStore, TabRowLogImporter
@@ -232,7 +237,7 @@ eval/query-accuracy/,      question/scenario JSONL + results/*.csv
 eval/grounded-answer/
 src/tests/core/...         mirrors the above
 ```
-ui-fx (separate Maven project, `src/ui-fx/`; JavaFX types only in the view):
+ui-fx (separate Maven project, `ui-fx/`; JavaFX types only in the view):
 ```
 presenter/   LogPresenter, ViewFormat, SecurityScanPresenter, UserMessages (T13b); AskPresenter, EvidenceSession,
              RecordingLlmClient (T13); StatsPresenter, PacketDetailPresenter (T13c); ScenarioAdapter (T13d);

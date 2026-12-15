@@ -2,13 +2,13 @@
 
 Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, not a multi-module build:
 - `/pom.xml` — core engine + CLI (`src/core`, tests in `src/tests`), artifact `org.example:NetPackSys`.
-- `src/ui-fx/pom.xml` — JavaFX viewer; depends on the core artifact, so core must be installed first.
+- `ui-fx/pom.xml` — JavaFX viewer; depends on the core artifact, so core must be installed first.
 
 ## Commands
 - Core tests: `mvn -q test` (root). Single class: `mvn -q test -Dtest=ConfigTest`
 - Install core for the UI: `mvn -q install -DskipTests` (root)
-- UI tests: `mvn -q test` (in `src/ui-fx`). Run UI: `mvn javafx:run` (in `src/ui-fx`)
-- `mvn verify` in `src/ui-fx` enforces 90% JaCoCo line coverage per package.
+- UI tests: `mvn -q test` (in `ui-fx`). Run UI: `mvn javafx:run` (in `ui-fx`)
+- `mvn verify` in `ui-fx` enforces 90% JaCoCo line coverage per package.
 - Live capture needs Admin + Npcap; use interface `sim` / "Simulation Mode" otherwise.
 
 ## Local toolchain (Windows)
@@ -42,8 +42,8 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - Keep diffs minimal: don't re-indent or reformat lines you didn't otherwise change.
 - "Not on the classpath" is IDE state, not a code problem; verify with Maven instead.
   - On a new file under `src/tests`, it is stale: ask the user to run "Java: Reload Projects".
-  - On any `src/ui-fx` file, it is permanent. The root pom's source folder (`src`) contains ui-fx, so VS Code assigns
-    those files to the root project, which excludes them. Check them with `mvn -q test` in `src/ui-fx`.
+  - On a `ui-fx` file, it means VS Code hasn't imported `ui-fx/pom.xml` yet: ask the user to run "Java: Reload
+    Projects". (It was permanent while the viewer lived in `src/ui-fx`, inside the root's source folder; T19 moved it.)
 - Build errors that say "Unresolved compilation problems" come from the IDE's compiler writing into `target/`.
   Rebuild with `mvn clean test`.
 

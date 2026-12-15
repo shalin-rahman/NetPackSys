@@ -48,7 +48,7 @@ java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
 ```
 
 **Install core before touching ui-fx** — the two are separate Maven projects, not a multi-module build,
-and `src/ui-fx/pom.xml` depends on the core artifact (`org.example:NetPackSys`) by Maven coordinates, not
+and `ui-fx/pom.xml` depends on the core artifact (`org.example:NetPackSys`) by Maven coordinates, not
 by a relative path. Skipping `mvn -q install -DskipTests` is the most common cause of a confusing
 "artifact not found" when building the UI for the first time, or after a core-side dependency/version bump.
 
@@ -57,12 +57,12 @@ warning, a SQLite native-access warning, and (in `ui-fx`'s `mvn verify`) JaCoCo 
 JDK classes. None of these indicate a test failure — check the `Tests run:` / `BUILD SUCCESS` lines, not
 the presence of warnings.
 
-## 4. Building & testing — the UI (`src/ui-fx/pom.xml`)
+## 4. Building & testing — the UI (`ui-fx/pom.xml`)
 
-Run from `src/ui-fx` (after step 3's `mvn -q install -DskipTests` at the root).
+Run from `ui-fx` (after step 3's `mvn -q install -DskipTests` at the root).
 
 ```powershell
-cd src/ui-fx
+cd ui-fx
 mvn -q test           # presenter unit tests (plain Java, no JavaFX runtime needed)
 mvn verify             # also enforces the 90% JaCoCo line-coverage gate, per package
 mvn javafx:run         # runs the viewer in Simulation Mode, no elevation needed
@@ -70,7 +70,7 @@ mvn javafx:run         # runs the viewer in Simulation Mode, no elevation needed
 
 The 90% JaCoCo gate applies **per package**; `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow`
 and everything under `view/` are excluded (thin JavaFX wiring, checked by hand instead — see
-[src/ui-fx/README.md](src/ui-fx/README.md#architecture)). New logic belongs in `presenter/` (plain Java,
+[ui-fx/README.md](ui-fx/README.md#architecture)). New logic belongs in `presenter/` (plain Java,
 unit-tested) so it's covered by the gate; keep `PacketLogViewer`/`view/` thin.
 
 ## 5. Live capture (optional)
@@ -80,7 +80,7 @@ use interface `sim` ("Simulation Mode") instead, which needs no special privileg
 deterministic synthetic traffic.
 
 ```powershell
-cd src/ui-fx
+cd ui-fx
 .\run_admin.ps1       # self-elevates (UAC prompt), then runs mvn clean javafx:run
 ```
 
@@ -108,8 +108,8 @@ provider client directly in new code.
    viewer's Tools → "LLM Settings…" dialog can edit the file and run a connection test, and warns which
    `NPS_LLM_*` env vars are currently overriding it.
    **Which file is read** (`LlmConfig.locateFile`, shared by the app and the dialog): `NPS_LLM_CONFIG` if set
-   (it must exist), else `./llm.properties`, else `../../llm.properties` (the repo root, when running from
-   `src/ui-fx`), else `./llm.properties` (absent, so defaults and env vars only). A save in the dialog takes
+   (it must exist), else `./llm.properties`, else `../llm.properties` (the repo root, when running from
+   `ui-fx`), else `./llm.properties` (absent, so defaults and env vars only). A save in the dialog takes
    effect on the viewer's next Ask, with no restart.
 5. Unit tests never call a real LLM or the network — they use `ScriptedLlmClient` or a local
    `StubHttpServer`. A real call only happens when you explicitly run the app, a settings-dialog
@@ -147,7 +147,7 @@ concatenation with user/LLM-derived text (`PreparedStatement` parameters only); 
 (HTTP Path, DNS Query, SNI, `Info`, any `app_fields` value) are untrusted data; unit tests never call a
 real LLM or the network.
 
-## 8. UI development conventions (`src/ui-fx`)
+## 8. UI development conventions (`ui-fx`)
 
 - New logic goes in `presenter/` (plain Java, unit-tested, held to the 90% JaCoCo gate);
   `PacketLogViewer` and `view/` stay thin JavaFX wiring.
@@ -162,7 +162,7 @@ real LLM or the network.
   `specs/T13-ui-ask-panel.md` for the workaround (`RecordingLlmClient`). A failed live capture is no longer
   swallowed (T16): `PacketAnalyzerApp.run()` throws `CaptureFailedException` with the packet count reached,
   after the partial log is flushed, and `UserMessages` turns it into "Capture stopped early" or the cause's error.
-- `src/ui-fx/README.md` carries the full current feature list, known limitations, and the UI roadmap
+- `ui-fx/README.md` carries the full current feature list, known limitations, and the UI roadmap
   table (which spec adds what, in what order).
 
 ## 9. Log format contract (spans both projects)
@@ -196,6 +196,6 @@ open the whole file in an editor or load it wholesale.
 - [docs/USER_MANUAL.md](docs/USER_MANUAL.md) — end-user feature documentation (also shown in the viewer
   via Help → User Manual / F1).
 - [specs/README.md](specs/README.md) — the LLM-layer task index, session protocol, and global rules.
-- [src/ui-fx/README.md](src/ui-fx/README.md) — full UI feature list, architecture, known limitations, and
+- [ui-fx/README.md](ui-fx/README.md) — full UI feature list, architecture, known limitations, and
   the UI roadmap table.
 - [CLAUDE.md](CLAUDE.md) — the condensed version of this runbook that Claude Code sessions follow.

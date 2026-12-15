@@ -39,7 +39,7 @@ for them, so the UI half of the feature is in place but never triggered.
 
 ## Context
 - `src/core/llm/query/QueryCompiler.java` lines 54-71, `src/core/parser/ApplicationParserRegistry.java`
-- `src/ui-fx/presenter/StatsPresenter.java` lines 127-137 (read only)
+- `ui-fx/presenter/StatsPresenter.java` lines 127-137 (read only)
 - `src/tests/core/llm/query/QueryCompilerTest.java`
 
 ## Handoff

@@ -19,7 +19,7 @@ This file adds only the two helper scripts below and a ui-fx verify note.
   row in `specs/README.md`'s Task index, in one call.
 - For the tab-row log / `PacketEvidence` schema, read `specs/_context/log-format.md` instead of
   `TabRowPacketFormatter.java` + the six `core.parser.*` classes, unless the task changes the wire format itself.
-- ui-fx tasks only: after root tests pass, also run `bash tools/mvn.sh -f src/ui-fx/pom.xml test`, then
+- ui-fx tasks only: after root tests pass, also run `bash tools/mvn.sh -f ui-fx/pom.xml test`, then
   `... verify` for the 90% JaCoCo gate. Manual `javafx:run` checks need the user — they need a display.
 
 If either script is missing or broken, fall back to the manual steps `specs/README.md` already describes

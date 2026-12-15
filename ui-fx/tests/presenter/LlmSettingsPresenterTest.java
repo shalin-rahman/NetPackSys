@@ -36,7 +36,7 @@ class LlmSettingsPresenterTest {
 
     @Test
     void locateConfigFilePrefersEnvThenLocalThenRepoRoot() throws IOException {
-        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path work = Files.createDirectories(dir.resolve("ui-fx"));
         assertEquals(Path.of("custom.properties"),
                 LlmSettingsPresenter.locateConfigFile(Map.of("NPS_LLM_CONFIG", " custom.properties "), work));
         assertEquals(work.resolve("llm.properties"), LlmSettingsPresenter.locateConfigFile(Map.of(), work));
@@ -50,7 +50,7 @@ class LlmSettingsPresenterTest {
 
     @Test
     void locateConfigFileMatchesCoreLocateFile() throws IOException {
-        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path work = Files.createDirectories(dir.resolve("ui-fx"));
         Map<String, String> explicit = Map.of("NPS_LLM_CONFIG", "custom.properties");
         assertEquals(LlmConfig.locateFile(explicit, work), LlmSettingsPresenter.locateConfigFile(explicit, work));
         assertEquals(LlmConfig.locateFile(Map.of(), work), LlmSettingsPresenter.locateConfigFile(Map.of(), work));

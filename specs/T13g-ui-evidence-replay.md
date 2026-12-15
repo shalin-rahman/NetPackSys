@@ -6,10 +6,10 @@ Let a user replay the packets behind a security alert (or a whole demo scenario)
 DNS burst can be seen unfolding: one source fanning out to many ports or hosts.
 
 ## Scope
-- Create: `src/ui-fx/presenter/ReplayModel.java` (pure, static, no JavaFX types), `src/ui-fx/view/ReplayPane.java`
-- Modify: `src/ui-fx/PacketLogViewer.java` (Security tab "Replay ▶" button; View → "Replay demo scenario"),
-  `src/ui-fx/resources/app.css` (replay classes only), `src/ui-fx/README.md`
-- Create tests: `src/ui-fx/tests/presenter/ReplayModelTest.java`
+- Create: `ui-fx/presenter/ReplayModel.java` (pure, static, no JavaFX types), `ui-fx/view/ReplayPane.java`
+- Modify: `ui-fx/PacketLogViewer.java` (Security tab "Replay ▶" button; View → "Replay demo scenario"),
+  `ui-fx/resources/app.css` (replay classes only), `ui-fx/README.md`
+- Create tests: `ui-fx/tests/presenter/ReplayModelTest.java`
 - Out of scope: new core logic, a general conversation/stream view (excluded on 2026-12-13, needs core work), live capture
   animation (core gives no live packet count), exporting the animation. Follow T13b's "Motion" conventions.
 
@@ -55,14 +55,14 @@ final class ReplayModel {   // package presenter, pure, static
 7. On `ScenarioDatasets.portScan22(42)` rows → the hub is the scanner and port 22 appears among the targets.
 
 ## Done when
-- [ ] `mvn -q test -Dtest=ReplayModelTest` green (in `src/ui-fx`); full `mvn -q test` = the pre-task total + 7, no failures
-- [ ] `mvn verify` in `src/ui-fx` passes the 90% gate
+- [ ] `mvn -q test -Dtest=ReplayModelTest` green (in `ui-fx`); full `mvn -q test` = the pre-task total + 7, no failures
+- [ ] `mvn verify` in `ui-fx` passes the 90% gate
 - [ ] Manual: load demo portScan22, run the scan, select the port-scan alert, Replay ▶ → the fan-out plays in ≤ 20 s, pause and scrub
       work, clicking a target selects its packet; dnsBurst replays from View → Replay demo scenario; Animations off → Play jumps to the end
 
 ## Context
-T13b "Motion" section, T13d and T13f Handoffs, `src/ui-fx/presenter/{ViewFormat,ScenarioAdapter}.java` (signatures),
-`src/ui-fx/PacketLogViewer.java` (grep for the Security tab and `selectFrame` only), `src/ui-fx/resources/app.css`; from core, the
+T13b "Motion" section, T13d and T13f Handoffs, `ui-fx/presenter/{ViewFormat,ScenarioAdapter}.java` (signatures),
+`ui-fx/PacketLogViewer.java` (grep for the Security tab and `selectFrame` only), `ui-fx/resources/app.css`; from core, the
 record headers of `PacketEvidence` and `SecurityAlert` (grep).
 
 ## Handoff

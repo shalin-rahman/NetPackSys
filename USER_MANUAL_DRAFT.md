@@ -3,7 +3,7 @@
 > **Why this file exists here and not in `docs/USER_MANUAL.md`:** this session's auto-mode rules deny
 > reading anything under `docs/**`, and both editing and overwriting a file require reading it first — so
 > the real manual (`docs/USER_MANUAL.md`) could not be opened or safely merged into in this session. This
-> draft was written from the current source (`src/ui-fx/PacketLogViewer.java`, `src/ui-fx/README.md`, and
+> draft was written from the current source (`ui-fx/PacketLogViewer.java`, `ui-fx/README.md`, and
 > the relevant `specs/T13*`/`T16` files) rather than from the existing manual, so **it may duplicate or
 > disagree with sections already in `docs/USER_MANUAL.md`** — treat it as material to merge, not a
 > drop-in replacement. Once the `docs/**` restriction is lifted (or a session without it is used), diff
@@ -24,7 +24,7 @@ evidence before being shown to you — the system never shows an LLM guess as if
 
 ## Getting Started
 
-Run the viewer with `mvn javafx:run` from `src/ui-fx` (Simulation Mode works with no setup), or
+Run the viewer with `mvn javafx:run` from `ui-fx` (Simulation Mode works with no setup), or
 `.\run_admin.ps1` for live capture (needs Administrator + Npcap). See the repo's `RUNBOOK.md` for full
 setup steps. On launch you'll see a brief splash screen (skippable if you disable animations), then an
 empty viewer — use **File → Open Log…**, **Capture → New Capture…**, or **File → Load demo scenario** to
@@ -159,7 +159,7 @@ API key, timeout, retry attempts, reasoning effort) and can run a connection tes
 warns you which `NPS_LLM_*` environment variables are currently overriding the file, since those take
 precedence. The dialog and the Ask tab read the same file: the one named by `NPS_LLM_CONFIG`, else
 `llm.properties` in the working folder, else the repository root's `llm.properties` (so `mvn javafx:run`
-from `src/ui-fx` uses the root file). Saved changes apply to the next question without restarting the
+from `ui-fx` uses the root file). Saved changes apply to the next question without restarting the
 viewer; a question already being answered finishes with the old settings. *(T13i is IN_PROGRESS until
 this is checked in a running app.)* An API key is never shown or written back into the file by this
 dialog; only the name of the environment variable holding it is saved.
@@ -200,6 +200,6 @@ dialog; only the name of the environment variable holding it is saved.
   answer pipeline, and the UI works around that. A failed capture is now reported, see "Capturing
   Traffic" above.)
 - Full technical known-limitations list (as of the most recent UI work): see
-  [src/ui-fx/README.md](src/ui-fx/README.md#known-limitations-as-of-2026-12-13) — note its date may be
+  [ui-fx/README.md](ui-fx/README.md#known-limitations-as-of-2026-12-13) — note its date may be
   behind the current state too; the Task index in `specs/README.md` is the most current source of truth
   for what's done vs. still in progress.

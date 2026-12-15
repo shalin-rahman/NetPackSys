@@ -149,7 +149,7 @@ public class LlmConfigTest {
 
     @Test
     void locateFile_fallsBackToRepoRootFromUiFxWorkingDir() throws IOException {
-        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path work = Files.createDirectories(dir.resolve("ui-fx"));
         Path root = Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
 
         assertEquals(root.toAbsolutePath().normalize(), LlmConfig.locateFile(Map.of(), work).toAbsolutePath().normalize());
@@ -157,7 +157,7 @@ public class LlmConfigTest {
 
     @Test
     void locateFile_localFileWinsOverRepoRoot_noneFoundMeansLocal() throws IOException {
-        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path work = Files.createDirectories(dir.resolve("ui-fx"));
         assertEquals(work.resolve("llm.properties"), LlmConfig.locateFile(Map.of(), work));
 
         Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
@@ -167,7 +167,7 @@ public class LlmConfigTest {
 
     @Test
     void locateFile_envVarWinsEvenWhenOthersExist() throws IOException {
-        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path work = Files.createDirectories(dir.resolve("ui-fx"));
         Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
         Files.writeString(work.resolve("llm.properties"), "provider=GEMINI");
 
