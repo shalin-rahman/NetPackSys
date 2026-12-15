@@ -17,7 +17,6 @@ import core.llm.query.Role;
 import core.security.SecurityAlert;
 import javafx.animation.FadeTransition;
 import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Application;
@@ -59,6 +58,7 @@ import presenter.LogPresenter;
 import presenter.PacketDetailPresenter;
 import presenter.RecordingLlmClient;
 import presenter.SecurityScanPresenter;
+import presenter.ScenarioAdapter;
 import presenter.StatsPresenter;
 import presenter.UserMessages;
 import presenter.ViewFormat;
@@ -67,6 +67,9 @@ import processor.DetailLogProcessor;
 import processor.SummaryLogProcessor;
 import service.FileLogFileService;
 import view.AskPane;
+import view.PacketVisuals;
+import view.ReplayPane;
+import presenter.ReplayModel;
 import view.SplashScreen;
 import view.StatsPane;
 
@@ -127,7 +130,10 @@ public class PacketLogViewer extends Application {
     private TableView<PacketRecord> packetRecordTableView;
     private TextArea packetDetailsTextArea;
     private TreeView<String> packetDetailsTree;
-    private VBox delayStripBox;
+    private PacketVisuals packetVisuals;
+    private Button replayAlertButton;
+    private MenuItem replayDemoMenuItem;
+    private Stage replayStage;
     private TextArea delaySummaryTextArea;
     private TextArea delayDetailTextArea;
     private TextField minDistinctPortsField;
@@ -155,6 +161,11 @@ public class PacketLogViewer extends Application {
     private MenuItem openLogMenuItem;
     private MenuItem reloadMenuItem;
     private Menu recentMenu;
+    private Button viewLogButton;
+    private MenuItem viewLogMenuItem;
+    private Label syntheticBadge;
+    /** Name of the loaded demo scenario (T13d), or null when a real log is loaded. */
+    private String demoScenario;
 
     private Tab packetsTab;
     private TabPane mainTabPane;
@@ -278,6 +289,7 @@ public class PacketLogViewer extends Application {
         exportPacketsItem.setOnAction(e -> exportPacketsCsv());
 
         MenuItem viewLogItem = new MenuItem("View Log File");
+        viewLogMenuItem = viewLogItem;
         viewLogItem.setOnAction(e -> {
             if (currentLogPath != null) {
                 openLogFileInEditor(currentLogPath);
@@ -287,7 +299,14 @@ public class PacketLogViewer extends Application {
         MenuItem exitItem = new MenuItem("Exit");
         exitItem.setOnAction(e -> primaryStage.close());
 
-        Menu fileMenu = new Menu("File", null, openLogMenuItem, reloadMenuItem, recentMenu,
+        Menu demoMenu = new Menu("Load demo scenario");
+        for (String name : ScenarioAdapter.names()) {
+            MenuItem item = new MenuItem(name);
+            item.setOnAction(e -> loadDemoScenarioAsync(name));
+            demoMenu.getItems().add(item);
+        }
+
+        Menu fileMenu = new Menu("File", null, openLogMenuItem, reloadMenuItem, recentMenu, demoMenu,
                 exportPacketsItem, viewLogItem, new SeparatorMenuItem(), exitItem);
 
         newCaptureMenuItem = new MenuItem("New Capture…");
@@ -316,13 +335,22 @@ public class PacketLogViewer extends Application {
         animationsItem.setSelected(prefs.getBoolean("animationsOn", true));
         animationsItem.selectedProperty().addListener((obs, was, isNow) -> prefs.putBoolean("animationsOn", isNow));
 
+        replayDemoMenuItem = new MenuItem("Replay demo scenario");
+        replayDemoMenuItem.setDisable(true);
+        replayDemoMenuItem.setOnAction(e -> replayDemoScenario());
+
         Menu viewMenu = new Menu("View", null, absoluteTimeItem, relativeTimeItem,
-                new SeparatorMenuItem(), animationsItem);
+                new SeparatorMenuItem(), animationsItem, new SeparatorMenuItem(), replayDemoMenuItem);
 
         MenuItem llmSettingsItem = new MenuItem("LLM Settings…");
-        llmSettingsItem.setOnAction(e -> new LlmSettingsDialog(new LlmSettingsPresenter(),
-                LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
-                .show(primaryStage));
+        llmSettingsItem.setOnAction(e -> {
+            boolean saved = new LlmSettingsDialog(new LlmSettingsPresenter(),
+                    LlmSettingsPresenter.locateConfigFile(System.getenv(), Path.of("").toAbsolutePath()))
+                    .show(primaryStage);
+            if (saved) {
+                onLlmSettingsSaved();
+            }
+        });
         Menu toolsMenu = new Menu("Tools", null, llmSettingsItem);
 
         MenuItem aboutItem = new MenuItem("About");
@@ -349,7 +377,7 @@ public class PacketLogViewer extends Application {
         reloadButton.setTooltip(new Tooltip("Reload the current log file (F5)"));
         reloadButton.setOnAction(e -> reload());
 
-        Button viewLogButton = new Button("View Log File");
+        viewLogButton = new Button("View Log File");
         viewLogButton.setTooltip(new Tooltip("Open the raw log file in your system editor"));
         viewLogButton.setOnAction(e -> {
             if (currentLogPath != null) {
@@ -408,7 +436,13 @@ public class PacketLogViewer extends Application {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox bar = new HBox(10, fileStatusLabel, messageLabel, spacer, busyIndicator, busyLabel);
+        syntheticBadge = new Label("SYNTHETIC");
+        syntheticBadge.getStyleClass().addAll("badge", "badge-warn");
+        syntheticBadge.setTooltip(new Tooltip("A generated demo scenario is loaded, not a real capture"));
+        syntheticBadge.setVisible(false);
+        syntheticBadge.setManaged(false);
+
+        HBox bar = new HBox(10, syntheticBadge, fileStatusLabel, messageLabel, spacer, busyIndicator, busyLabel);
         bar.getStyleClass().add("status-bar");
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
@@ -514,10 +548,10 @@ public class PacketLogViewer extends Application {
         packetDetailsTree.setShowRoot(false);
         VBox.setVgrow(packetDetailsTree, Priority.ALWAYS);
 
-        delayStripBox = new VBox(4);
-        delayStripBox.setPadding(new Insets(6, 0, 0, 0));
+        packetVisuals = new PacketVisuals(this::animationsOn, this::revealLayerInTree);
 
-        VBox structuredDetailsBox = new VBox(5, packetDetailsTree, delayStripBox);
+        VBox structuredDetailsBox = new VBox(5, packetVisuals.encapsulationNode(), packetDetailsTree,
+                packetVisuals.journeyNode());
         VBox.setVgrow(packetDetailsTree, Priority.ALWAYS);
 
         CheckBox rawToggleCheckBox = new CheckBox("Raw");
@@ -550,56 +584,27 @@ public class PacketLogViewer extends Application {
             }
         }
         packetDetailsTree.setRoot(root);
-        updateDelayStrip(record);
+        packetVisuals.show(record);
     }
 
-    private static final double DELAY_STRIP_WIDTH = 300;
-
-    private void updateDelayStrip(PacketRecord record) {
-        delayStripBox.getChildren().clear();
-        if (record == null) {
+    /** T13f: a click on an encapsulation box selects and expands that layer in the tree. */
+    private void revealLayerInTree(String layerName) {
+        TreeItem<String> root = packetDetailsTree.getRoot();
+        if (root == null) {
             return;
         }
-        PacketDetailPresenter.DelayBreakdown d = PacketDetailPresenter.delays(record.rawContent());
-        double total = d.totalMs() > 0 ? d.totalMs() : 1;
-        long animMs = ViewFormat.motionMillis(300, animationsOn());
-
-        HBox bar = new HBox();
-        bar.setPrefHeight(14);
-        Region processing = newDelaySegment("#4C72B0");
-        Region transmission = newDelaySegment("#DD8452");
-        Region propagation = newDelaySegment("#55A868");
-        Region queuing = newDelaySegment("#C44E52");
-        bar.getChildren().addAll(processing, transmission, propagation, queuing);
-
-        growSegment(processing, d.processingMs() / total * DELAY_STRIP_WIDTH, animMs);
-        growSegment(transmission, d.transmissionMs() / total * DELAY_STRIP_WIDTH, animMs);
-        growSegment(propagation, d.propagationMs() / total * DELAY_STRIP_WIDTH, animMs);
-        growSegment(queuing, d.queuingMs() / total * DELAY_STRIP_WIDTH, animMs);
-
-        Label text = new Label(String.format(Locale.ROOT, "Total %.3f ms · bottleneck: %s", d.totalMs(), d.bottleneck()));
-        text.getStyleClass().add("hint-label");
-        delayStripBox.getChildren().addAll(bar, text);
-    }
-
-    private static Region newDelaySegment(String color) {
-        Region r = new Region();
-        r.setStyle("-fx-background-color: " + color + ";");
-        r.setPrefHeight(14);
-        r.setPrefWidth(0);
-        r.setMinWidth(Region.USE_PREF_SIZE);
-        r.setMaxWidth(Region.USE_PREF_SIZE);
-        return r;
-    }
-
-    private static void growSegment(Region r, double targetWidth, long animMs) {
-        if (animMs <= 0) {
-            r.setPrefWidth(targetWidth);
-            return;
+        for (TreeItem<String> item : root.getChildren()) {
+            if (layerName.equals(item.getValue())) {
+                item.setExpanded(true);
+                packetDetailsTree.getSelectionModel().select(item);
+                int row = packetDetailsTree.getRow(item);
+                if (row >= 0) {
+                    packetDetailsTree.scrollTo(row);
+                }
+                packetDetailsTree.requestFocus();
+                return;
+            }
         }
-        Timeline timeline = new Timeline(new KeyFrame(javafx.util.Duration.millis(animMs),
-                new KeyValue(r.prefWidthProperty(), targetWidth)));
-        timeline.play();
     }
 
     private static <S> void rightAlign(TableColumn<S, String> col) {
@@ -721,7 +726,14 @@ public class PacketLogViewer extends Application {
         Button exportAlertsButton = new Button("Export alerts (CSV)…");
         exportAlertsButton.setOnAction(e -> exportAlertsCsv());
 
-        HBox resultHeader = new HBox(10, securityCountLabel, exportAlertsButton);
+        replayAlertButton = new Button("Replay ▶");
+        replayAlertButton.setTooltip(new Tooltip("Replay the selected alert's packets as an animation"));
+        replayAlertButton.setDisable(true);
+        replayAlertButton.setOnAction(e -> replaySelectedAlert());
+        securityAlertTableView.getSelectionModel().selectedItemProperty().addListener(
+                (obs, old, alert) -> replayAlertButton.setDisable(alert == null));
+
+        HBox resultHeader = new HBox(10, securityCountLabel, exportAlertsButton, replayAlertButton);
         resultHeader.setAlignment(Pos.CENTER_LEFT);
 
         VBox container = new VBox(10, configGrid, securityErrorLabel, scanButton,
@@ -849,6 +861,7 @@ public class PacketLogViewer extends Application {
             return;
         }
 
+        setDemoScenario(null);
         currentLogPath = path;
         currentFileName = fileName;
         masterRecords.setAll(data.records);
@@ -883,8 +896,135 @@ public class PacketLogViewer extends Application {
         securityErrorLabel.setVisible(false);
         hasScanned = false;
         currentEvidenceRows = List.of();
+        setDemoScenario(null);
         updateFileStatus();
         closeEvidenceSession();
+    }
+
+    // ---------------------------------------------------------------- demo scenarios (T13d)
+
+    private record DemoData(List<PacketEvidence> rows, List<PacketRecord> records) {
+    }
+
+    private void loadDemoScenarioAsync(String name) {
+        setBusy(true, "Loading demo " + name);
+        packetRecordTableView.setPlaceholder(new ProgressIndicator());
+
+        Task<DemoData> task = new Task<>() {
+            @Override
+            protected DemoData call() {
+                List<PacketEvidence> rows = ScenarioAdapter.rows(name, ScenarioAdapter.SEED);
+                List<PacketRecord> records = rows.stream()
+                        .sorted(java.util.Comparator.comparing(PacketEvidence::ts)
+                                .thenComparingLong(PacketEvidence::frameNo))
+                        .map(ScenarioAdapter::toRecord)
+                        .toList();
+                return new DemoData(rows, records);
+            }
+        };
+        task.setOnSucceeded(e -> {
+            setBusy(false, null);
+            applyDemoData(name, task.getValue());
+        });
+        task.setOnFailed(e -> {
+            setBusy(false, null);
+            clearAllTabs();
+            showErrorDialog(UserMessages.fromException(UserMessages.Operation.LOAD_LOG, task.getException()));
+        });
+
+        Thread loadThread = new Thread(task, "demo-load-thread");
+        loadThread.setDaemon(true);
+        loadThread.start();
+    }
+
+    private void applyDemoData(String name, DemoData data) {
+        setDemoScenario(name);
+        currentLogPath = null;
+        currentFileName = "Demo: " + name;
+        masterRecords.setAll(data.records());
+        firstTimestamp = masterRecords.isEmpty() ? null : masterRecords.get(0).timestamp();
+        if (!masterRecords.isEmpty()) {
+            packetRecordTableView.getSelectionModel().selectFirst();
+        }
+        delaySummaryTextArea.setText("Demo scenario " + name + " (synthetic data): per-packet totals only, "
+                + "no per-layer delay breakdown.");
+        delayDetailTextArea.clear();
+        currentEvidenceRows = data.rows();
+        securityAlertTableView.getItems().clear();
+        hasScanned = false;
+        securityErrorLabel.setVisible(false);
+        securityCountLabel.setText("0 alerts");
+        securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
+        openEvidenceSession("demo:" + name, data.rows());
+
+        primaryStage.setTitle("NetPackSys — Demo: " + name + " (synthetic data)");
+        applyFilter(filterField.getText());
+        updateFileStatus();
+        showStatus(UserMessages.demoLoaded(name, data.records().size()));
+    }
+
+    /** Marks a demo scenario as loaded (or, with null, a real log) and updates the badge and log-file controls. */
+    private void setDemoScenario(String name) {
+        demoScenario = name;
+        boolean demo = name != null;
+        if (syntheticBadge != null) {
+            syntheticBadge.setVisible(demo);
+            syntheticBadge.setManaged(demo);
+        }
+        String why = demo ? "Not available for a demo scenario" : null;
+        reloadButton.setDisable(demo);
+        reloadMenuItem.setDisable(demo);
+        viewLogButton.setDisable(demo);
+        viewLogMenuItem.setDisable(demo);
+        reloadButton.setTooltip(new Tooltip(why != null ? why : "Reload the current log file (F5)"));
+        viewLogButton.setTooltip(new Tooltip(why != null ? why : "Open the raw log file in your system editor"));
+        if (replayDemoMenuItem != null) {
+            replayDemoMenuItem.setDisable(!demo);
+        }
+        // Any change of data (a new log, a demo, or a failed load) closes a replay of the old data.
+        closeReplay();
+    }
+
+    // ---------------------------------------------------------------- evidence replay (T13g)
+
+    private void replaySelectedAlert() {
+        SecurityAlert alert = securityAlertTableView.getSelectionModel().getSelectedItem();
+        if (alert == null) {
+            return;
+        }
+        String title = ViewFormat.humanize(alert.type()) + " from " + alert.sourceIp();
+        // An alert with no evidence frames would replay every row (null/empty = all), so guard against it.
+        if (alert.evidenceFrameNos() == null || alert.evidenceFrameNos().isEmpty()) {
+            showStatus(new UserMessages.UserMessage(UserMessages.Level.INFO, "Nothing to replay",
+                    "This alert lists no packets to replay.", "", ""));
+            return;
+        }
+        openReplay(title, ReplayModel.build(alert.evidenceFrameNos(), currentEvidenceRows, ReplayPane.MAX_EVENTS));
+    }
+
+    private void replayDemoScenario() {
+        if (demoScenario == null) {
+            return;
+        }
+        openReplay("Demo: " + demoScenario + " (synthetic data)",
+                ReplayModel.build(null, currentEvidenceRows, ReplayPane.MAX_EVENTS));
+    }
+
+    private void openReplay(String title, ReplayModel.Replay replay) {
+        closeReplay();
+        Map<Long, String> protocolByFrame = new java.util.HashMap<>();
+        for (PacketRecord r : masterRecords) {
+            protocolByFrame.put(r.frameNo(), r.protocol());
+        }
+        replayStage = ReplayPane.open(primaryStage, title, replay, protocolByFrame::get, this::animationsOn,
+                this::selectFrame);
+    }
+
+    private void closeReplay() {
+        if (replayStage != null) {
+            replayStage.close();
+            replayStage = null;
+        }
     }
 
     // ---------------------------------------------------------------- Ask (T13) / Statistics (T13c)
@@ -928,13 +1068,27 @@ public class PacketLogViewer extends Application {
         }
     }
 
+    /** T13i: saved LLM settings take effect on the next Ask; one already running keeps the client it started with. */
+    private void onLlmSettingsSaved() {
+        askLlm = null;
+        askLlmConfigError = null;
+        if (evidenceSession != null) {
+            rebuildAskService();
+        }
+        if (askPane != null) {
+            askPane.onLlmSettingsChanged();
+        }
+    }
+
     private void rebuildAskService() {
         if (askLlm == null) {
             try {
                 LlmClient real = LlmClientFactory.fromEnvironment();
                 askLlm = new RecordingLlmClient(real);
+                askLlmConfigError = null;
             } catch (RuntimeException e) {
                 askLlmConfigError = "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL";
+                askService = null;   // never keep a service built on the previous client
                 return;
             }
         }
@@ -1411,7 +1565,15 @@ public class PacketLogViewer extends Application {
             progressStage.close();
             captureInProgress = false;
             setBusy(false, null);
-            showErrorDialog(UserMessages.fromException(UserMessages.Operation.CAPTURE, captureTask.getException()));
+            Throwable failure = captureTask.getException();
+            UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.CAPTURE, failure);
+            if (UserMessages.packetsBeforeFailure(failure) > 0) {
+                // T16: the packets before the failure are real and already flushed; load them and warn.
+                loadLogFileAsync(configuration.outFile(), false);
+                showWarningDialog(msg);
+            } else {
+                showErrorDialog(msg);
+            }
         });
 
         Thread captureThread = new Thread(captureTask, "capture-thread");
@@ -1470,14 +1632,15 @@ public class PacketLogViewer extends Application {
     private void setBusy(boolean busy, String reason) {
         newCaptureButton.setDisable(busy);
         openLogButton.setDisable(busy);
-        reloadButton.setDisable(busy);
+        reloadButton.setDisable(busy || demoScenario != null);
         newCaptureMenuItem.setDisable(busy);
         openLogMenuItem.setDisable(busy);
-        reloadMenuItem.setDisable(busy);
+        reloadMenuItem.setDisable(busy || demoScenario != null);
         String tip = busy ? "Disabled while " + reason + " runs" : null;
         newCaptureButton.setTooltip(new Tooltip(tip != null ? tip : "Start a new capture (Ctrl+N)"));
         openLogButton.setTooltip(new Tooltip(tip != null ? tip : "Open a saved log file (Ctrl+O)"));
-        reloadButton.setTooltip(new Tooltip(tip != null ? tip : "Reload the current log file (F5)"));
+        reloadButton.setTooltip(new Tooltip(tip != null ? tip
+                : demoScenario != null ? "Not available for a demo scenario" : "Reload the current log file (F5)"));
         busyIndicator.setVisible(busy);
         busyLabel.setText(busy && reason != null ? reason + "…" : "");
     }

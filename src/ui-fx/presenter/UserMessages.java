@@ -1,5 +1,6 @@
 package presenter;
 
+import core.capture.CaptureFailedException;
 import core.llm.LlmException;
 
 import java.io.FileNotFoundException;
@@ -36,6 +37,12 @@ public final class UserMessages {
     }
 
     public static UserMessage fromException(Operation op, Throwable t) {
+        UserMessage msg = classifyChain(t);
+        return msg != null ? msg : unexpected(t);
+    }
+
+    /** The first classifiable throwable in {@code t}'s cause chain, or null when none is recognized. */
+    private static UserMessage classifyChain(Throwable t) {
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Throwable current = t;
         for (int depth = 0; depth < MAX_CHAIN_DEPTH && current != null && seen.add(current); depth++) {
@@ -45,10 +52,34 @@ public final class UserMessages {
             }
             current = current.getCause();
         }
-        return unexpected(t);
+        return null;
+    }
+
+    /** T16: packets captured before the failure, from the first {@link CaptureFailedException} in the chain, else 0. */
+    public static long packetsBeforeFailure(Throwable t) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Throwable current = t;
+        for (int depth = 0; depth < MAX_CHAIN_DEPTH && current != null && seen.add(current); depth++) {
+            if (current instanceof CaptureFailedException cfe) {
+                return cfe.packetsBeforeFailure();
+            }
+            current = current.getCause();
+        }
+        return 0;
     }
 
     private static UserMessage classify(Throwable t) {
+        if (t instanceof CaptureFailedException cfe) {
+            if (cfe.packetsBeforeFailure() <= 0) {
+                return null;   // nothing was captured: let the cause explain the failure
+            }
+            UserMessage cause = classifyChain(cfe.getCause());
+            return warning("Capture stopped early",
+                    "Captured " + formatCount(cfe.packetsBeforeFailure()) + " packets before the capture failed; "
+                            + "the log is incomplete.",
+                    cause != null && !cause.hint().isEmpty() ? cause.hint() : "Check the network adapter and try again.",
+                    cfe.getCause() != null ? cfe.getCause() : cfe);
+        }
         if (t instanceof NoSuchFileException || t instanceof FileNotFoundException) {
             return error("File not found", "The log file could not be found.",
                     "Check the path, or pick the file again with Open Log.", t);
@@ -176,6 +207,13 @@ public final class UserMessages {
         return new UserMessage(Level.SUCCESS, "Log loaded",
                 "Loaded " + formatCount(packets) + " packets from " + fileName + " in " + formatSeconds(millis) + " s.",
                 "", "");
+    }
+
+    /** T13d: a seeded demo scenario was loaded. The data is synthetic, and the message says so. */
+    public static UserMessage demoLoaded(String scenario, int packets) {
+        return new UserMessage(Level.SUCCESS, "Demo loaded",
+                "Loaded demo " + scenario + ": " + formatCount(packets) + " synthetic packets",
+                "This is generated example data, not a capture.", "");
     }
 
     public static UserMessage captureResult(long packets, int durationSec, String protocolsCsv, String outFile) {

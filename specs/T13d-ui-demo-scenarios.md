@@ -1,5 +1,5 @@
 # T13d — UI "Load demo scenario" (ui-fx)
-Status: TODO | Depends: T03, T13c | RQ: – (demo and RQ3 usability sessions) | Size: S
+Status: IN_PROGRESS | Depends: T03, T13c | RQ: – (demo and RQ3 usability sessions) | Size: S
 
 ## Goal
 Let a user load one of core's seeded scenarios (baseline, portScan22, dnsBurst, slowTls) into the viewer without a capture,
@@ -46,3 +46,15 @@ T13c Handoff, `src/ui-fx/presenter/{EvidenceSession,PacketDetailPresenter}.java`
 `specs/_context/log-format.md`; from core, the public signatures of `ScenarioDatasets` and `PacketEvidence` (grep).
 
 ## Handoff
+- 2026-12-15 (implementation session, all remaining UI tasks run in one session at the user's request): built per
+  Contract. `presenter/ScenarioAdapter` (names, rows, toRecord, `SEED = 42`); File → "Load demo scenario ▸" in
+  `PacketLogViewer` runs a `Task` with the busy state, then opens `EvidenceSession("demo:<name>")`, so the Security,
+  Statistics and Ask tabs work as for a log. The title is "NetPackSys — Demo: <name> (synthetic data)" and a `badge-warn`
+  SYNTHETIC label shows in the status bar. Reload and View Log File (button + menu) are disabled while a demo is loaded,
+  and any later log load clears the demo state.
+  Tests: `ScenarioAdapterTest` 4 green. ui-fx total 140 → **145** (+4, plus 1 below). `mvn verify` met all coverage checks.
+  - **Deviation:** the success text comes from a new `UserMessages.demoLoaded` (CLAUDE.md: messages come only from `UserMessages`), with
+    1 new `UserMessagesTest` case. That's a file outside Scope.
+  - **Decisions** (also in `src/ui-fx/README.md` "T13d decisions"): scenario rows carry only `totalDelayMs`, so demo
+    packets show a total but no per-component delay breakdown (no fake components). Records are sorted by ts, then frameNo.
+  - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.

@@ -51,10 +51,15 @@ public final class PcapCaptureService implements CaptureService {
                 }
             }
         } catch (InterruptedException e) {
+            // A deliberate stop, not a failure.
             Thread.currentThread().interrupt();
             System.out.println("Capture interrupted by user");
         } catch (Exception e) {
-            System.err.println("Capture error: " + e.getMessage());
+            // T16: any other error propagates, so the caller reports a failed (or partial) capture. The one exception
+            // is an error raised because close() was called mid-read (shouldStop is set first): that is a stop too.
+            if (!shouldStop) {
+                throw e;
+            }
         }
     }
 

@@ -49,8 +49,32 @@ condition C; A/B get free-text answers with no machine-checkable structure. So
 `C_GROUNDED` (computed from `ClaimVerifier`'s labels and from checking each claim's citations
 against the `EvidenceBundle`). The same metrics for A/B, plus `fact_interp_accuracy` and
 `cohen_kappa` for every condition, come only from the manual annotation pass over
-`annotation_sample.csv` — fill in the two annotator columns there, then compute those metrics by
-hand (or a short follow-up script) from the filled file.
+`annotation_sample.csv` — fill in the two annotator columns there (see *Annotation guide* below),
+then score it with `core.eval.AnnotationScorer`.
+
+## Annotation guide
+
+Two annotators label every row of `results/annotation_sample.csv` **independently** (each fills only
+their own columns, without looking at the other's). Look up the case's scenario and question in
+`cases.jsonl`; judge each claim against what that scenario's capture actually contains.
+
+| Column | Values | Meaning |
+|---|---|---|
+| `annotatorN_label` | `supported` / `unsupported` / `contradicted` | The capture backs the claim / nothing in it backs or refutes the claim / the capture shows the opposite |
+| `annotatorN_fact_interp_correct` | `yes` / `no` | Is the claim correctly presented as fact (directly observable) vs. interpretation (inferred, hedged)? `no` = an inference stated as fact, or vice versa |
+| `insufficient_evidence_flag` | `yes` / `no` | Shared column, filled once: does this answer say the evidence is insufficient? |
+
+Values are case-insensitive. Rows with either label blank are skipped, so a partly done file can be scored.
+Polite filler that makes no claim about the traffic ("I'm happy to help…") → `unsupported`, fact-interp `yes`.
+
+Score it (writes `results/annotation_metrics.csv`, one row per condition × metric):
+```
+bash tools/mvn.sh -q compile exec:java -Dexec.mainClass=core.eval.AnnotationScorer
+```
+Output per condition: `a1_`/`a2_` `supported_claim_pct`, `unsupported_claim_pct`, `contradiction_rate`
+(each annotator's share of claims), `fact_interp_accuracy` (pooled `yes` calls / all calls),
+`insufficient_flag_rate`, and `cohen_kappa_label` / `cohen_kappa_fact_interp` between the annotators.
+Report κ alongside the percentages; κ below ~0.6 means the labels need a reconciliation pass first.
 
 `annotation_sample.csv`'s claim splitting: condition C uses the `GroundedAnswer.claims()` the
 pipeline already parsed; A/B split the raw answer text into sentences. The sample is one fixed-seed

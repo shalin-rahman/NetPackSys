@@ -37,7 +37,8 @@ final class LlmSettingsDialog {
         this.configFile = configFile;
     }
 
-    void show(Window owner) {
+    /** Shows the dialog; returns true when the settings were saved (T13i: the viewer then rebuilds its Ask client). */
+    boolean show(Window owner) {
         LlmSettings initial;
         try {
             initial = presenter.load(configFile);
@@ -112,7 +113,7 @@ final class LlmSettingsDialog {
             }
         });
 
-        dialog.showAndWait();
+        return dialog.showAndWait().filter(saveType::equals).isPresent();
     }
 
     private void applyToControls(LlmSettings s) {

@@ -1,5 +1,6 @@
 package core;
 
+import core.capture.CaptureFailedException;
 import core.capture.CaptureService;
 import core.capture.PcapCaptureService;
 import core.capture.SimulatedCaptureService;
@@ -26,17 +27,22 @@ public final class PacketAnalyzerApp {
     private final FileOutputWriter fileWriter;
 
     public PacketAnalyzerApp(Config cfg) throws org.pcap4j.core.PcapNativeException {
-        this.cfg = cfg;
+        this(cfg, captureFor(cfg));
+    }
 
-        CaptureService cs;
+    private static CaptureService captureFor(Config cfg) throws org.pcap4j.core.PcapNativeException {
         if ("sim".equalsIgnoreCase(cfg.iface())) {
-            cs = new SimulatedCaptureService();
-        } else {
-            cs = new PcapCaptureService(cfg.iface());
-            System.out.println(" Live capture initialized on: " + cfg.usedNetwork());
+            return new SimulatedCaptureService();
         }
+        CaptureService cs = new PcapCaptureService(cfg.iface());
+        System.out.println(" Live capture initialized on: " + cfg.usedNetwork());
+        return cs;
+    }
 
-        this.capture = cs;
+    /** Test seam (T16): runs {@code capture} instead of opening an interface. */
+    PacketAnalyzerApp(Config cfg, CaptureService capture) {
+        this.cfg = cfg;
+        this.capture = capture;
         this.consoleAccumulator = new ConsoleOutputAccumulator();
         this.fileWriter = new FileOutputWriter(cfg.outFile());
 
@@ -62,27 +68,25 @@ public final class PacketAnalyzerApp {
         final StructuredBatchExecutor finalExecutor = this.executor;
         final PacketProcessor finalProcessor = this.processor;
 
+        // T16: a capture failure is kept here and rethrown after the finally block, so the executor drains,
+        // the partial log is flushed and closed, and the final report prints first.
+        Throwable captureFailure = null;
+
         try (CaptureService cap = capture) {
             Future<Void> captureFuture = captureExecutor.submit(() -> {
-                try {
-                    capture.startCapture(packet -> {
-                        // ... (same as before)
-                        if (System.currentTimeMillis() > deadline) {
-                            return false;
-                        }
+                capture.startCapture(packet -> {
+                    if (System.currentTimeMillis() > deadline) {
+                        return false;
+                    }
 
-                        final long n = count.incrementAndGet();
-                        finalExecutor.submitBatchTask(() -> {
-                            finalProcessor.process(packet, n);
-                            return Boolean.TRUE;
-                        });
-                        return true;
-                    }, cfg.durationSec());
-                    return null;
-                } catch (Exception e) {
-                    System.err.println("\n Capture failed: " + e.getMessage());
-                    return null;
-                }
+                    final long n = count.incrementAndGet();
+                    finalExecutor.submitBatchTask(() -> {
+                        finalProcessor.process(packet, n);
+                        return Boolean.TRUE;
+                    });
+                    return true;
+                }, cfg.durationSec());
+                return null;
             });
 
             while (!captureFuture.isDone()) {
@@ -109,6 +113,8 @@ public final class PacketAnalyzerApp {
             } catch (TimeoutException e) {
                 System.err.println(" Capture thread timed out during termination, forcing shutdown.");
                 captureFuture.cancel(true);
+            } catch (ExecutionException e) {
+                captureFailure = e.getCause() != null ? e.getCause() : e;
             }
 
         } finally {
@@ -125,6 +131,9 @@ public final class PacketAnalyzerApp {
             long totalPackets = count.get();
             long filteredPackets = processor.getFilteredPacketCount();
             consoleAccumulator.printFinalReport(filteredPackets, totalPackets);
+        }
+        if (captureFailure != null) {
+            throw new CaptureFailedException(count.get(), captureFailure);
         }
         return count.get();
     }

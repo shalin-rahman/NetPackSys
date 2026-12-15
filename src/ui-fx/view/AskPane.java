@@ -62,6 +62,8 @@ public final class AskPane extends VBox {
     private final Label timingLabel = new Label();
     private final Label tokensLabel = new Label();
     private final TitledPane transparencyPane = new TitledPane();
+    private final ScrollPane resultScroll = new ScrollPane();
+    private PipelineStrip pipelineStrip;
     private final TextArea queryJsonArea = new TextArea();
     private final TextArea llmRequestsArea = new TextArea();
     private final VBox validationIssuesBox = new VBox(2);
@@ -161,12 +163,14 @@ public final class AskPane extends VBox {
         timingLabel.getStyleClass().add("hint-label");
         tokensLabel.getStyleClass().add("hint-label");
 
-        resultCard.getChildren().addAll(badgeLabel, rejectionLabel,
+        pipelineStrip = new PipelineStrip(host::animationsOn, this::revealTransparencyPart);
+        resultCard.getChildren().addAll(badgeLabel, pipelineStrip, rejectionLabel,
                 factsHeader, factsBox, interpretationsHeader, interpretationsBox,
                 insufficientHeader, insufficientBox, transparencyPane, footer);
         resultCard.setVisible(false);
 
-        ScrollPane scroll = new ScrollPane(resultCard);
+        ScrollPane scroll = resultScroll;
+        scroll.setContent(resultCard);
         scroll.setFitToWidth(true);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return scroll;
@@ -184,6 +188,13 @@ public final class AskPane extends VBox {
         generation.incrementAndGet();
         resultCard.setVisible(false);
         refreshDisabledState();
+    }
+
+    /** T13i: call after the LLM settings were saved. An answer already being fetched keeps its old client and is kept. */
+    public void onLlmSettingsChanged() {
+        if (!busyIndicator.isVisible()) {
+            refreshDisabledState();
+        }
     }
 
     private void refreshDisabledState() {
@@ -358,6 +369,7 @@ public final class AskPane extends VBox {
         buildResultTable(vm.resultColumns(), vm.resultRows());
 
         transparencyPane.setExpanded("REJECTED".equals(vm.status()));
+        pipelineStrip.show(vm);
     }
 
     private void renderClaims(VBox box, List<AskPresenter.ClaimLine> claims, String emptyText) {
@@ -423,6 +435,33 @@ public final class AskPane extends VBox {
             resultTable.getColumns().add(column);
         }
         resultTable.setItems(FXCollections.observableArrayList(rows));
+    }
+
+    /** T13f: a click on the Query, Validated or Rows chip opens "How this answer was produced" at that part. */
+    private void revealTransparencyPart(String step) {
+        javafx.scene.Node target = switch (step) {
+            case "Query" -> queryJsonArea;
+            case "Validated" -> validationIssuesBox;
+            default -> resultTable;
+        };
+        // Expand without the slide so the scroll target is already at its final position.
+        boolean wasAnimated = transparencyPane.isAnimated();
+        transparencyPane.setAnimated(false);
+        transparencyPane.setExpanded(true);
+        transparencyPane.setAnimated(wasAnimated);
+        // Wait one layout pass so the expanded pane has its real size before scrolling to it.
+        javafx.application.Platform.runLater(() -> {
+            resultCard.applyCss();
+            resultCard.layout();
+            double contentHeight = resultCard.getBoundsInLocal().getHeight();
+            double viewport = resultScroll.getViewportBounds().getHeight();
+            if (contentHeight <= viewport) {
+                return;
+            }
+            double y = resultCard.sceneToLocal(target.localToScene(0, 0)).getY();
+            resultScroll.setVvalue(Math.max(0, Math.min(1, y / (contentHeight - viewport))));
+            target.requestFocus();
+        });
     }
 
     private void fadeIn(javafx.scene.Node node) {

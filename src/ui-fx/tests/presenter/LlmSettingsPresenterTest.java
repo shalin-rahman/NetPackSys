@@ -48,6 +48,20 @@ class LlmSettingsPresenterTest {
         assertEquals(local, LlmSettingsPresenter.locateConfigFile(Map.of(), work));
     }
 
+    @Test
+    void locateConfigFileMatchesCoreLocateFile() throws IOException {
+        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Map<String, String> explicit = Map.of("NPS_LLM_CONFIG", "custom.properties");
+        assertEquals(LlmConfig.locateFile(explicit, work), LlmSettingsPresenter.locateConfigFile(explicit, work));
+        assertEquals(LlmConfig.locateFile(Map.of(), work), LlmSettingsPresenter.locateConfigFile(Map.of(), work));
+
+        Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
+        assertEquals(LlmConfig.locateFile(Map.of(), work), LlmSettingsPresenter.locateConfigFile(Map.of(), work));
+
+        Files.writeString(work.resolve("llm.properties"), "provider=GROQ");
+        assertEquals(LlmConfig.locateFile(Map.of(), work), LlmSettingsPresenter.locateConfigFile(Map.of(), work));
+    }
+
     // ---- choices ----
 
     @Test

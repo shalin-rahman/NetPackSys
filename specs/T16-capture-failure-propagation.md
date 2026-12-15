@@ -1,5 +1,5 @@
 # T16 — Propagate capture failures from core to the CLI and UI
-Status: TODO | Depends: T13b | RQ: – | Size: M
+Status: IN_PROGRESS | Depends: T13b | RQ: – | Size: M
 
 ## Goal
 A live capture that fails stops being reported as a success: core throws a `CaptureFailedException` that
@@ -109,4 +109,23 @@ UI:
 - `specs/T13b-ui-polish.md` → "Feedback, errors and progress" section only
 
 ## Handoff
-(filled at close)
+- 2026-12-15 (implementation session; open decision answered by the user: **load the partial log and warn**):
+  built per Contract. Core: new `capture/CaptureFailedException`. `PcapCaptureService` lost its stderr catch-all;
+  interrupts are still a normal stop. `PacketAnalyzerApp.run()` stores the `ExecutionException` cause and throws
+  `CaptureFailedException(count, cause)` after the `finally` (drain, close, report). There's a package-private
+  `PacketAnalyzerApp(Config, CaptureService)` seam, and the public constructor delegates to it. The CLI prints
+  "Capture failed after N packets on <iface>: <cause>". UI: `UserMessages` classifies a `CaptureFailedException` with N > 0 as
+  WARNING "Capture stopped early" (hint from the classified cause, else the adapter hint). With 0 packets it falls through to
+  the cause. There's a new `UserMessages.packetsBeforeFailure`. The capture `setOnFailed` loads the partial log and shows a warning
+  dialog when N > 0, otherwise the error dialog as before.
+  Tests: `CaptureFailurePropagationTest` 4 green, `UserMessagesTest` +5 (35 green). Root 188 → **192**, ui-fx 163 → **168**.
+  `mvn verify` met all coverage checks.
+  - **Deviation:** the test is at `src/tests/core/CaptureFailurePropagationTest.java` (package `core`), not under
+    `core/capture/`, because the package-private seam is in package `core` and can't be reached from `core.capture`.
+  - **Deviation (safety):** `PcapCaptureService` still swallows an exception raised after `close()` set `shouldStop`
+    (pcap4j throws on a read from a closed handle). That is a deliberate stop, not a failure.
+  - **Observation, not changed:** with N > 0 and a plain `IOException` cause, the hint is the generic file hint ("Check the
+    path and free disk space."), because the Contract says to use the cause's hint when it classifies. An adapter-specific
+    hint would need a rule change.
+  - **Not yet confirmed (needs a display + Npcap + an adapter to unplug; left to the user):** the manual Done-when item.
+    Status stays IN_PROGRESS until it is run.

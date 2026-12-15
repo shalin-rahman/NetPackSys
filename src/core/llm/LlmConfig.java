@@ -67,12 +67,30 @@ public record LlmConfig(Provider provider, String url, String model, String apiK
     private static final int DEFAULT_MAX_ATTEMPTS = 5;
     private static final String DEFAULT_FILE = "llm.properties";
 
-    /** Reads {@code NPS_LLM_CONFIG} (a path), else {@code ./llm.properties} if present, plus the process env. */
+    /**
+     * Where the config file is: {@code NPS_LLM_CONFIG} if set; otherwise the first existing of
+     * {@code workingDir/llm.properties} and {@code workingDir/../../llm.properties} (the repo root, when the viewer
+     * runs from {@code src/ui-fx}); otherwise {@code workingDir/llm.properties}. The settings dialog uses the same rule.
+     */
+    public static Path locateFile(Map<String, String> env, Path workingDir) {
+        String explicit = env.get("NPS_LLM_CONFIG");
+        if (!isBlank(explicit)) {
+            return Path.of(explicit.trim());
+        }
+        Path local = workingDir.resolve(DEFAULT_FILE);
+        if (Files.isRegularFile(local)) {
+            return local;
+        }
+        Path repoRoot = workingDir.resolve("../..").normalize().resolve(DEFAULT_FILE);
+        return Files.isRegularFile(repoRoot) ? repoRoot : local;
+    }
+
+    /** Reads the file {@link #locateFile} finds (if present), plus the process env. */
     public static LlmConfig load() {
         Map<String, String> env = System.getenv();
         Properties file = new Properties();
         String explicit = env.get("NPS_LLM_CONFIG");
-        Path path = isBlank(explicit) ? Path.of(DEFAULT_FILE) : Path.of(explicit);
+        Path path = locateFile(env, Path.of("").toAbsolutePath());
         if (!isBlank(explicit) && !Files.isRegularFile(path)) {
             throw new IllegalStateException("NPS_LLM_CONFIG points to a missing file: " + path);
         }

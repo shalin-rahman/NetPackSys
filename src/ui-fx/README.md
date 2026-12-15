@@ -23,6 +23,14 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
     -   Select any packet to see its fields as an expandable per-layer tree (FRAME and APP expanded by default) and a
         delay-component strip (stacked bar + "Total X ms · bottleneck: Y"); a "Raw" toggle switches back to the plain
         monospace block (`presenter.PacketDetailPresenter`).
+-   **Packet visuals** (T13f, `presenter.VisualModels` + `view.PacketVisuals`): above the tree, nested encapsulation boxes
+    (FRAME outermost, APP innermost, with a one-line summary each) appear outer to inner; clicking one selects and
+    expands that layer in the tree. Below it, a packet-journey lane `[src] Processing · Queuing · Transmission ·
+    Propagation [dst]` replaces the stacked delay bar: widths are to scale (a non-zero segment is at least 3% wide), a dot
+    travels it in 1.5 s, the bottleneck is underlined and pulses once in the warning color, and ↻ replays it.
+-   **Answer pipeline strip** (T13f, `view.PipelineStrip`, Ask tab under the result badge): Question › Query › Validated ›
+    Rows › Evidence › Claims checked, green when done, red where the answer stopped, grey after it, each with its detail
+    as a tooltip. Clicking Query, Validated or Rows opens "How this answer was produced" at that part.
 -   **Statistics Tab**:
     -   Five deterministic views (no LLM): protocol breakdown, top talkers, port activity, hosts, delay stats
         (`presenter.StatsPresenter`, reusing the query/compile/execute pipeline from T06/T09 at `Role.VIEWER`).
@@ -37,7 +45,12 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
         watchlist; invalid input shows an inline error naming the bad field, no modal.
     -   Results table: alert ID, type (humanized), source/target IP, observed fact, explanation, and confidence (as a percent).
     -   Double-clicking an alert jumps to and flashes its first evidence frame in the Packets tab.
--   **File menu**: Open Log… (Ctrl+O, `*.txt`), Reload (F5), Recent (last 5), Export packets/alerts (CSV), View Log File, Exit.
+-   **File menu**: Open Log… (Ctrl+O, `*.txt`), Reload (F5), Recent (last 5), Load demo scenario ▸, Export packets/alerts (CSV), View Log File, Exit.
+-   **Demo scenarios** (File → Load demo scenario ▸ baseline / portScan22 / dnsBurst / slowTls): loads core's seeded
+    `ScenarioDatasets` (seed 42, so a demo always looks the same) without a capture, via `presenter.ScenarioAdapter`.
+    The rows feed the table and the Security, Statistics and Ask tabs exactly as a loaded log would (capture id `demo:<name>`).
+    Synthetic data is always marked: the window title reads "Demo: <name> (synthetic data)", a `SYNTHETIC` badge shows in
+    the status bar, and Reload / View Log File are disabled because there is no file.
 -   **User Manual** (Help menu or F1):
     -   Opens the repository's `docs/USER_MANUAL.md` (copied onto the classpath by `pom.xml`), with a contents list and one section at a time.
 -   **Feedback, errors and progress**:
@@ -120,6 +133,28 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 -   **"Raw" toggle**: a `CheckBox`, bound via `visibleProperty`/`managedProperty` so the tree+strip and the old
     monospace `TextArea` are just shown/hidden in a `StackPane`, not rebuilt.
 
+### T13d decisions where the spec left the exact approach open
+-   **Demo rows carry no per-layer delays.** `ScenarioDatasets` sets only `totalDelayMs`, so the synthetic block has a
+    `DELAY_SUMMARY` but no `ProcessingDelay`/… fields. The delay strip shows the total and no breakdown, and the Delay
+    Analysis tab says so. Inventing component delays would be fake data.
+-   **Table order**: demo records are sorted by timestamp, then frame number (the scenario lists the background rows
+    first and the anomaly rows after them), so relative time starts at the earliest packet.
+-   **Success message** comes from a new `UserMessages.demoLoaded` (CLAUDE.md: messages come only from `UserMessages`).
+    That is one file outside T13d's listed Scope, plus one `UserMessagesTest` case.
+-   **APP fields** are written sorted by key, and any tab or newline inside a value becomes a space, so the block stays one
+    line per layer. A missing value is left out, never written as `null`.
+
+### T13f decisions where the spec left the exact approach open
+-   **Evidence chip detail** says "first rows only", not "first N only": the cap (50) lives in core's `EvidenceBundle` and
+    isn't in `AskViewModel`, and T13f may not change either.
+-   **Failure details**: Validated → "N issues"; anything whose rejection text starts with "Evidence database error" →
+    "Evidence database error"; a REJECTED answer with no query → "No query produced"; any other ERROR → "LLM error".
+    An LLM failure after the rows were fetched therefore stops at "Claims checked".
+-   **Bottleneck without motion**: the bottleneck segment is also underlined in the warning color, so with Animations
+    off (no pulse) the information is still on screen.
+-   The old T13c delay-strip code in `PacketLogViewer` (`updateDelayStrip`/`growSegment`) was removed; the journey lane
+    keeps its "Total X ms · bottleneck: Y" line.
+
 ## Known limitations (as of 2026-12-13)
 -   `run_admin.ps1` hardcodes another user's JDK path and an older Maven version; not fixed here (recorded as a
     follow-up in the T13b spec, out of scope for this task).
@@ -132,8 +167,8 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 |---|---|
 | [T13](../../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM. Implemented; the spec's manual `javafx:run` checks are still pending a human pass. |
 | [T13c](../../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown. Implemented; the spec's manual checks are still pending a human pass. |
-| [T13d](../../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data |
-| [T13f](../../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip |
+| [T13d](../../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data. Implemented. |
+| [T13f](../../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip. Implemented. |
 | [T13g](../../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence |
 
 ### UI conventions for new work

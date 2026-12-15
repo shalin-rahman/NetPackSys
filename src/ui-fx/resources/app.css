@@ -116,3 +116,84 @@
     -fx-text-fill: #9fb0bd;
     -fx-font-size: 13px;
 }
+
+/* T13f: packet journey, encapsulation boxes, answer-pipeline strip. Segment colours match the T13c delay strip. */
+.journey-seg { -fx-background-radius: 2; }
+.journey-seg-processing { -fx-background-color: #4C72B0; }
+.journey-seg-queuing { -fx-background-color: #C44E52; }
+.journey-seg-transmission { -fx-background-color: #DD8452; }
+.journey-seg-propagation { -fx-background-color: #55A868; }
+.journey-bottleneck {
+    -fx-border-color: #c77700;
+    -fx-border-width: 0 0 3 0;
+}
+.journey-pulse { -fx-background-color: #c77700; }
+.journey-dot {
+    -fx-fill: white;
+    -fx-stroke: #263238;
+    -fx-stroke-width: 1.5;
+}
+.journey-node {
+    -fx-font-size: 11px;
+    -fx-text-fill: #455a64;
+}
+.journey-ms {
+    -fx-font-size: 10px;
+    -fx-text-fill: #666666;
+}
+.journey-replay {
+    -fx-font-size: 11px;
+    -fx-padding: 0 6 0 6;
+}
+
+.encap-box {
+    -fx-padding: 3 6 4 6;
+    -fx-spacing: 2;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: #b0bec5;
+}
+.encap-box:hover { -fx-border-color: #0B7285; }
+.encap-title { -fx-font-size: 11px; }
+.encap-depth-0 { -fx-background-color: #eceff1; }
+.encap-depth-1 { -fx-background-color: #e3eaee; }
+.encap-depth-2 { -fx-background-color: #d9e6ec; }
+.encap-depth-3 { -fx-background-color: #cfe2ea; }
+.encap-depth-4 { -fx-background-color: #c4dde8; }
+.encap-depth-5 { -fx-background-color: #b9d8e5; }
+
+.pipeline-strip { -fx-padding: 2 0 2 0; }
+
+/* T13g: evidence replay. Flash strokes are saturated versions of the .proto-* row tints. */
+.replay-pane { -fx-background-color: white; }
+.replay-line {
+    -fx-stroke: #b0bec5;
+    -fx-stroke-width: 1;
+}
+.replay-flash { -fx-stroke-width: 3; }
+.replay-flash.proto-tcp { -fx-stroke: #1565c0; }
+.replay-flash.proto-udp { -fx-stroke: #2e7d32; }
+.replay-flash.proto-dns { -fx-stroke: #c77700; }
+.replay-flash.proto-http { -fx-stroke: #6a1b9a; }
+.replay-flash.proto-tls { -fx-stroke: #00897b; }
+.replay-flash.proto-other { -fx-stroke: #455a64; }
+.replay-hub {
+    -fx-fill: #0B7285;
+    -fx-stroke: white;
+    -fx-stroke-width: 2;
+}
+.replay-hub-label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.replay-target {
+    -fx-fill: #eceff1;
+    -fx-stroke: #455a64;
+}
+.replay-target:hover { -fx-stroke: #0B7285; -fx-stroke-width: 2; }
+.replay-target-label { -fx-font-size: 10px; }
+.replay-counter {
+    -fx-font-size: 10px;
+    -fx-text-fill: #0B7285;
+    -fx-font-weight: bold;
+}

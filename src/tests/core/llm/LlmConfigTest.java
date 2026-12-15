@@ -1,6 +1,11 @@
 package core.llm;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -135,5 +140,38 @@ public class LlmConfigTest {
                 env("NPS_LLM_PROVIDER", "anthropic", "NPS_LLM_MODEL", "m", "NPS_LLM_API_KEY", "k"), file())));
         assertInstanceOf(GeminiLlmClient.class, LlmClientFactory.create(LlmConfig.resolve(
                 env("NPS_LLM_PROVIDER", "gemini", "NPS_LLM_MODEL", "m", "NPS_LLM_API_KEY", "k"), file())));
+    }
+
+    // ---- file location (T13i) ----
+
+    @TempDir
+    Path dir;
+
+    @Test
+    void locateFile_fallsBackToRepoRootFromUiFxWorkingDir() throws IOException {
+        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Path root = Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
+
+        assertEquals(root.toAbsolutePath().normalize(), LlmConfig.locateFile(Map.of(), work).toAbsolutePath().normalize());
+    }
+
+    @Test
+    void locateFile_localFileWinsOverRepoRoot_noneFoundMeansLocal() throws IOException {
+        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        assertEquals(work.resolve("llm.properties"), LlmConfig.locateFile(Map.of(), work));
+
+        Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
+        Path local = Files.writeString(work.resolve("llm.properties"), "provider=GEMINI");
+        assertEquals(local, LlmConfig.locateFile(Map.of(), work));
+    }
+
+    @Test
+    void locateFile_envVarWinsEvenWhenOthersExist() throws IOException {
+        Path work = Files.createDirectories(dir.resolve("src/ui-fx"));
+        Files.writeString(dir.resolve("llm.properties"), "provider=GROQ");
+        Files.writeString(work.resolve("llm.properties"), "provider=GEMINI");
+
+        assertEquals(Path.of("custom.properties"),
+                LlmConfig.locateFile(Map.of("NPS_LLM_CONFIG", " custom.properties "), work));
     }
 }

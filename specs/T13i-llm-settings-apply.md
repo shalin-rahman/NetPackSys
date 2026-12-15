@@ -1,5 +1,5 @@
 # T13i — LLM settings: one config-file location, and saved settings take effect
-Status: TODO | Depends: T13e | RQ: – | Size: S
+Status: IN_PROGRESS | Depends: T13e | RQ: – | Size: S
 
 ## Goal
 The LLM settings dialog edits the same `llm.properties` that `LlmConfig.load()` reads, and a saved change is
@@ -68,4 +68,16 @@ The Contract assumes the first.
 - `specs/T13e-llm-settings-dialog.md` Handoff (origin of the `../../` fallback)
 
 ## Handoff
-(filled at close)
+- 2026-12-15 (implementation session; open decision answered by the user: **move the fallback into core**):
+  `LlmConfig.locateFile(env, workingDir)` (NPS_LLM_CONFIG, trimmed; else ./llm.properties; else ../../llm.properties;
+  else ./llm.properties) is now what `load()` uses; `LlmSettingsPresenter.locateConfigFile` delegates to it (its unused
+  `FILE_NAME` constant was removed). **Save callback API:** `LlmSettingsDialog.show(owner)` now returns `boolean`
+  (true = saved). `PacketLogViewer.onLlmSettingsSaved()` sets `askLlm`/`askLlmConfigError` to null, calls `rebuildAskService()`
+  if a session is open, then `AskPane.onLlmSettingsChanged()` (new, public, a no-op while an Ask is running, so that answer
+  keeps its old client). `rebuildAskService` clears the error on success and drops a stale `askService` on failure.
+  Tests: `LlmConfigTest` +3 (14 green), `LlmSettingsPresenterTest` +1 (18 green). Root total **188**, ui-fx **163**. `mvn verify`
+  met all coverage checks.
+  - **Deviation:** `view/AskPane.java` (one small public method) is outside Scope. Without it, the Ask tab would keep showing
+    the old "LLM not configured" banner after a successful save until the next log load.
+  - **Not yet confirmed (needs a display):** the manual Done-when item (change the model, save, then the next Ask shows the
+    new model with no restart). Status stays IN_PROGRESS until it is run.

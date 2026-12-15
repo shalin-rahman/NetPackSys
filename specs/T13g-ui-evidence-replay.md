@@ -1,5 +1,5 @@
 # T13g — UI evidence replay: animate a security alert or demo scenario (ui-fx)
-Status: TODO | Depends: T13d, T13f | RQ: – (enables RQ3 usability; demo) | Size: M
+Status: IN_PROGRESS | Depends: T13d, T13f | RQ: – (enables RQ3 usability; demo) | Size: M
 
 ## Goal
 Let a user replay the packets behind a security alert (or a whole demo scenario) as a timed animation, so a port scan or a
@@ -68,3 +68,16 @@ record headers of `PacketEvidence` and `SecurityAlert` (grep).
 ## Handoff
 - 2026-12-13 (spec-only session): created when the user chose "scan / burst replay" among the animated views; split from T13f
   to keep each task within size M.
+- 2026-12-15 (implementation session): built per Contract. `presenter/ReplayModel` (build, playAt, progressText,
+  plus `durationMs` and `group(replay, maxNodes)`: the >24-target "group by host with port count" rule, kept out of
+  the view so it's tested), `view/ReplayPane` (non-modal window: hub + clockwise ring, flash-then-settle lines in
+  `.replay-flash.proto-*` colours, hit counters, Play/Pause (Space), 0.5×–4×, scrubber, progress text). Entry points:
+  the Security tab's "Replay ▶" (enabled on alert selection) and View → "Replay demo scenario" (enabled only while a T13d demo
+  is loaded). Any data change (log load, demo load, failed load) closes an open replay window.
+  Tests: `ReplayModelTest` 8 green (the spec's 7 + 1 for `group`). ui-fx total 154 → **162**. `mvn verify` met all coverage checks.
+  - **Decisions:** replay starts paused, showing nothing yet. Animations off → Play jumps to the end with no flashes, and
+    the scrubber still redraws. An alert with no evidence frames shows an INFO status instead of replaying every row (null = all).
+  - **Known effect of the contract:** with "first 500 by time", a portScan22 demo replay is mostly background rows, with the scan rows
+    only at its end (the scan is in the last 10 minutes; not counted exactly). The hub is still the scanner (test 7), but the alert's own Replay ▶
+    is the better demo of the fan-out. dnsBurst's 30 s burst in a ~35 min span plays in a fraction of a second; use the scrubber.
+  - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.

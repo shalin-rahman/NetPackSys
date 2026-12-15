@@ -1,5 +1,5 @@
 # T13f — UI animated visuals: packet journey, encapsulation, answer pipeline (ui-fx)
-Status: TODO | Depends: T13c | RQ: – (enables RQ3 usability) | Size: M
+Status: IN_PROGRESS | Depends: T13c | RQ: – (enables RQ3 usability) | Size: M
 
 ## Goal
 Help users see three things that are hard to read from text: where a packet's delay goes, how its layers wrap each other,
@@ -88,3 +88,13 @@ pane only), `src/ui-fx/resources/app.css`, `specs/_context/log-format.md`.
 - 2026-12-13 (spec-only session): created when the user asked for small animated views that help users visualize (options chosen:
   packet journey, encapsulation unwrap, answer pipeline reveal; placement "hybrid": polish into T13b/T13/T13c, larger visuals
   here and in T13g). Split from T13g to keep each task within size M.
+- 2026-12-15 (implementation session): built per Contract. `presenter/VisualModels` (journey, encapsulation, pipeline),
+  `view/PacketVisuals` (encapsulation boxes above the layer tree, journey lane below it, replacing T13c's stacked bar
+  and keeping its "Total … · bottleneck" line), and `view/PipelineStrip` (under the Ask badge; a click on Query/Validated/Rows
+  expands "How this answer was produced", with its slide animation turned off, and scrolls to that part). The CSS classes
+  are in `app.css` (`journey-*`, `encap-*`, `pipeline-strip`).
+  Tests: `VisualModelsTest` 9 green. ui-fx total 145 → **154** (+9). `mvn verify` met all coverage checks.
+  - **Deviations/decisions:** the Evidence chip says "first rows only" because the cap (50) isn't in `AskViewModel`.
+    The failure-detail mapping is recorded in the README ("T13f decisions"). The bottleneck segment is also underlined in the
+    warning color, so with Animations off the information is still shown. The old `updateDelayStrip`/`growSegment` were removed.
+  - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.

@@ -124,7 +124,13 @@ public class PacketAnalyzer {
                 } catch (PcapNativeException e) {
                     System.err.printf(" Capture initialization failed on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, e.getMessage());
                 } catch (Throwable t) {
-                    System.err.printf(" Unexpected error during capture on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, t.getMessage());
+                    if (t instanceof core.capture.CaptureFailedException cfe) {
+                        Throwable cause = cfe.getCause() != null ? cfe.getCause() : cfe;
+                        System.err.printf(" Capture failed after %d packets on %s: %s. Retrying on next active interface.\n",
+                                cfe.packetsBeforeFailure(), currentUsedNetwork, cause.getMessage());
+                    } else {
+                        System.err.printf(" Unexpected error during capture on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, t.getMessage());
+                    }
                 }
 
                 currentIfaceIndex++;

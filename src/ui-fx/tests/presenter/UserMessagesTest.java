@@ -1,6 +1,8 @@
 package presenter;
 
+import core.capture.CaptureFailedException;
 import core.llm.LlmException;
+import org.pcap4j.core.PcapNativeException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -98,6 +100,14 @@ class UserMessagesTest {
     }
 
     @Test
+    void demoLoaded_isSuccessAndSaysSynthetic() {
+        UserMessage msg = UserMessages.demoLoaded("portScan22", 1594);
+        assertEquals(Level.SUCCESS, msg.level());
+        assertTrue(msg.what().startsWith("Loaded demo portScan22: "));
+        assertTrue(msg.what().endsWith(" synthetic packets"));
+    }
+
+    @Test
     void loadResult_zeroPacketsAndZeroSkipped_isWarning() {
         UserMessage msg = UserMessages.loadResult("log.txt", 0, 0, 100);
         assertEquals(Level.WARNING, msg.level());
@@ -140,5 +150,55 @@ class UserMessagesTest {
         assertEquals("1.0 KB", UserMessages.fileSize(1024));
         assertEquals("1.5 KB", UserMessages.fileSize(1536));
         assertEquals("2.3 MB", UserMessages.fileSize(2_400_000));
+    }
+
+    // ---- T16: capture failures ----
+
+    private static final String NPCAP_HINT =
+            "Install Npcap (WinPcap-compatible mode), run as Administrator, or use Simulation Mode.";
+
+    @Test
+    void captureFailedAfterPackets_isWarningStoppedEarly() {
+        UserMessage msg = UserMessages.fromException(Operation.CAPTURE, new CaptureFailedException(5, new IOException()));
+        assertEquals(Level.WARNING, msg.level());
+        assertEquals("Capture stopped early", msg.title());
+        assertTrue(msg.what().contains("5"), msg.what());
+    }
+
+    @Test
+    void captureFailedWithZeroPackets_usesTheCause_driverUnavailable() {
+        UserMessage msg = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(0, new PcapNativeException("x")));
+        assertEquals(Level.ERROR, msg.level());
+        assertEquals("Capture driver unavailable", msg.title());
+    }
+
+    @Test
+    void captureFailedWithZeroPackets_unknownCause_isUnexpectedError() {
+        UserMessage msg = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(0, new RuntimeException("x")));
+        assertNotEquals(Level.SUCCESS, msg.level());
+        assertNotEquals(Level.WARNING, msg.level());
+        assertEquals("Unexpected error", msg.title());
+    }
+
+    @Test
+    void captureFailedAfterPackets_hintComesFromClassifiedCause_elseAdapterHint() {
+        UserMessage npcap = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(7, new PcapNativeException("x")));
+        assertEquals(Level.WARNING, npcap.level());
+        assertEquals(NPCAP_HINT, npcap.hint());
+
+        UserMessage unknown = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(7, new RuntimeException("x")));
+        assertEquals("Check the network adapter and try again.", unknown.hint());
+    }
+
+    @Test
+    void packetsBeforeFailure_walksTheCauseChain() {
+        assertEquals(4, UserMessages.packetsBeforeFailure(
+                new RuntimeException(new CaptureFailedException(4, new IOException()))));
+        assertEquals(0, UserMessages.packetsBeforeFailure(new IOException("unrelated")));
+        assertEquals(0, UserMessages.packetsBeforeFailure(null));
     }
 }

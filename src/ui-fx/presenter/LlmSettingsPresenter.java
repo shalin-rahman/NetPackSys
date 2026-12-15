@@ -35,7 +35,6 @@ public final class LlmSettingsPresenter {
     public static final int DEFAULT_TIMEOUT_SECONDS = 60;
     public static final int DEFAULT_MAX_ATTEMPTS = 5;
     static final String SHARED_KEY_ENV = "NPS_LLM_API_KEY";
-    private static final String FILE_NAME = "llm.properties";
     private static final List<String> HEADER = List.of(
             "# NetPackSys LLM configuration, written by the viewer's LLM settings dialog.",
             "# NPS_LLM_* env vars override this file. The API key never goes here, only the env var holding it.");
@@ -56,18 +55,9 @@ public final class LlmSettingsPresenter {
         this.clientFactory = clientFactory;
     }
 
-    /** {@code NPS_LLM_CONFIG}, else the first existing of ./llm.properties and ../../llm.properties, else ./llm.properties. */
+    /** The same file {@link LlmConfig#load()} reads (T13i): delegates to {@link LlmConfig#locateFile}. */
     public static Path locateConfigFile(Map<String, String> env, Path workingDir) {
-        String explicit = env.get("NPS_LLM_CONFIG");
-        if (!isBlank(explicit)) {
-            return Path.of(explicit.trim());
-        }
-        Path local = workingDir.resolve(FILE_NAME);
-        if (Files.isRegularFile(local)) {
-            return local;
-        }
-        Path repoRoot = workingDir.resolve("../..").normalize().resolve(FILE_NAME);
-        return Files.isRegularFile(repoRoot) ? repoRoot : local;
+        return LlmConfig.locateFile(env, workingDir);
     }
 
     // ---- choices -------------------------------------------------------------------------------------------
