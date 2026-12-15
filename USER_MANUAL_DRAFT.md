@@ -37,6 +37,7 @@ get data on screen.
   without Npcap or elevated privileges; produces deterministic synthetic traffic).
 - **Duration** in seconds (validated — must be a whole number ≥ 1; Start stays disabled until it is).
 - **Protocols** to keep: ALL, TCP, UDP, HTTP, DNS, TLS (checkboxes).
+  ALL also keeps other IPv4 traffic such as ICMP (ping), which has no ports.
 - An **output file** path.
 
 While capturing, a progress dialog shows "Capturing on \<iface> — N of M s", then "Finishing — writing
@@ -71,6 +72,8 @@ sort numerically, not lexicographically. Rows are tinted by protocol.
 
 ## Packet Details
 
+For plain-HTTP requests the APP layer includes `Host`, the site that was requested.
+
 Selecting a row shows:
 - An **expandable per-layer field tree** (FRAME, LINK, NETWORK, TRANSPORT, APP — FRAME and APP expanded
   by default). A **Raw** toggle switches to the original plain-text block instead.
@@ -88,6 +91,8 @@ top talkers, port activity, hosts, and delay statistics. Protocol breakdown and 
 show a pie or bar chart above their table. Double-clicking a row jumps straight to the matching packet
 when there's exactly one match, otherwise filters the Packets tab down to that row's key (e.g. a protocol
 or source IP).
+Protocol breakdown counts TCP and UDP packets with no recognised application protocol (HTTP, DNS, TLS) as
+`TCP` or `UDP`.
 
 ## Delay Analysis Tab
 

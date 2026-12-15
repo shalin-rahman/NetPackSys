@@ -4,11 +4,14 @@ import core.eval.ScenarioDatasets;
 import core.evidence.PacketEvidence;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,8 +85,81 @@ public class PortScanDetectorTest {
         }
     }
 
+    @Test
+    public void portsInsideWindowAlertWithFullCount() {
+        List<SecurityAlert> alerts = tenMinuteDetector().detect(ports(1, 60, T0, Duration.ofSeconds(2)));
+        assertEquals(1, alerts.size());
+        assertEquals("60 distinct ports from 10.0.0.5 to 10.0.0.9 in 10m", alerts.get(0).observedFact());
+    }
+
+    @Test
+    public void portsSpreadBeyondWindowProduceNoAlert() {
+        assertTrue(tenMinuteDetector().detect(ports(1, 60, T0, Duration.ofMinutes(3))).isEmpty());
+    }
+
+    @Test
+    public void widerWindowCatchesTheSlowSweep() {
+        List<SecurityAlert> alerts = new PortScanDetector(50, 20, Duration.ofHours(4))
+                .detect(ports(1, 60, T0, Duration.ofMinutes(3)));
+        assertEquals(1, alerts.size());
+    }
+
+    @Test
+    public void alertCountsAndCitesOnlyTheBusiestWindow() {
+        // The slow ports come first in the input, to prove rows are ordered by time and not by position.
+        List<PacketEvidence> rows = new ArrayList<>(
+                ports(56, 30, T0.plus(Duration.ofMinutes(20)), Duration.ofMinutes(2)));
+        rows.addAll(ports(1, 55, T0, Duration.ofSeconds(5)));
+
+        List<SecurityAlert> alerts = tenMinuteDetector().detect(rows);
+
+        assertEquals(1, alerts.size());
+        assertTrue(alerts.get(0).observedFact().startsWith("55 distinct ports"));
+        assertEquals(LongStream.rangeClosed(1, 55).boxed().toList(), alerts.get(0).evidenceFrameNos());
+    }
+
+    @Test
+    public void horizontalSweepAlertsOnlyWithinWindow() {
+        List<SecurityAlert> fast = tenMinuteDetector().detect(hosts(25, Duration.ofSeconds(2)));
+        assertEquals(1, fast.size());
+        assertEquals(25, fast.get(0).evidenceFrameNos().size());
+        assertTrue(tenMinuteDetector().detect(hosts(25, Duration.ofMinutes(7))).isEmpty());
+    }
+
+    @Test
+    public void rowsWithoutTimestampsAreCountedOverTheWholeCapture() {
+        List<SecurityAlert> alerts = tenMinuteDetector().detect(ports(1, 60, Instant.EPOCH, Duration.ZERO));
+        assertEquals(1, alerts.size());
+        assertEquals(60, alerts.get(0).evidenceFrameNos().size());
+    }
+
+    private static final Instant T0 = Instant.parse("2026-01-01T00:00:00Z");
+
+    private static PortScanDetector tenMinuteDetector() {
+        return new PortScanDetector(50, 20, Duration.ofMinutes(10));
+    }
+
+    /** One src→dst row per port, {@code step} apart; the frame number equals the port. */
+    private static List<PacketEvidence> ports(int firstPort, int count, Instant start, Duration step) {
+        return IntStream.range(0, count)
+                .mapToObj(i -> row(firstPort + i, firstPort + i, start.plus(step.multipliedBy(i)),
+                        "10.0.0.5", "10.0.0.9"))
+                .toList();
+    }
+
+    /** One row per destination host on port 22, {@code step} apart. */
+    private static List<PacketEvidence> hosts(int count, Duration step) {
+        return IntStream.rangeClosed(1, count)
+                .mapToObj(i -> row(22, i, T0.plus(step.multipliedBy(i)), "10.0.0.5", "10.0.1." + i))
+                .toList();
+    }
+
     private static PacketEvidence row(int port, long frameNo, String srcIp, String dstIp) {
-        return new PacketEvidence("cap", frameNo, Instant.ofEpochMilli(frameNo), srcIp, dstIp,
+        return row(port, frameNo, Instant.ofEpochMilli(frameNo), srcIp, dstIp);
+    }
+
+    private static PacketEvidence row(int port, long frameNo, Instant ts, String srcIp, String dstIp) {
+        return new PacketEvidence("cap", frameNo, ts, srcIp, dstIp,
                 40000 + port, port, "TCP", null, 60, 0.1, "SYN", Map.of());
     }
 }

@@ -110,7 +110,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | DONE |
 | T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | IN_PROGRESS |
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
-| T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
+| T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
@@ -222,10 +222,10 @@ T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every vie
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
 `ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
 
-**Next up (2026-12-15).** By the Next-task rule this is T12: the critical path, IN_PROGRESS, all deps DONE. It waits on the
-user's key setup (T12 Handoff "next-session checklist"), which also closes T04h. User-only checks still open: T19
-`javafx:run` from `ui-fx/`, and `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`). If T12 has to
-wait, the rule picks T06d (VIEWER-role data leak); the review notes above rank T17 first by impact.
+**Next up (2026-12-16).** T12 (critical path) waits on the user's extra Groq keys (T12 Handoff "next-session
+checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
+User-only checks still open include T15 (`javafx:run`), T17 (live ICMP), T06e (Protocol breakdown) and T19
+(`javafx:run` from `ui-fx/`); `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

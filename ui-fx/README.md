@@ -34,6 +34,7 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
 -   **Statistics Tab**:
     -   Five deterministic views (no LLM): protocol breakdown, top talkers, port activity, hosts, delay stats
         (`presenter.StatsPresenter`, reusing the query/compile/execute pipeline from T06/T09 at `Role.VIEWER`).
+    -   Protocol breakdown counts TCP/UDP packets with no recognised application protocol as `TCP`/`UDP`.
     -   Protocol breakdown and top talkers/port activity show a pie or bar chart above the table; double-clicking a row
         jumps straight to its packet when there's exactly one match, otherwise filters the Packets tab by that row's key.
 -   **Delay Analysis Tab**:

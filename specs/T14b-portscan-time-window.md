@@ -1,5 +1,5 @@
 # T14b — Port-scan detector: honour the time window
-Status: TODO | Depends: T14 | RQ: 1,2 | Size: S
+Status: DONE | Depends: T14 | RQ: 1,2 | Size: S
 
 ## Goal
 `PortScanDetector` raises an alert only when the distinct-port or distinct-host threshold is reached **within**
@@ -41,9 +41,9 @@ evenly gets "60 distinct ports … in 10m", which is false, and the Security tab
    spread out, say so in the Handoff rather than editing it silently.
 
 ## Done when
-- [ ] `bash tools/mvn.sh -q test -Dtest=PortScanDetectorTest` green
-- [ ] `bash tools/mvn.sh -q test` green; ui-fx `mvn -q test` green (`SecurityScanPresenterTest` unchanged)
-- [ ] Check `ScenarioDatasets`' port-scan scenario still triggers (it uses a 10-minute window; see line 59)
+- [x] `bash tools/mvn.sh -q test -Dtest=PortScanDetectorTest` green
+- [x] `bash tools/mvn.sh -q test` green; ui-fx `mvn -q test` green (`SecurityScanPresenterTest` unchanged)
+- [x] Check `ScenarioDatasets`' port-scan scenario still triggers (it uses a 10-minute window; see line 59)
 
 ## Context
 - `src/core/security/PortScanDetector.java`, `src/core/evidence/PacketEvidence.java` (signature only)
@@ -51,4 +51,8 @@ evenly gets "60 distinct ports … in 10m", which is false, and the Security tab
 - `src/core/eval/ScenarioDatasets.java` lines 50-80 (the port-scan scenario's timestamps)
 
 ## Handoff
-(filled at close)
+**2026-12-16** — DONE.
+- `PortScanDetector` slides the window over each group sorted by `ts`; one alert per group, count and `frameNos` from the busiest window.
+- Message keeps "in <window>". EPOCH rows are one instant, so an all-EPOCH group is still counted whole (no special case).
+- `PortScanDetectorTest` +6 (11/11; 3 failed first). Existing T14 tests unchanged and green, including the port-scan scenario.
+- `clean install` root 247/247; ui-fx `clean verify` 170/170, coverage gate met; no diagnostics on the touched files.
