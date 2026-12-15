@@ -370,7 +370,7 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   1000 seen on 2026-12-13. A full 1-rep run needs >300 requests, so it cannot fit in one key's day. Deleted the junk smoke
   CSVs and restored the tracked `summary.csv`/`annotation_sample.csv` via git; no code changed.
   - **User decision:** support several Groq/other keys and models with automatic switching → new spec **T04h**
-    (`specs/T04h-llm-failover-profiles.md`, fallback profiles in `llm.properties` + sticky `FailoverLlmClient`).
+    (`specs/T04h-llm-failover-profiles.md`: several keys per profile via a comma list in `api_key_env`, fallback profiles, sticky `FailoverLlmClient`, docs updated in the same session).
     T12 is **BLOCKED on T04h**.
   - Next session (after T04h): smoke run `". 1 4"` first, then full `". 1"`. Caution: if failover switches model
     mid-run, rows from different models get mixed. Record which model answered (T04h's out-of-scope follow-up: a

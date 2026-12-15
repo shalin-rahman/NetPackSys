@@ -112,7 +112,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
-| T04h | Multiple LLM keys/models with automatic failover | T04g | 1,2 | S | TODO |
+| T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | TODO |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
