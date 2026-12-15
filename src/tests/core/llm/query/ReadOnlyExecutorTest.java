@@ -43,7 +43,7 @@ public class ReadOnlyExecutorTest {
                     new TimeWindow(null, windowStart, windowEnd),
                     List.of(), 10);
 
-            CompiledQuery cq = compiler.compile(spec, scenario.id(), windowEnd);
+            CompiledQuery cq = compiler.compile(spec, scenario.id(), windowEnd, Role.ANALYST);
             ReadOnlyExecutor executor = new ReadOnlyExecutor(store);
             QueryResult result = executor.run(cq);
 
@@ -80,7 +80,7 @@ public class ReadOnlyExecutorTest {
             store.insertAll(rows);
 
             QuerySpec spec = new QuerySpec(QueryIntent.TOP_TALKERS, List.of(), null, List.of(), 3);
-            CompiledQuery cq = compiler.compile(spec, "capX", Instant.now());
+            CompiledQuery cq = compiler.compile(spec, "capX", Instant.now(), Role.ANALYST);
             ReadOnlyExecutor executor = new ReadOnlyExecutor(store);
             QueryResult result = executor.run(cq);
 

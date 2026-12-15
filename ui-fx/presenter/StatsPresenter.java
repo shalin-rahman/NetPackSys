@@ -51,7 +51,7 @@ public final class StatsPresenter {
 
         QueryResult result;
         try {
-            CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now());
+            CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now(), ROLE);
             result = new ReadOnlyExecutor(session.store()).run(compiled);
         } catch (SQLException | RuntimeException e) {
             UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.STATS, e);
@@ -146,7 +146,7 @@ public final class StatsPresenter {
             if (!validator.validate(spec, ROLE).ok()) {
                 return null;
             }
-            CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now());
+            CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now(), ROLE);
             QueryResult result = new ReadOnlyExecutor(session.store()).run(compiled);
             return result.frameNos().size() == 1 ? result.frameNos().get(0) : null;
         } catch (SQLException | RuntimeException e) {

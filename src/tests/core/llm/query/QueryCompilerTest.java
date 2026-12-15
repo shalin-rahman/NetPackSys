@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -29,7 +30,7 @@ public class QueryCompilerTest {
                 List.of("src_ip"), 100);
         Instant anchor = Instant.parse("2026-01-01T01:00:00Z");
 
-        CompiledQuery cq = compiler.compile(spec, "cap1", anchor);
+        CompiledQuery cq = compiler.compile(spec, "cap1", anchor, Role.ANALYST);
 
         assertFalse(cq.sql().contains("22"), cq.sql());
         assertFalse(IP_PATTERN.matcher(cq.sql()).find(), cq.sql());
@@ -47,7 +48,7 @@ public class QueryCompilerTest {
                 List.of(new Filter("info", "=", "x' OR 1=1")),
                 null, List.of(), 10);
 
-        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now(), Role.ANALYST);
 
         assertFalse(cq.sql().contains("OR 1=1"), cq.sql());
         assertFalse(cq.sql().contains("x'"), cq.sql());
@@ -58,7 +59,7 @@ public class QueryCompilerTest {
     public void listHostsGroupBySrcIpStillUsesPSrcIp() {
         QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("src_ip"), 50);
 
-        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now(), Role.ANALYST);
 
         assertTrue(cq.sql().contains("p.src_ip"), cq.sql());
         assertFalse(cq.sql().contains("af.value"), cq.sql());
@@ -68,7 +69,7 @@ public class QueryCompilerTest {
     public void listHostsGroupByAppSniUsesAppFieldsValue() {
         QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.SNI"), 50);
 
-        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now(), Role.ANALYST);
 
         assertTrue(cq.sql().contains("af.value"), cq.sql());
         assertFalse(cq.sql().contains("p.src_ip"), cq.sql());
@@ -80,7 +81,7 @@ public class QueryCompilerTest {
     public void listHostsGroupByAppQueryUsesAppFieldsValue() {
         QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.Query"), 50);
 
-        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now());
+        CompiledQuery cq = compiler.compile(spec, "cap1", Instant.now(), Role.ANALYST);
 
         assertTrue(cq.sql().contains("af.value"), cq.sql());
         assertFalse(cq.sql().contains("p.src_ip"), cq.sql());
@@ -99,7 +100,7 @@ public class QueryCompilerTest {
                             "TCP", "TLS", 100, 1.0, "other.com", Map.of("SNI", "other.com"))));
 
             QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.SNI"), 50);
-            CompiledQuery cq = compiler.compile(spec, "cap1", ts.plusSeconds(60));
+            CompiledQuery cq = compiler.compile(spec, "cap1", ts.plusSeconds(60), Role.ANALYST);
 
             QueryResult result = new ReadOnlyExecutor(store).run(cq);
 
@@ -111,6 +112,46 @@ public class QueryCompilerTest {
                 assertFalse(IP_PATTERN.matcher((String) host).find(), String.valueOf(host));
             }
         }
+    }
+
+    private QueryResult listPacketsWithSecretInfo(Path dir, Role role, List<String> sqlOut) throws Exception {
+        Instant ts = Instant.parse("2026-01-01T00:00:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(new PacketEvidence("cap1", 1, ts, "10.0.0.1", "10.0.0.2", 50000, 80,
+                    "TCP", "HTTP", 100, 1.0, "GET /secret", Map.of())));
+            QuerySpec spec = new QuerySpec(QueryIntent.LIST_PACKETS, List.of(), null, List.of(), 10);
+            CompiledQuery cq = compiler.compile(spec, "cap1", ts.plusSeconds(60), role);
+            sqlOut.add(cq.sql());
+            return new ReadOnlyExecutor(store).run(cq);
+        }
+    }
+
+    @Test
+    public void listPacketsForViewerDoesNotSelectInfo(@TempDir Path dir) throws Exception {
+        List<String> sql = new ArrayList<>();
+        QueryResult result = listPacketsWithSecretInfo(dir, Role.VIEWER, sql);
+
+        assertFalse(sql.get(0).contains("p.info"), sql.get(0));
+        int infoIdx = result.columns().indexOf("info");
+        assertTrue(infoIdx >= 0, result.columns().toString());
+        assertEquals(1, result.rows().size());
+        assertNull(result.rows().get(0).get(infoIdx));
+    }
+
+    @Test
+    public void listPacketsForAnalystStillReturnsInfo(@TempDir Path dir) throws Exception {
+        QueryResult result = listPacketsWithSecretInfo(dir, Role.ANALYST, new ArrayList<>());
+
+        int infoIdx = result.columns().indexOf("info");
+        assertEquals("GET /secret", result.rows().get(0).get(infoIdx));
+    }
+
+    @Test
+    public void viewerListHostsGroupByAppSniIsRejected() {
+        QuerySpec spec = new QuerySpec(QueryIntent.LIST_HOSTS, List.of(), null, List.of("app.SNI"), 50);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> compiler.compile(spec, "cap1", Instant.now(), Role.VIEWER));
     }
 
     @Test
@@ -128,7 +169,7 @@ public class QueryCompilerTest {
 
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
             for (QuerySpec spec : specs) {
-                CompiledQuery cq = compiler.compile(spec, "cap1", anchor);
+                CompiledQuery cq = compiler.compile(spec, "cap1", anchor, Role.ANALYST);
                 try (Connection c = store.openReadOnly();
                      PreparedStatement stmt = c.prepareStatement(cq.sql())) {
                     assertNotNull(stmt, "failed to prepare SQL for " + spec.intent() + ": " + cq.sql());

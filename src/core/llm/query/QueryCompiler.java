@@ -23,8 +23,8 @@ public final class QueryCompiler {
 
     private final QueryValidator validator = new QueryValidator();
 
-    public CompiledQuery compile(QuerySpec validated, String captureId, Instant anchor) {
-        ValidationResult result = validator.validate(validated, Role.ANALYST);
+    public CompiledQuery compile(QuerySpec validated, String captureId, Instant anchor, Role role) {
+        ValidationResult result = validator.validate(validated, role);
         if (!result.ok()) {
             throw new IllegalArgumentException("QuerySpec failed re-validation: " + result.reasons());
         }
@@ -42,7 +42,7 @@ public final class QueryCompiler {
         addTimeWindow(validated.time(), anchor, whereClauses, whereParams);
 
         String where = String.join(" AND ", whereClauses);
-        String sql = buildSelect(validated, where, selectParams);
+        String sql = buildSelect(validated, role, where, selectParams);
 
         List<Object> params = new ArrayList<>(selectParams);
         params.addAll(whereParams);
@@ -51,10 +51,10 @@ public final class QueryCompiler {
         return new CompiledQuery(sql, params);
     }
 
-    private String buildSelect(QuerySpec spec, String where, List<Object> selectParams) {
+    private String buildSelect(QuerySpec spec, Role role, String where, List<Object> selectParams) {
         String body = switch (spec.intent()) {
             case LIST_PACKETS -> "SELECT p.frame_no, p.ts_ms, p.src_ip, p.dst_ip, p.src_port, p.dst_port, " +
-                    "p.transport, p.app_proto, p.length, p.total_delay_ms, p.info FROM packets p WHERE " + where;
+                    "p.transport, p.app_proto, p.length, p.total_delay_ms, " + infoColumn(role) + " FROM packets p WHERE " + where;
             case LIST_HOSTS -> buildListHostsSelect(spec, where, selectParams);
             case COUNT -> "SELECT count(*) AS count FROM packets p WHERE " + where;
             case TOP_TALKERS -> "SELECT p.src_ip, count(*) AS count FROM packets p WHERE " + where +
@@ -68,6 +68,11 @@ public final class QueryCompiler {
             case UNSUPPORTED -> throw new IllegalStateException("UNSUPPORTED intent should have failed re-validation");
         };
         return body + " LIMIT ?";
+    }
+
+    /** VIEWER keeps the {@code info} column (same row shape) but never sees its payload-derived value. */
+    private String infoColumn(Role role) {
+        return AccessPolicy.isFieldAllowed(role, "info") ? "p.info" : "NULL AS info";
     }
 
     private String buildListHostsSelect(QuerySpec spec, String where, List<Object> selectParams) {

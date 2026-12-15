@@ -107,7 +107,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | DONE |
 | T16 | Propagate capture failures (core → CLI/UI) | T13b | – | M | IN_PROGRESS |
 | T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | TODO |
-| T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | TODO |
+| T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | DONE |
 | T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | TODO |
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |

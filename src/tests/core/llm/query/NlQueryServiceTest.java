@@ -148,4 +148,30 @@ public class NlQueryServiceTest {
             assertEquals(Set.of("llm", "validate", "db", "total"), outcome.timingsMs().keySet());
         }
     }
+
+    @Test
+    public void viewerListPacketsNeverReturnsInfo(@TempDir Path dir) throws Exception {
+        Instant ts = Instant.parse("2026-01-01T00:00:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(
+                    new PacketEvidence("cap1", 1, ts, "10.0.0.1", "10.0.0.2", 50000, 80,
+                            "TCP", "HTTP", 100, 1.0, "GET /login?token=abc", Map.of()),
+                    new PacketEvidence("cap1", 2, ts, "10.0.0.1", "10.0.0.3", 50001, 443,
+                            "TCP", "TLS", 100, 1.0, "example.com", Map.of("SNI", "example.com"))));
+
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse("{\"intent\":\"LIST_PACKETS\",\"limit\":5}", 5, 5, 1, "fake-model"));
+
+            NlQueryOutcome outcome = serviceFor(store, llm).ask("list the last 5 packets", Role.VIEWER, "cap1");
+
+            assertTrue(outcome.validation().ok(), outcome.validation().reasons().toString());
+            assertNotNull(outcome.result());
+            assertEquals(2, outcome.result().rows().size());
+            int infoIdx = outcome.result().columns().indexOf("info");
+            assertTrue(infoIdx >= 0, outcome.result().columns().toString());
+            for (List<Object> r : outcome.result().rows()) {
+                assertNull(r.get(infoIdx), r.toString());
+            }
+        }
+    }
 }

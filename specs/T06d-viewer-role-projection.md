@@ -1,5 +1,5 @@
 # T06d — VIEWER role: keep payload-derived columns out of query results
-Status: TODO | Depends: T06 | RQ: 1 | Size: S
+Status: DONE | Depends: T06 | RQ: 1 | Size: S
 
 ## Goal
 A VIEWER-role query never returns `info` or any `app.*` value, even when the query has no filter on those
@@ -55,4 +55,10 @@ the data the role is meant to deny.
 - grep `\.compile(` across `src/` for the callers
 
 ## Handoff
-(filled at close)
+- 2026-12-15 DONE. `QueryCompiler.compile(spec, captureId, anchor, Role)` re-validates with the caller's role; the 3-arg
+  overload is removed. Callers updated: `NlQueryService` (passes `ask`'s role), ui-fx `StatsPresenter` (its `ROLE`
+  constant), `QueryCompilerTest`/`ReadOnlyExecutorTest` (`Role.ANALYST`). Eval harnesses don't call `compile` directly.
+- VIEWER `LIST_PACKETS` selects `NULL AS info` (via `AccessPolicy.isFieldAllowed`), so columns/row shape are unchanged.
+- Tests: QueryCompilerTest +3 (VIEWER info null, ANALYST unchanged, VIEWER app.SNI group_by rejected), NlQueryServiceTest +1.
+  Root `mvn test` 224 green; ui-fx `mvn test` 170 green after `install -DskipTests`. No new warnings.
+- Follow-up: none. The VIEWER `info`-null column could show as blank in the Ask panel, which is the intended behaviour.

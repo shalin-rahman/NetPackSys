@@ -69,7 +69,7 @@ public final class NlQueryService {
         if (validation.ok() && spec != null) {
             try {
                 Instant anchor = store.latestTimestamp(captureId).orElse(Instant.now());
-                CompiledQuery compiled = compiler.compile(spec, captureId, anchor);
+                CompiledQuery compiled = compiler.compile(spec, captureId, anchor, role);
                 result = executor.run(compiled);
             } catch (SQLException e) {
                 result = null;
