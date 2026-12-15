@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, T18, T04h, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -93,7 +93,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
-| T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
+| T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | BLOCKED |
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | DONE |
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
@@ -112,6 +112,8 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
+| T04h | Multiple LLM keys/models with automatic failover | T04g | 1,2 | S | TODO |
+| T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -207,6 +209,13 @@ On 2026-12-15 T13d, T13f, T13g, T13i and T16 were implemented in one session at 
 exception to one-task-per-session). All automated checks are green: root 192 and ui-fx 168 tests, and
 `mvn verify` passes the gate. Each stays `IN_PROGRESS` only for its manual Done-when check in a running app
 (T16's needs Npcap and an adapter to unplug). Each spec's 2026-12-15 Handoff lists its deviations.
+
+T18 was added 2026-12-15 by a direct user request: write the project report as a new `.docx` from the
+template `docs/Project_Report.docx`, which itself is never edited. It depends on T12 so the RQ2 numbers are final.
+It is the one task allowed to read files under `docs/` (the template and `proposal_doc_LLM.txt` only), and it must
+keep the report in step with the proposal: all five RQs, every requirement and evaluation area mapped to evidence,
+with gaps stated (on 2026-12-15: RQ3 has no study, RQ5 has no CPU/memory data, detection accuracy has unit tests
+only, and there is no authentication).
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

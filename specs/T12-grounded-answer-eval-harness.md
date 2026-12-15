@@ -1,5 +1,5 @@
 # T12 — Grounded answer evaluation harness + scenario set
-Status: IN_PROGRESS | Depends: T03, T11 | RQ: 2 | Size: M
+Status: BLOCKED | Depends: T03, T11 | RQ: 2 | Size: M
 
 ## Goal
 Produce the grounded answer numbers for conditions A, B, C, plus a sample for manual annotation.
@@ -362,3 +362,17 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
     "not measured" — a documented deviation from the Contract's 2-annotator requirement. Regenerate the sheet from the
     new run before annotating. Status stays IN_PROGRESS.
 - 2026-12-15: T04g DONE: Retry-After waits are capped at 15 s and retries stop within `timeoutSeconds`, so a quota-exhausted provider now fails fast with `LlmException` 429 instead of hanging. **The eval re-run is unblocked.**
+- 2026-12-15 (re-run attempt after T04g): user chose a 4-case smoke run, then the full 1-rep run, with
+  `NPS_LLM_REASONING_EFFORT=low` for the run process only (`llm.properties` now says `medium`; `low` keeps results comparable
+  with earlier runs). Smoke run (`-Dexec.args=". 1 4"`, Groq `openai/gpt-oss-120b`, `NPS_LLM_MAX_ATTEMPTS=10`): 11/12 rows
+  failed fast after ~45 s with 0 tokens. That is T04g working: no more hang. Only `c001`/A answered. One probe request
+  showed **429: `x-ratelimit-limit-requests=100`, remaining 0, reset 24h** — this key's daily cap is now 100, not the
+  1000 seen on 2026-12-13. A full 1-rep run needs >300 requests, so it cannot fit in one key's day. Deleted the junk smoke
+  CSVs and restored the tracked `summary.csv`/`annotation_sample.csv` via git; no code changed.
+  - **User decision:** support several Groq/other keys and models with automatic switching → new spec **T04h**
+    (`specs/T04h-llm-failover-profiles.md`, fallback profiles in `llm.properties` + sticky `FailoverLlmClient`).
+    T12 is **BLOCKED on T04h**.
+  - Next session (after T04h): smoke run `". 1 4"` first, then full `". 1"`. Caution: if failover switches model
+    mid-run, rows from different models get mixed. Record which model answered (T04h's out-of-scope follow-up: a
+    `model` column in the run CSV from `LlmResponse.model()`), or report the numbers per model. Annotation (annotator 1 only,
+    kappa "not measured") still follows the new run.

@@ -1,0 +1,115 @@
+# T18 — Project report (Word, from the supplied template)
+Status: TODO | Depends: T12 | RQ: 1–5 (reports all five) | Size: M
+
+## Goal
+Write the NetPackSys project report as a **new** `.docx` that follows the structure and styling of the
+supplied template `docs/Project_Report.docx`, filled with this project's real design, implementation and
+evaluation results.
+
+## Motivation
+Raised 2026-12-15 by a direct user request: "add a task for create a project report, template doc —
+`docs/Project_Report.docx`; don't update the doc now; create a separate doc for this now; later create a
+new docx". So this session only recorded the task; the report itself is written when this task is picked up.
+
+## Scope
+- Create: `docs/NetPackSys_Project_Report.docx` (the report). Confirm the file name with the user at
+  session start; this one is the default.
+- Read only: `docs/Project_Report.docx` (template). **Never modify, overwrite or re-save the template**;
+  build the new file from a copy of it so headings, styles, cover page, numbering and page setup carry over.
+- Out of scope: any code, test or `pom.xml` change; new evaluation runs (use the results already in
+  `eval/*/results/`; if a number is missing, leave a marked placeholder and list it in Handoff); editing the
+  other `docs/` files (runbook, user manual, toolchain reference).
+
+## Contract
+- Section structure = the template's, in its order. Fill every section the template defines; do not drop
+  any. If a template section does not apply, keep its heading and write one line explaining why.
+- Placeholder/instruction text from the template (e.g. "[Insert …]", guidance paragraphs) is replaced,
+  not left in. Template styles are reused (Heading 1/2/3, Normal, Caption, table style); no ad-hoc fonts.
+- Content must be factual and traceable to the repo:
+  - Overview/architecture: `README.md`, `CLAUDE.md`, `specs/README.md` (package layout, critical path).
+  - Design/implementation per feature: each relevant spec's Goal, Contract and Handoff (T01–T17).
+  - Research questions: all five from the proposal, see "Proposal sync" below. Methods from the T08/T12 specs,
+    numbers from `eval/query-accuracy/results/*.csv` and `eval/grounded-answer/results/*.csv`, quoting the
+    metric formulas from those CSV headers / `summary.csv`.
+  - UI: T13b–T13i specs; screenshots only if the user supplies them or approves taking them (see
+    `ui-automation-screen-testing-technique` memory for the screen-capture recipe).
+  - Limitations/future work: open `TODO`/`IN_PROGRESS` tasks in the Task index and their Handoffs.
+- **Sync with the project proposal** (`docs/proposal_doc_LLM.txt`, the text version of
+  `docs/Concurrent_Network_Packet_Analyzer_LLM_proposal.docx` / `docs/Netpacksys__llm_proposal_12-05-2026 19.50.pdf`).
+  The report uses the proposal's wording and numbering for everything below. If the proposal and the repo
+  disagree, the repo is the fact and the gap is reported, not hidden.
+
+### Proposal sync (checked against the proposal text 2026-12-15)
+- **Title:** "NetPackSys: An Evidence-Grounded LLM-Assisted Platform for Network Monitoring and Security
+  Investigation" (unless the template or the user fixes another).
+- **Motivation / description:** from the proposal: the LLM explains, assists, answers NL questions and drafts reports
+  from verified evidence. It never confirms attacks on its own, changes network settings or makes the security
+  decision. Monitoring keeps working when the LLM is down.
+- **Design principles to show with evidence:** modular design, separation of responsibilities, SOLID, reusable
+  components, security, traceability, testability (e.g. package layout, `LlmClient` abstraction, presenter/view split,
+  test counts and the 90% ui-fx JaCoCo gate).
+- **Out of scope (proposal's own list):** autonomous firewall changes, fully automated incident response,
+  enterprise-scale deployment, every network protocol, a new foundation model.
+- **Research questions:** all five, numbered as in the proposal. Evidence known to exist on 2026-12-15:
+
+  | RQ | Proposal question (short) | Evidence in repo | Expected status |
+  |----|---------------------------|------------------|-----------------|
+  | 1 | NL → safe read-only query accuracy | T05–T08c; `eval/query-accuracy/results/` | answered |
+  | 2 | Effect of verified evidence on accuracy + traceability | T09–T12; grounded-answer conditions A_UNGROUNDED / B_RAW_CONTEXT / C_GROUNDED, `traceable` column | answered (final once T12 is DONE) |
+  | 3 | Investigation time + accuracy with vs. without LLM | **No study in the repo.** T13/T13b–T13d only *enable* it (UI, demo scenarios) | not measured, unless the user supplies study data; say so in limitations |
+  | 4 | Rate of unsupported / incorrect / contradictory output | `ClaimVerifier` (T10); `supported`/`unsupported`/`contradicted`/`uncheckable` columns per condition | answered |
+  | 5 | Extra processing time + resources of the LLM layer | `query_ms`, `bundle_ms`, `llm_explain_ms`, `verify_ms`, `total_ms`, `input_tokens`, `output_tokens` | partly: time and tokens yes; CPU/memory not measured |
+
+- **Functional requirements:** one row per bullet of the proposal's four groups (Monitoring, Security Analysis,
+  Evidence Management, LLM Assistance), with status and evidence. Items to check carefully, as the repo may only
+  partly cover them: "flow analysis", "event correlation / connect related events", "separate observed facts from
+  possible explanations" (T14), "record evidence sources and processing details", "connect alerts with their
+  supporting evidence", "support reports and network concept explanations", "record relevant queries and responses"
+  (look for a query/answer log).
+- **Non-functional requirements:** one row each for Performance, Reliability, Security, Maintainability,
+  Extensibility, Usability, Traceability, Testability, Privacy, Availability. Known points: Security = roles via
+  `AccessPolicy`/`Role` plus input validation, but **no authentication found** in `src/core` or `src/ui-fx` (report as
+  a gap); Reliability = T04d/T04g retries, T16 capture-failure handling; Extensibility = T04e providers, `SecurityDetector`
+  interface; Privacy = the Ask panel's privacy prompt (T13); Availability = monitoring runs without an LLM.
+- **Evaluation areas (proposal strategy step 8):** detection accuracy, query correctness, LLM factuality,
+  traceability, investigation efficiency, system performance. Detection accuracy has **unit tests only**
+  (`PortScanDetectorTest` etc.) and no precision/recall run; investigation efficiency = RQ3 (not measured). State both.
+- **Method / timeline:** describe the work against the proposal's 9 strategy steps and the 25-week Gantt (9 modules:
+  Planning & Research, Existing System Review, Monitoring, Security Analysis, Evidence Store, LLM Assistance, System
+  Integration, Testing & Evaluation, Analysis & Documentation). Map the T-tasks to these modules. Actual dates are
+  `[TBD]` unless the user gives them; never invent a schedule.
+- **Deviations from the proposal:** an explicit section, e.g. Groq/gpt-oss-120b (and qwen) as the LLM provider with a
+  configurable multi-provider layer (T04b–T04g), additions beyond the proposal (UI animations T13f/T13g, branding T13h),
+  and every row above marked "not measured" / "gap". Reasons come from the spec Handoffs.
+- No invented numbers, citations or results. Anything not in the repo is a placeholder `[TBD: …]`, listed in
+  Handoff for the user to supply (e.g. student/author names, supervisor, institution, dates, references).
+- No API keys, personal emails or `llm.properties` contents in the report.
+
+## Acceptance checks (no JUnit; document task)
+1. The template's SHA-256 is unchanged before vs. after the session.
+2. The new file opens (re-read it with the `docx` skill's reader) and its heading list matches the template's
+   heading list, in order.
+3. No template instruction/placeholder text remains (grep the extracted text); every `[TBD: …]` is listed in Handoff.
+4. Every figure quoted in the evaluation chapter matches a value in an `eval/*/results/*.csv` file.
+5. Proposal traceability: a table in Handoff (also kept in the report as an appendix, if the template allows) maps
+   each proposal item (5 RQs, every functional-requirement bullet, 10 NFRs, 6 evaluation areas, 9 modules) →
+   report section → status (met / partly / not met / not measured) → evidence (task ID, CSV, class). No item is
+   left unmapped, and no item is marked "met" without evidence.
+
+## Done when
+- [ ] `docs/NetPackSys_Project_Report.docx` exists and passes checks 1–5.
+- [ ] The user has reviewed it and confirmed (or listed changes, applied in the same session).
+- [ ] Status + Handoff updated here and in the `specs/README.md` Task index.
+
+## Context
+- `docs/Project_Report.docx` (template — needs the user's permission: `docs/**` is denied to agent reads by
+  default, and `specs/README.md` step 2 says not to open `docs/`. This task is the stated exception, for this
+  file only. If the read is blocked, ask the user to allow it or to place a copy outside `docs/`.)
+- `docs/proposal_doc_LLM.txt` (the proposal, plain text; this is the second `docs/` file this task may read, under the
+  same permission rule as the template. Use the `.docx`/`.pdf` versions only if the `.txt` is missing a section.)
+- `README.md`, `specs/README.md`, the Goal/Contract/Handoff sections of the specs named above.
+- `eval/query-accuracy/results/`, `eval/grounded-answer/results/` (CSV headers + summary rows; use `head`/`grep`).
+- Use the `anthropic-skills:docx` skill to read the template and produce the new file.
+
+## Handoff
+(filled at close)
