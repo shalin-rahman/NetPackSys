@@ -195,6 +195,10 @@ JaCoCo line-coverage gate) and leaves `PacketLogViewer` and `view/` as thin Java
   evidence rows the core's `SecurityDetector`s consume.
 - `UserMessages` is the single source of user-facing text (errors, progress, confirmations), so
   the view never shows a raw exception message or a stack trace.
+- `ScenarioAdapter` turns core's seeded `ScenarioDatasets` into viewer rows (demo scenarios),
+  `VisualModels` computes the packet-journey lane, encapsulation boxes and answer-pipeline steps, and
+  `ReplayModel` builds the timeline for the evidence replay. Each is pure and static, and the matching
+  `view/` classes (`PacketVisuals`, `PipelineStrip`, `ReplayPane`) only animate what they return.
 
 This separation is what makes `mvn verify`'s 90%-coverage gate meaningful: the logic worth
 testing is concentrated in presenters that don't need a JavaFX runtime to unit-test.
@@ -289,6 +293,18 @@ needs no change to capture, parsing or storage.
 See [docs/USER_MANUAL.md](docs/USER_MANUAL.md) for every current and planned feature. The viewer
 also shows it: click **User Manual** in the toolbar or press F1.
 
+A staged update reflecting the current implementation, pending merge into `docs/USER_MANUAL.md`, is in
+[USER_MANUAL_DRAFT.md](USER_MANUAL_DRAFT.md) (see that file's header for why it's separate for now).
+
+---
+
+# Developer Runbook
+
+[RUNBOOK.md](RUNBOOK.md) has step-by-step instructions for everything in this section and more:
+first-time setup, building/testing both projects in the right order, running live capture, configuring
+the LLM layer, the spec-driven development workflow for the Query Accuracy/Grounded Answer work, UI
+conventions, and a troubleshooting quick reference.
+
 ---
 
 # Building & Testing
@@ -313,9 +329,11 @@ mvn javafx:run        # run the viewer (Simulation Mode without elevation)
 Live capture needs Administrator privileges and Npcap; use interface `sim` / "Simulation Mode"
 otherwise.
 
-### Planned UI work
+### UI work status
 The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics views, demo
-scenarios, animated evidence replay) is tracked in specs `T13`–`T13g`; the LLM query-accuracy and
+scenarios, animated visuals, evidence replay, LLM settings, capture-failure reporting) is tracked in
+specs `T13`–`T13i` and `T16`. All of it is implemented. T13d, T13f, T13g, T13i and T16 are
+`IN_PROGRESS` only until their manual checks in a running app are done. The LLM query-accuracy and
 grounded-answer evaluation work is tracked in `T08`–`T12`. See
 [specs/README.md](specs/README.md) for the full, current task index and status, and
 [src/ui-fx/README.md](src/ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only

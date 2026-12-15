@@ -11,6 +11,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 /** Shared HTTP plumbing for the provider clients: JSON POST, retry on rate-limit/overload, error mapping. */
 final class LlmHttp {
@@ -19,7 +21,9 @@ final class LlmHttp {
 
     /** 429 rate limited, 503 unavailable, 529 Anthropic overloaded. */
     private static final Set<Integer> RETRYABLE = Set.of(429, 503, 529);
-    private static final long DEFAULT_RETRY_AFTER_SECONDS = 2;
+    static final long DEFAULT_RETRY_AFTER_SECONDS = 2;
+    /** Upper bound on one Retry-After wait, so a provider's long Retry-After can't stall a call for minutes. */
+    static final long MAX_RETRY_SLEEP_SECONDS = 15;
 
     record Result(JsonNode json, long latencyMs) {
     }
@@ -28,12 +32,29 @@ final class LlmHttp {
     private final Duration timeout;
     private final int maxAttempts;
     private final String providerName;
+    private final LongConsumer sleeperMillis;
+    private final LongSupplier nanoClock;
 
     LlmHttp(LlmConfig config) {
+        this(config, LlmHttp::sleep, System::nanoTime);
+    }
+
+    /** Test seam: {@code sleeperMillis} replaces {@link Thread#sleep}, {@code nanoClock} replaces {@link System#nanoTime}. */
+    LlmHttp(LlmConfig config, LongConsumer sleeperMillis, LongSupplier nanoClock) {
         this.timeout = Duration.ofSeconds(config.timeoutSeconds());
         this.maxAttempts = config.maxAttempts();
         this.providerName = config.provider().name();
         this.httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
+        this.sleeperMillis = sleeperMillis;
+        this.nanoClock = nanoClock;
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     Result postJson(String url, Map<String, String> headers, Object body) throws LlmException {
@@ -46,16 +67,25 @@ final class LlmHttp {
             headers.forEach(builder::header);
             HttpRequest request = builder.build();
 
-            long start = System.nanoTime();
+            long start = nanoClock.getAsLong();
+            long budgetMillis = timeout.toMillis();
             HttpResponse<String> response = null;
             for (int attempt = 1; attempt <= maxAttempts; attempt++) {
                 response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
                 if (!RETRYABLE.contains(response.statusCode()) || attempt == maxAttempts) {
                     break;
                 }
-                Thread.sleep(retryAfterSeconds(response) * 1000L);
+                long sleepMillis = Math.min(retryAfterSeconds(response), MAX_RETRY_SLEEP_SECONDS) * 1000L;
+                long elapsedMillis = (nanoClock.getAsLong() - start) / 1_000_000;
+                if (elapsedMillis + sleepMillis > budgetMillis) {
+                    break;
+                }
+                sleeperMillis.accept(sleepMillis);
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException();
+                }
             }
-            long latencyMs = Math.max(1, (System.nanoTime() - start) / 1_000_000);
+            long latencyMs = Math.max(1, (nanoClock.getAsLong() - start) / 1_000_000);
 
             if (response.statusCode() / 100 != 2) {
                 throw new LlmException(providerName + " endpoint returned HTTP " + response.statusCode(),

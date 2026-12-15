@@ -23,6 +23,15 @@ public final class ScenarioAdapter {
         return NAMES;
     }
 
+    /** The evidence-session capture id for a demo; every row from {@link #rows} carries it. */
+    public static String captureId(String name) {
+        return "demo:" + name;
+    }
+
+    /**
+     * The scenario's rows, re-stamped with {@link #captureId}: the dataset's own id ({@code portScan22-42}) differs,
+     * and queries filter on the session's capture id, so without this every Statistics/Ask query found no rows.
+     */
     public static List<PacketEvidence> rows(String name, long seed) {
         ScenarioDatasets.Scenario scenario = switch (name == null ? "" : name) {
             case "baseline" -> ScenarioDatasets.baseline(seed);
@@ -31,7 +40,11 @@ public final class ScenarioAdapter {
             case "slowTls" -> ScenarioDatasets.slowTls(seed);
             default -> throw new IllegalArgumentException("Unknown demo scenario: " + name);
         };
-        return scenario.rows();
+        String id = captureId(name);
+        return scenario.rows().stream()
+                .map(r -> new PacketEvidence(id, r.frameNo(), r.ts(), r.srcIp(), r.dstIp(), r.srcPort(), r.dstPort(),
+                        r.transport(), r.appProto(), r.length(), r.totalDelayMs(), r.info(), r.appFields()))
+                .toList();
     }
 
     public static PacketRecord toRecord(PacketEvidence e) {

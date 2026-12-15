@@ -3,8 +3,6 @@ package core.capture;
 import core.PcapPacketStub;
 import core.util.SyntheticPacketFactory;
 
-import java.time.Instant;
-
 public final class SimulatedCaptureService implements CaptureService {
     private volatile boolean closed = false;
 

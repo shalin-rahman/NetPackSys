@@ -955,7 +955,7 @@ public class PacketLogViewer extends Application {
         securityErrorLabel.setVisible(false);
         securityCountLabel.setText("0 alerts");
         securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
-        openEvidenceSession("demo:" + name, data.rows());
+        openEvidenceSession(ScenarioAdapter.captureId(name), data.rows());
 
         primaryStage.setTitle("NetPackSys — Demo: " + name + " (synthetic data)");
         applyFilter(filterField.getText());

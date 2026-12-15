@@ -29,12 +29,30 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - Generated logs (`packet_analysis_log.txt`, `output.txt`) are large; inspect with `head`/`grep`, never read whole.
 - Add or update JUnit 5 tests alongside any parser/formatter/filter change.
 
+## Clean build, console and Problems panel
+- Leave no new errors or warnings behind: compiler, VS Code Problems panel, test run, or the app's console/terminal
+  output. Only the noise listed under "Local toolchain" is allowed.
+- After editing, check the touched files' diagnostics (getDiagnostics) and fix what you introduced. Then run the
+  tests and read the output for new `WARNING`/`ERROR` lines and stack traces, not just the exit code.
+- Fix the cause; don't hide it. No `@SuppressWarnings`, empty catches or silenced logging to make a warning disappear.
+- The CLI and UI never show raw exceptions, `e.getMessage()` or stack traces. Bad or missing input (non-numbers,
+  blanks, end of input) gets a short message and a default.
+- Unused-import warnings: files can hold duplicate imports and the IDE flags only one copy. Delete just the flagged
+  line and compile before moving on.
+- Keep diffs minimal: don't re-indent or reformat lines you didn't otherwise change.
+- "Not on the classpath" is IDE state, not a code problem; verify with Maven instead.
+  - On a new file under `src/tests`, it is stale: ask the user to run "Java: Reload Projects".
+  - On any `src/ui-fx` file, it is permanent. The root pom's source folder (`src`) contains ui-fx, so VS Code assigns
+    those files to the root project, which excludes them. Check them with `mvn -q test` in `src/ui-fx`.
+- Build errors that say "Unresolved compilation problems" come from the IDE's compiler writing into `target/`.
+  Rebuild with `mvn clean test`.
+
 ## UI work (ui-fx)
 - Logic belongs in `presenter/` (plain Java, unit-tested, under the 90% gate); `PacketLogViewer` and `view/` stay thin.
 - User-facing errors, progress and confirmations follow `specs/T13b-ui-polish.md` → "Feedback, errors and progress". Messages
   come from `presenter/UserMessages`, never raw `e.getMessage()` or stack traces. (Both arrive with T13b.)
-- Core swallows some failures (a failed capture is only printed to stderr; `LlmException`/`SQLException` are dropped
-  inside `NlQueryService`/`GroundedAnswerService`). Don't trust a "success" from them in the UI; see T13b/T13 for the workarounds.
+- Core swallows some failures (`LlmException`/`SQLException` are dropped inside `NlQueryService`/`GroundedAnswerService`).
+  Don't trust a "success" from them in the UI; see T13 for the workaround. A failed capture throws `CaptureFailedException` (T16).
 
 ## LLM layer work (Query Accuracy/Grounded Answer)
 - Task specs live in `specs/`; one task per session. Follow `specs/README.md` protocol; read only the spec you were given and its listed Context.

@@ -7,7 +7,6 @@ import core.capture.SimulatedCaptureService;
 import core.formatter.TabRowPacketFormatter;
 import core.output.ConsoleOutputAccumulator;
 import core.output.FileOutputWriter;
-import core.parser.ApplicationParserRegistry;
 import core.parser.FrameParser;
 import core.parser.LayerParser;
 import core.parser.LinkParser;

@@ -26,7 +26,12 @@ class ScenarioAdapterTest {
                 .toList();
         assertEquals(expected, ScenarioAdapter.names());
         assertEquals(List.of("baseline", "portScan22", "dnsBurst", "slowTls"), ScenarioAdapter.names());
-        assertEquals(ScenarioDatasets.portScan22(42).rows(), ScenarioAdapter.rows("portScan22", 42));
+        String id = ScenarioAdapter.captureId("portScan22");
+        List<PacketEvidence> expectedRows = ScenarioDatasets.portScan22(42).rows().stream()
+                .map(r -> new PacketEvidence(id, r.frameNo(), r.ts(), r.srcIp(), r.dstIp(), r.srcPort(), r.dstPort(),
+                        r.transport(), r.appProto(), r.length(), r.totalDelayMs(), r.info(), r.appFields()))
+                .toList();
+        assertEquals(expectedRows, ScenarioAdapter.rows("portScan22", 42));
     }
 
     @Test
@@ -79,6 +84,22 @@ class ScenarioAdapterTest {
         assertEquals("51000", value(transport, "SrcPort"));
         assertEquals("443", value(transport, "DstPort"));
         assertEquals(tls.totalDelayMs(), PacketDetailPresenter.delays(raw).totalMs(), 1e-6);
+    }
+
+    @Test
+    void rows_carryTheSessionCaptureId_soStatsQueriesFindThem() throws Exception {
+        for (String name : ScenarioAdapter.names()) {
+            List<PacketEvidence> rows = ScenarioAdapter.rows(name, 42);
+            String id = ScenarioAdapter.captureId(name);
+            assertTrue(rows.stream().allMatch(r -> id.equals(r.captureId())), name);
+        }
+        try (EvidenceSession session = EvidenceSession.open(ScenarioAdapter.captureId("portScan22"),
+                ScenarioAdapter.rows("portScan22", 42))) {
+            StatsPresenter.StatsTable top = new StatsPresenter(session).run(core.llm.query.QueryIntent.TOP_TALKERS);
+            assertFalse(top.rows().isEmpty());
+            StatsPresenter.StatsTable delay = new StatsPresenter(session).run(core.llm.query.QueryIntent.DELAY_STATS);
+            assertFalse(delay.rows().get(0).get(0).isEmpty(), "min_delay should not be blank");
+        }
     }
 
     @Test

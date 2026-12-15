@@ -4,15 +4,18 @@ import org.pcap4j.core.PcapNetworkInterface;
 
 import java.io.InputStream;
 import java.io.PrintStream;
-import java.util.Collections;
 import java.util.List;
 import java.util.Scanner;
-import java.util.stream.Collectors;
 
 public final class ConsoleUI implements AutoCloseable {
+    static final String DEFAULT_INTERFACE = "sim";
+    static final int DEFAULT_DURATION_SEC = 10;
+    static final String DEFAULT_PROTOCOLS = "ALL";
+
     private final Scanner scanner;
     private final PrintStream out;
     private final PrintStream err;
+    private boolean inputClosed;
 
     public ConsoleUI(InputStream in, PrintStream out, PrintStream err) {
         this.scanner = new Scanner(in);
@@ -21,53 +24,68 @@ public final class ConsoleUI implements AutoCloseable {
     }
 
     public UserSelection collect(List<PcapNetworkInterface> allDevs, List<PcapNetworkInterface> activeDevs, String suggestedIndex) {
-        String initialSelection = "sim";
-        int durationSec = 10;
-        String protocolsCSV = "ALL";
+        String initialSelection = DEFAULT_INTERFACE;
 
-        try {
-            if (activeDevs.isEmpty()) {
-                err.println(" No active network interfaces found. Forcing simulated capture mode ('sim').");
-                initialSelection = "sim";
-            } else {
-                out.println("\n Available Network Interfaces (requires Administrator privileges for capture):");
-                for (int i = 0; i < allDevs.size(); i++) {
-                    PcapNetworkInterface dev = allDevs.get(i);
-                    String desc = dev.getDescription() != null ? dev.getDescription() : "No description";
-                    String marker = activeDevs.contains(dev) ? "" : " -";
-                    out.printf("  [%d]%s %s (%s)%n", i + 1, marker, dev.getName(), desc);
-                }
-
-                out.printf("\n-> Enter the **number** of the interface to capture on (Suggestion: %s), or 'sim' for simulation: ", suggestedIndex);
-                initialSelection = scanner.nextLine().trim();
-                if (initialSelection.isEmpty()) {
-                    initialSelection = "sim";
-                }
+        if (activeDevs.isEmpty()) {
+            err.println(" No active network interfaces found. Forcing simulated capture mode ('sim').");
+        } else {
+            out.println("\n Available Network Interfaces (requires Administrator privileges for capture):");
+            for (int i = 0; i < allDevs.size(); i++) {
+                PcapNetworkInterface dev = allDevs.get(i);
+                String desc = dev.getDescription() != null ? dev.getDescription() : "No description";
+                String marker = activeDevs.contains(dev) ? "" : " -";
+                out.printf("  [%d]%s %s (%s)%n", i + 1, marker, dev.getName(), desc);
             }
 
-            out.print("-> Enter capture duration in seconds (e.g., 10): ");
-            String durationInput = scanner.nextLine().trim();
-            if (durationInput.isEmpty()) {
-                err.println(" Duration cannot be empty. Using default 10 seconds.");
-                durationSec = 10;
-            } else {
-                durationSec = Integer.parseInt(durationInput);
-                if (durationSec <= 0) {
-                    err.println(" Duration must be a positive number. Using default 10 seconds.");
-                    durationSec = 10;
-                }
+            out.printf("%n-> Enter the number of the interface to capture on (Suggestion: %s), or 'sim' for simulation: ", suggestedIndex);
+            String choice = readLine();
+            if (!choice.isEmpty()) {
+                initialSelection = choice;
             }
+        }
 
-            out.print("-> Enter protocols to capture (e.g., HTTP,DNS,TLS,TCP,UDP, or ALL): ");
-            protocolsCSV = scanner.nextLine().trim();
-            if (protocolsCSV.isEmpty()) protocolsCSV = "ALL";
-        } catch (NumberFormatException e) {
-            err.println(" Invalid number input. Using default values.");
-        } catch (Exception e) {
-            err.println(" Unexpected error: " + e.getMessage() + ". Using default values.");
+        out.print("-> Enter capture duration in seconds (e.g., 10): ");
+        int durationSec = parseDuration(readLine());
+
+        out.print("-> Enter protocols to capture (e.g., HTTP,DNS,TLS,TCP,UDP, or ALL): ");
+        String protocolsCSV = readLine();
+        if (protocolsCSV.isEmpty()) {
+            protocolsCSV = DEFAULT_PROTOCOLS;
         }
 
         return new UserSelection(initialSelection, durationSec, protocolsCSV);
+    }
+
+    private int parseDuration(String input) {
+        if (input.isEmpty()) {
+            if (!inputClosed) {
+                err.println(" Duration cannot be empty. Using default " + DEFAULT_DURATION_SEC + " seconds.");
+            }
+            return DEFAULT_DURATION_SEC;
+        }
+        try {
+            int value = Integer.parseInt(input);
+            if (value > 0) {
+                return value;
+            }
+            err.println(" Duration must be a positive number. Using default " + DEFAULT_DURATION_SEC + " seconds.");
+        } catch (NumberFormatException e) {
+            err.println(" '" + input + "' is not a whole number. Using default " + DEFAULT_DURATION_SEC + " seconds.");
+        }
+        return DEFAULT_DURATION_SEC;
+    }
+
+    /** Reads one trimmed line; at end of input returns "" so every remaining prompt takes its default. */
+    private String readLine() {
+        if (!inputClosed && scanner.hasNextLine()) {
+            return scanner.nextLine().trim();
+        }
+        if (!inputClosed) {
+            inputClosed = true;
+            out.println();
+            err.println(" No more input. Using defaults for the remaining settings.");
+        }
+        return "";
     }
 
     @Override
@@ -75,5 +93,3 @@ public final class ConsoleUI implements AutoCloseable {
         scanner.close();
     }
 }
-
-

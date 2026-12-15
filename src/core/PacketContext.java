@@ -1,9 +1,7 @@
 package core;
 
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.stream.DoubleStream;
 
 public final class PacketContext {
     private final long frameNo;
@@ -13,13 +11,11 @@ public final class PacketContext {
     private byte[] currentLayerPayload;
     private Map<String, String> appData;
     private final Map<String, DelayInfo> delayInfo = new LinkedHashMap<>();
-    private long processingStartTime;
 
     public PacketContext(long frameNo, PcapPacketStub stub) {
         this.frameNo = frameNo;
         this.stub = stub;
         this.currentLayerPayload = stub.rawData();
-        this.processingStartTime = System.nanoTime();
     }
 
     public long frameNo() {

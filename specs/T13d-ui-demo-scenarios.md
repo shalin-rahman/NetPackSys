@@ -58,3 +58,9 @@ T13c Handoff, `src/ui-fx/presenter/{EvidenceSession,PacketDetailPresenter}.java`
   - **Decisions** (also in `src/ui-fx/README.md` "T13d decisions"): scenario rows carry only `totalDelayMs`, so demo
     packets show a total but no per-component delay breakdown (no fake components). Records are sorted by ts, then frameNo.
   - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.
+- 2026-12-15 (manual check, user at the display): steps 1-2 passed (SYNTHETIC badge, port-22 scan alerts PS1/PS2/ST1/ST2
+  from 192.168.99.63). **Step 3 failed:** every Statistics view (and Ask) was empty on a demo. Cause: rows kept the dataset's
+  captureId (`portScan22-42`) while the session was opened as `demo:portScan22`, and every query filters on capture_id.
+  Fix: `ScenarioAdapter.captureId(name)` + `rows()` re-stamps rows with it; `PacketLogViewer.applyDemoData` uses it.
+  New test `rows_carryTheSessionCaptureId_soStatsQueriesFindThem`; `rowsDelegate` now compares all fields but captureId.
+  ui-fx **169** green, `mvn verify` coverage met. Manual step 3 to be re-run after an app restart; still IN_PROGRESS.

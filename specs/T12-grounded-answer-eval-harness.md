@@ -352,3 +352,13 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
     this one will isolate the `QueryPrompt` fix's effect alone, without the window-bounds relabel.
     `annotation_sample.csv` is still blank. Status stays IN_PROGRESS; next session (or later this one)
     should pick up from whichever run result actually lands.
+- 2026-12-15 (later session): the relabeled run and the queued reverted run from the entry above never wrote results.
+  Started a fresh full run (Groq `openai/gpt-oss-120b`, `". 1"`, `NPS_LLM_MAX_ATTEMPTS=10`) against the current
+  (reverted) `cases.jsonl` + post-fix `QueryPrompt`. After 27 min it had used <1 s of CPU; `jstack` showed the main thread
+  sleeping in `LlmHttp.postJson` (`Thread.sleep(Retry-After)`), i.e. Groq 429s with long, uncapped `Retry-After` (quota).
+  Stopped it; no output written. **Blocked on T04g** (cap Retry-After + total retry budget): until then a quota-exhausted
+  run hangs for hours instead of failing fast. Re-run after T04g lands, or when the Groq quota resets.
+  - User decision: annotate `annotation_sample.csv` alone (annotator 1 only); `cohen_kappa` will be reported as
+    "not measured" — a documented deviation from the Contract's 2-annotator requirement. Regenerate the sheet from the
+    new run before annotating. Status stays IN_PROGRESS.
+- 2026-12-15: T04g DONE: Retry-After waits are capped at 15 s and retries stop within `timeoutSeconds`, so a quota-exhausted provider now fails fast with `LlmException` 429 instead of hanging. **The eval re-run is unblocked.**

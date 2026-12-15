@@ -28,7 +28,14 @@ public class PacketAnalyzer {
             activeDevs = allDevs.stream()
                     .filter(dev -> !dev.getName().toLowerCase().contains("wan miniport") && !dev.getName().toLowerCase().contains("loopback"))
                     .collect(Collectors.toList());
+        } catch (PcapNativeException | UnsatisfiedLinkError e) {
+            // No Npcap/libpcap: still ask for duration and protocols, in simulation mode.
+            System.err.println("❌ Failed to list interfaces (is Npcap installed?). Using simulation mode.");
+            allDevs = Collections.emptyList();
+            activeDevs = Collections.emptyList();
+        }
 
+        try {
             String suggestedIndex = activeDevs.isEmpty() ? "1" : String.valueOf(allDevs.indexOf(activeDevs.get(0)) + 1);
             try (ConsoleUI ui = new ConsoleUI(System.in, System.out, System.err)) {
                 UserSelection selection = ui.collect(allDevs, activeDevs, suggestedIndex);
@@ -37,13 +44,6 @@ public class PacketAnalyzer {
                 protocolsCSV = Optional.ofNullable(selection.protocolsCsv()).filter(s -> !s.isEmpty()).orElse("ALL");
             }
 
-        } catch (PcapNativeException e) {
-            System.err.println("❌ Failed to list interfaces (PcapNativeException). Using simulation mode.");
-            initialSelection = "sim";
-            if (durationSec <= 0) durationSec = 10;
-        } catch (NumberFormatException e) {
-            System.err.println("❌ Invalid number input. Using default values.");
-            if (durationSec <= 0) durationSec = 10;
         } catch (Exception e) {
             System.err.println("❌ Unexpected error: " + e.getMessage() + ". Using default values.");
             initialSelection = "sim";

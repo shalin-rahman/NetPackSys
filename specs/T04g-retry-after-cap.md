@@ -1,5 +1,5 @@
 # T04g — Cap `Retry-After` sleeps and bound the total retry time
-Status: TODO | Depends: T04e | RQ: 1,2 | Size: S
+Status: DONE | Depends: T04e | RQ: 1,2 | Size: S
 
 ## Goal
 A provider's `Retry-After` header can't stall an Ask or an eval run for minutes. Each wait is capped, and
@@ -33,12 +33,16 @@ Raised 2026-12-14 by a whole-codebase code review (finding 10, a nit, confirmed 
 4. A non-numeric `Retry-After` still uses `DEFAULT_RETRY_AFTER_SECONDS`, capped too.
 
 ## Done when
-- [ ] `bash tools/mvn.sh -q test -Dtest='<the retry test class>'` green
-- [ ] `bash tools/mvn.sh -q test` green; no test sleeps for real (the suite's wall time doesn't grow)
+- [x] `bash tools/mvn.sh -q test -Dtest=LlmHttpTest` green
+- [x] `bash tools/mvn.sh -q test` green; no test sleeps for real (the suite's wall time doesn't grow)
 
 ## Context
 - `src/core/llm/LlmHttp.java`, the retry test class under `src/tests/core/llm/` (find it with grep), `StubHttpServer`
 - `specs/T04d-groq-rate-limit-retry.md` Contract/Handoff (the original retry design)
 
 ## Handoff
-(filled at close)
+- 2026-12-15: `LlmHttp` caps each wait at `MAX_RETRY_SLEEP_SECONDS = 15` and stops retrying when elapsed time + next sleep > `timeoutSeconds` (then the last non-2xx response becomes `LlmException` with its status, as before). `DEFAULT_RETRY_AFTER_SECONDS` is now package-private.
+- Seam: package-private overload `LlmHttp(LlmConfig, LongConsumer sleeperMillis, LongSupplier nanoClock)`. The clock is needed because the budget check reads elapsed time, which a fake sleeper alone would not advance. The default sleeper restores the interrupt flag, and the loop then raises `InterruptedException`, mapped to `LlmException` as before.
+- Deviation: the 4 acceptance tests live in a new `src/tests/core/llm/LlmHttpTest.java` (they drive `LlmHttp` directly), not in `OpenAiCompatibleLlmClientTest`, whose retry tests are unchanged.
+- Root 202/202 green (baseline 192 + 4 here + untracked `ConsoleUITest` from another session), ~20 s wall time, no real sleeps. ui-fx `verify` 169/169, coverage gate met.
+- Follow-up (not done): the timeout doubles as the per-request timeout and the retry budget; a separate configurable budget/cap (`NPS_LLM_*`) may be worth a T04h if 60 s turns out to be too short for eval runs.

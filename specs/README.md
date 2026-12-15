@@ -52,6 +52,8 @@ below; invoke it, or just follow this file directly.
 - `tools/mvn.sh <args>` — runs `mvn` with Maven + JDK on `PATH`, for the Bash tool.
 - `tools/spec-status.sh <TASK_ID> <STATUS>` — flips `Status:` in the spec file and the Task index row below.
 - `specs/_context/log-format.md` — cached tab-row log schema reference (see step 2 above).
+- `specs/_context/toolchain.md` — pinned tool/dependency versions, LLM provider config, upstream doc links.
+- `tools/README.md` — script usage and how to run the Java entry points (exec plugin, PowerShell quoting).
 
 ## Spec template
 ```
@@ -109,7 +111,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | TODO |
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | TODO |
-| T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | TODO |
+| T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -190,16 +192,21 @@ the same day, and all three hold. T16 (High): `PcapCaptureService` and `PacketAn
 mid-run capture failure, so the UI reports a partial capture as "Capture complete". T02b (Medium):
 `TabRowLogImporter` drops a final block that has no trailing `----`, which ui-fx `TableLogProcessor` keeps,
 so that packet is in the table but missing from evidence. The third finding (plain-HTTP `Host` not captured)
-was already T15; its Motivation now notes the confirmation. T16 has an open UI decision (load the partial
-log or not) listed in its spec.
+was already T15; its Motivation now notes the confirmation. T16's UI decision was settled 2026-12-15 (load the partial
+log and warn).
 T17, T06d, T06e, T13i, T14b and T04g were raised 2026-12-14 by a second, whole-codebase review (10 findings,
 each checked against the code the same day; all hold). Finding 7 repeated T02b and added the older-layout
 delay carry, so T02b was extended rather than duplicated. Suggested order by impact: **T17** first (live TCP
 with options, ICMP and VLAN packets are silently dropped, which undermines every downstream result), then
-**T06d** (a VIEWER-role data leak), then T02b, T06e, T14b, T13i, T16, and T04g (a nit). T13i has an open
-decision about which config-file locator wins, listed in its spec. Finding 6 was narrower than reported: a
+**T06d** (a VIEWER-role data leak), then T02b, T06e, T14b, T13i, T16, and T04g (a nit). T13i's
+decision was settled 2026-12-15 (the `../../` fallback moved into core). Finding 6 was narrower than reported: a
 later log load does retry a failed client; only the error string and the never-rebuilt client after a
 settings save stick.
+
+On 2026-12-15 T13d, T13f, T13g, T13i and T16 were implemented in one session at the user's request (an
+exception to one-task-per-session). All automated checks are green: root 192 and ui-fx 168 tests, and
+`mvn verify` passes the gate. Each stays `IN_PROGRESS` only for its manual Done-when check in a running app
+(T16's needs Npcap and an adapter to unplug). Each spec's 2026-12-15 Handoff lists its deviations.
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```
