@@ -1,5 +1,5 @@
 # T19 — Move the JavaFX viewer from `src/ui-fx/` to top-level `ui-fx/`
-Status: IN_PROGRESS | Depends: T04h | RQ: – | Size: M
+Status: DONE | Depends: T04h | RQ: – | Size: M
 
 ## Goal
 Stop VS Code reporting every ui-fx file as "not on the classpath of project org.example-NetPackSys". To do that, move
@@ -84,3 +84,5 @@ touches about 77 files and every `src/core` path in the specs; moving ui-fx touc
   `ui-fx/presenter/LlmSettingsPresenter.java` is clean (no "not on the classpath"). Still open: `docs/USER_MANUAL.md` still
   says `src/ui-fx`; the user approved the edit, but the agent's permission rules block `docs/`, so the user edits it. The
   empty `src/ui-fx` folder is still held "busy"; delete it after VS Code restarts. Then `mvn javafx:run` from `ui-fx/`.
+- 2026-12-16: `mvn javafx:run` from `ui-fx/` passed: viewer starts, F1 opens the manual, LLM Settings shows the repo-root `llm.properties`. DONE.
+  Seen, not fixed (LLM Settings, not T19): every field label is cut to "..."; with a comma list in `api_key_env` the warning says `NPS_LLM_API_KEY` "is used instead of" a list that contains it.

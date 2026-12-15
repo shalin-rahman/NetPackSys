@@ -1,5 +1,5 @@
 # T13g — UI evidence replay: animate a security alert or demo scenario (ui-fx)
-Status: IN_PROGRESS | Depends: T13d, T13f | RQ: – (enables RQ3 usability; demo) | Size: M
+Status: DONE | Depends: T13d, T13f | RQ: – (enables RQ3 usability; demo) | Size: M
 
 ## Goal
 Let a user replay the packets behind a security alert (or a whole demo scenario) as a timed animation, so a port scan or a
@@ -81,3 +81,6 @@ record headers of `PacketEvidence` and `SecurityAlert` (grep).
     only at its end (the scan is in the last 10 minutes; not counted exactly). The hub is still the scanner (test 7), but the alert's own Replay ▶
     is the better demo of the fan-out. dnsBurst's 30 s burst in a ~35 min span plays in a fraction of a second; use the scrubber.
   - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.
+- 2026-12-16 (manual check): PS1 alert replay plays (~18 s for the whole span), pause, scrub and click-target-selects-packet work; dnsBurst replays from View; Animations off jumps to the end. PS1 is a vertical scan (one target), and the PS2 fan-out was not checked.
+  **Problem:** the dnsBurst replay is unreadable: hundreds of hosts and labels overlap (the >24 group-by-host rule does not reduce them). Needs a fix or a decision before DONE. Stays IN_PROGRESS.
+- 2026-12-16 (later): the unreadable replay is fixed by T13j, and the PS2 fan-out plays readably. All manual checks passed. DONE.

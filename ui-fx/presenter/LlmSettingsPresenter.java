@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -224,6 +225,9 @@ public final class LlmSettingsPresenter {
         if (isSet(SHARED_KEY_ENV)) {
             if (SHARED_KEY_ENV.equals(keyVar)) {
                 return new KeyStatus(true, "Key found in " + SHARED_KEY_ENV + ".");
+            }
+            if (keyVar != null && Arrays.stream(keyVar.split(",")).anyMatch(n -> SHARED_KEY_ENV.equals(n.trim()))) {
+                return new KeyStatus(true, "Key found in " + SHARED_KEY_ENV + ", which is tried first.");
             }
             return new KeyStatus(false, SHARED_KEY_ENV + " is set, so it is used instead of "
                     + (keyVar == null ? "the provider's variable" : keyVar)

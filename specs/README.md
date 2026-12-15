@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T14, T14b, T15, T16, T17, T18, T04h, T19, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -97,10 +97,10 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | DONE |
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
-| T13d | UI "Load demo scenario" | T03,T13c | – | S | IN_PROGRESS |
+| T13d | UI "Load demo scenario" | T03,T13c | – | S | DONE |
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
 | T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | IN_PROGRESS |
-| T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | IN_PROGRESS |
+| T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | DONE |
 | T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | DONE |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
 | T15 | HTTP `Host` header capture | T00 | 1,2 | S | IN_PROGRESS |
@@ -110,11 +110,12 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | DONE |
 | T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | IN_PROGRESS |
 | T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
+| T13j | UI defect fixes from the 2026-12-16 manual pass | T13c,T13e,T13g | – | M | DONE |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
-| T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | IN_PROGRESS |
+| T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -224,8 +225,9 @@ because the root pom's `src` source folder contained `src/ui-fx`. Done the same 
 
 **Next up (2026-12-16).** T12 (critical path) waits on the user's extra Groq keys (T12 Handoff "next-session
 checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
-User-only checks still open include T15 (`javafx:run`), T17 (live ICMP), T06e (Protocol breakdown) and T19
-(`javafx:run` from `ui-fx/`); `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
+T13d, T13g, T13j (four UI defects, fixed) and T19 are DONE. Still open manual checks: T06e, T13i, T15, T13f (rejected
+question strip; Animations off on selection), T16 and T17 (need Npcap).
+Also: `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

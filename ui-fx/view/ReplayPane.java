@@ -40,8 +40,9 @@ import java.util.function.LongConsumer;
 public final class ReplayPane extends BorderPane {
 
     public static final int MAX_EVENTS = 500;
-    private static final int MAX_NODES = 24;
-    private static final double SIZE = 560;
+    private static final int MAX_NODES = 16;   // more and neighbouring labels overlap at the top and bottom
+    private static final double WIDTH = 760;   // room for a label on each side of the ring
+    private static final double HEIGHT = 560;
     private static final double RADIUS = 220;
     private static final long FLASH_MS = 250;
     private static final List<Double> SPEEDS = List.of(0.5, 1.0, 2.0, 4.0);
@@ -122,10 +123,10 @@ public final class ReplayPane extends BorderPane {
 
     private Pane buildGraph() {
         Pane graph = new Pane();
-        graph.setPrefSize(SIZE, SIZE);
-        graph.setMinSize(SIZE, SIZE);
-        double cx = SIZE / 2;
-        double cy = SIZE / 2;
+        graph.setPrefSize(WIDTH, HEIGHT);
+        graph.setMinSize(WIDTH, HEIGHT);
+        double cx = WIDTH / 2;
+        double cy = HEIGHT / 2;
         int n = grouping.labels().size();
 
         for (int i = 0; i < n; i++) {

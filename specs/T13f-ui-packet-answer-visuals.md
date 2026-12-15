@@ -98,3 +98,4 @@ pane only), `ui-fx/resources/app.css`, `specs/_context/log-format.md`.
     The failure-detail mapping is recorded in the README ("T13f decisions"). The bottleneck segment is also underlined in the
     warning color, so with Animations off the information is still shown. The old `updateDelayStrip`/`growSegment` were removed.
   - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.
+- 2026-12-16 (partial manual check): journey + encapsulation show for the selected packet; 49 quick Down presses ended on row 50 with no visible backlog. Not checked: the strip on a rejected question, and Animations off on packet selection. Stays IN_PROGRESS.

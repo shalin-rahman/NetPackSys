@@ -1,5 +1,5 @@
 # T13d — UI "Load demo scenario" (ui-fx)
-Status: IN_PROGRESS | Depends: T03, T13c | RQ: – (demo and RQ3 usability sessions) | Size: S
+Status: DONE | Depends: T03, T13c | RQ: – (demo and RQ3 usability sessions) | Size: S
 
 ## Goal
 Let a user load one of core's seeded scenarios (baseline, portScan22, dnsBurst, slowTls) into the viewer without a capture,
@@ -64,3 +64,5 @@ T13c Handoff, `ui-fx/presenter/{EvidenceSession,PacketDetailPresenter}.java`, `u
   Fix: `ScenarioAdapter.captureId(name)` + `rows()` re-stamps rows with it; `PacketLogViewer.applyDemoData` uses it.
   New test `rows_carryTheSessionCaptureId_soStatsQueriesFindThem`; `rowsDelegate` now compares all fields but captureId.
   ui-fx **169** green, `mvn verify` coverage met. Manual step 3 to be re-run after an app restart; still IN_PROGRESS.
+- 2026-12-16: manual check passed in the running app (screen automation): portScan22 shows SYNTHETIC, the scan raises PS1/PS2/ST1/ST2, Statistics top talker is the scanner 192.168.99.63 (1056). DONE.
+  Seen, not fixed: the Top talkers chart is unreadable with hundreds of sources (the bars collapse to a hairline).

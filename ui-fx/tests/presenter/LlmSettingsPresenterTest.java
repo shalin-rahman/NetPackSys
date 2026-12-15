@@ -222,6 +222,19 @@ class LlmSettingsPresenterTest {
                 .keyStatus(new LlmSettings(Provider.OPENAI_COMPATIBLE, "m", "http://x", null, null, null, null))
                 .message().contains("the provider's variable"));
     }
+    @Test
+    void keyStatusAcceptsAListThatNamesTheSharedKey() {
+        LlmSettingsPresenter p = presenter(Map.of("NPS_LLM_API_KEY", "k"));
+        for (String list : List.of("NPS_LLM_API_KEY,GROQ_API_KEY_2", "GROQ_API_KEY_2, NPS_LLM_API_KEY")) {
+            LlmSettingsPresenter.KeyStatus status =
+                    p.keyStatus(new LlmSettings(Provider.GROQ, "m", null, list, null, null, null));
+            assertTrue(status.ok(), list);
+            assertEquals("Key found in NPS_LLM_API_KEY, which is tried first.", status.message());
+        }
+        assertFalse(p.keyStatus(new LlmSettings(Provider.GROQ, "m", null, "GROQ_API_KEY,GROQ_API_KEY_2",
+                null, null, null)).ok());
+    }
+
 
     @Test
     void envOverridesNameEachOverridingVariable() {

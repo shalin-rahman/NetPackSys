@@ -133,9 +133,22 @@ class ReplayModelTest {
         ReplayModel.Replay mixed = ReplayModel.build(null, List.of(
                 row(1, 0, "s", "10.0.0.9", 21), row(2, 1, "s", "10.0.0.8", 22),
                 row(3, 2, "s", "10.0.0.9", 23), row(4, 3, "s", "10.0.0.7", null)), 500);
-        ReplayModel.Grouping grouped = ReplayModel.group(mixed, 2);
+        ReplayModel.Grouping grouped = ReplayModel.group(mixed, 3);
         assertEquals(List.of("10.0.0.9 (2 ports)", "10.0.0.8 (1 port)", "10.0.0.7"), grouped.labels());
         assertEquals(List.of(0, 1, 0, 2), grouped.nodeOfTarget());
+    }
+
+    @Test
+    void group_moreHostsThanMax_keepsBusiestAndMergesTheRest() {
+        ReplayModel.Replay r = ReplayModel.build(null, List.of(
+                row(1, 0, "s", "h1", 53), row(2, 1, "s", "h2", 53), row(3, 2, "s", "h3", 53),
+                row(4, 3, "s", "h4", 53), row(5, 4, "s", "h5", 53), row(6, 5, "s", "h4", 53),
+                row(7, 6, "s", "h4", 53), row(8, 7, "s", "h2", 53)), 500);
+
+        ReplayModel.Grouping g = ReplayModel.group(r, 3);
+
+        assertEquals(List.of("h2 (1 port)", "h4 (1 port)", "3 other hosts"), g.labels());
+        assertEquals(List.of(2, 0, 2, 1, 2), g.nodeOfTarget());
     }
 
     @Test

@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /** T13g: the timeline of an alert's (or a demo scenario's) packets, for the evidence replay. Pure, static. */
 public final class ReplayModel {
@@ -88,7 +90,10 @@ public final class ReplayModel {
         return playAt(r.events().get(r.events().size() - 1), r, speed);
     }
 
-    /** The nodes drawn around the hub: one per target, or one per host (with its port count) past {@code maxNodes}. */
+    /**
+     * The nodes drawn around the hub: one per target, or one per host (with its port count) past {@code maxNodes};
+     * with more hosts than that, the busiest ones plus one node for all the others.
+     */
     public record Grouping(List<String> labels, List<Integer> nodeOfTarget) {
     }
 
@@ -116,7 +121,35 @@ public final class ReplayModel {
             int ports = portCounts.getOrDefault(host, 0);
             labels.add(ports == 0 ? host : host + " (" + ports + (ports == 1 ? " port)" : " ports)"));
         }
+        if (labels.size() > maxNodes) {
+            return keepBusiest(r, labels, nodeOfTarget, maxNodes);
+        }
         return new Grouping(List.copyOf(labels), List.copyOf(nodeOfTarget));
+    }
+
+    /** Keeps the {@code maxNodes - 1} hosts with the most packets, in first-seen order, and merges the rest. */
+    private static Grouping keepBusiest(Replay r, List<String> labels, List<Integer> nodeOfTarget, int maxNodes) {
+        int[] packets = new int[labels.size()];
+        for (Event e : r.events()) {
+            packets[nodeOfTarget.get(e.targetIndex())]++;
+        }
+        Set<Integer> kept = IntStream.range(0, labels.size()).boxed()
+                .sorted(Comparator.comparingInt((Integer i) -> packets[i]).reversed()) // stable: ties stay first seen
+                .limit(maxNodes - 1L)
+                .collect(Collectors.toSet());
+        int others = maxNodes - 1;
+        int[] newIndex = new int[labels.size()];
+        List<String> shown = new ArrayList<>();
+        for (int i = 0; i < labels.size(); i++) {
+            if (kept.contains(i)) {
+                newIndex[i] = shown.size();
+                shown.add(labels.get(i));
+            } else {
+                newIndex[i] = others;
+            }
+        }
+        shown.add(labels.size() - kept.size() + " other hosts");
+        return new Grouping(List.copyOf(shown), nodeOfTarget.stream().map(i -> newIndex[i]).toList());
     }
 
     /** "+3.2 s of 12.0 s · 41/120 packets", in capture time; " (first 500)" when truncated. */

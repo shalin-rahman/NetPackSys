@@ -227,6 +227,9 @@ public final class StatsPane extends BorderPane {
         BarChart<Number, String> chart = new BarChart<>(xAxis, yAxis);
         chart.setAnimated(host.animationsOn());
         chart.setLegendVisible(false);
+        // The default gaps leave a hairline bar when ten categories share this height.
+        chart.setCategoryGap(4);
+        chart.setBarGap(0);
         XYChart.Series<Number, String> series = new XYChart.Series<>();
         int limit = Math.min(10, result.rows().size());
         for (int i = 0; i < limit; i++) {
@@ -236,7 +239,8 @@ public final class StatsPane extends BorderPane {
             }
         }
         chart.getData().add(series);
-        chart.setPrefHeight(220);
+        chart.setMinHeight(260);
+        chart.setPrefHeight(260);
         return chart;
     }
 
