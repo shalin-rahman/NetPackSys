@@ -1,5 +1,5 @@
 # T06e — Protocol breakdown: fall back to TCP/UDP when `AppProto` is `UNKNOWN`
-Status: TODO | Depends: T06 | RQ: 1 | Size: S
+Status: IN_PROGRESS | Depends: T06 | RQ: 1 | Size: S
 
 ## Goal
 `PROTOCOL_BREAKDOWN` reports plain TCP/UDP traffic as `TCP`/`UDP` instead of `UNKNOWN`.
@@ -43,4 +43,8 @@ for them, so the UI half of the feature is in place but never triggered.
 - `src/tests/core/llm/query/QueryCompilerTest.java`
 
 ## Handoff
-(filled at close)
+**2026-12-16** — Code and tests done; only the manual check is left (user).
+- `QueryCompiler` `PROTOCOL_BREAKDOWN` groups on the Contract's 3-argument `coalesce`; no other intent changed.
+- `QueryCompilerTest` +3 (13/13); test 1 failed first with `UNKNOWN=4`. Root 241/241; ui-fx `verify` 170/170, coverage gate met.
+- Documented limitation: an NL filter `app_proto='TCP'` still matches only real app protocols; validator unchanged.
+- Next: on a real capture, check Statistics → Protocol breakdown shows TCP/UDP and clicking TCP drills down, then flip to DONE.

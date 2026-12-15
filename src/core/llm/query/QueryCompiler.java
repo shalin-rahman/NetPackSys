@@ -61,7 +61,8 @@ public final class QueryCompiler {
                     " GROUP BY p.src_ip ORDER BY count DESC";
             case PORT_ACTIVITY -> "SELECT p.dst_port, count(*) AS count FROM packets p WHERE " + where +
                     " GROUP BY p.dst_port ORDER BY count DESC";
-            case PROTOCOL_BREAKDOWN -> "SELECT coalesce(p.app_proto, p.transport) AS protocol, count(*) AS count " +
+            case PROTOCOL_BREAKDOWN -> "SELECT coalesce(nullif(p.app_proto, 'UNKNOWN'), p.transport, p.app_proto) AS protocol, " +
+                    "count(*) AS count " +
                     "FROM packets p WHERE " + where + " GROUP BY protocol ORDER BY count DESC";
             case DELAY_STATS -> "SELECT min(p.total_delay_ms) AS min_delay, avg(p.total_delay_ms) AS avg_delay, " +
                     "max(p.total_delay_ms) AS max_delay FROM packets p WHERE " + where;

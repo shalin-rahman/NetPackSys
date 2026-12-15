@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -152,6 +153,49 @@ public class QueryCompilerTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> compiler.compile(spec, "cap1", Instant.now(), Role.VIEWER));
+    }
+
+    private Map<Object, Object> protocolBreakdown(Path dir, List<PacketEvidence> packets) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(packets);
+            QuerySpec spec = new QuerySpec(QueryIntent.PROTOCOL_BREAKDOWN, List.of(), null, List.of(), 10);
+            CompiledQuery cq = compiler.compile(spec, "cap1", Instant.parse("2026-01-01T00:01:00Z"), Role.ANALYST);
+
+            Map<Object, Object> counts = new HashMap<>();
+            for (List<Object> row : new ReadOnlyExecutor(store).run(cq).rows()) {
+                counts.put(row.get(0), ((Number) row.get(1)).intValue());
+            }
+            return counts;
+        }
+    }
+
+    private static PacketEvidence packet(int frameNo, String transport, String appProto) {
+        return new PacketEvidence("cap1", frameNo, Instant.parse("2026-01-01T00:00:00Z"), "10.0.0.1", "10.0.0.2",
+                50000, 22, transport, appProto, 100, 1.0, "", Map.of());
+    }
+
+    @Test
+    public void protocolBreakdownReportsUnknownAppProtoAsTransport(@TempDir Path dir) throws Exception {
+        Map<Object, Object> counts = protocolBreakdown(dir, List.of(
+                packet(1, "TCP", "UNKNOWN"), packet(2, "TCP", "UNKNOWN"), packet(3, "TCP", "UNKNOWN"),
+                packet(4, "UDP", "DNS"), packet(5, "UDP", "DNS"),
+                packet(6, "UDP", "UNKNOWN")));
+
+        assertEquals(Map.of("TCP", 3, "DNS", 2, "UDP", 1), counts);
+    }
+
+    @Test
+    public void protocolBreakdownKeepsUnknownWhenTransportIsNull(@TempDir Path dir) throws Exception {
+        Map<Object, Object> counts = protocolBreakdown(dir, List.of(packet(1, null, "UNKNOWN")));
+
+        assertEquals(Map.of("UNKNOWN", 1), counts);
+    }
+
+    @Test
+    public void protocolBreakdownLeavesRealAppProtoUnaffected(@TempDir Path dir) throws Exception {
+        Map<Object, Object> counts = protocolBreakdown(dir, List.of(packet(1, "TCP", "TLS")));
+
+        assertEquals(Map.of("TLS", 1), counts);
     }
 
     @Test
