@@ -1,0 +1,172 @@
+# T21 — Capture traffic generator (live capture)
+Status: TODO | Depends: T20 | RQ: 1,2 | Size: L
+
+## Goal
+While a live capture runs, NetPackSys can itself send a small, rate-limited mix of DNS lookups, plain HTTP GETs
+and HTTPS (TLS ClientHello) requests out of the captured adapter, so every live capture reliably contains
+HTTP/DNS/TLS rows to analyse, query and ask about. Opt-in from the CLI and from the UI's New Capture dialog.
+
+## Motivation
+User request 2026-12-16. A live capture only sees whatever traffic happens to pass: T17's live run captured 260
+packets but wrote 16 after the protocol filter, and an idle adapter gives "Capture finished but recorded no
+packets". Simulation Mode never touches the network. Generated real traffic makes live demos, manual checks
+(T16/T17-style) and later detection-accuracy work (T18 gap #3) repeatable.
+
+## Decisions (settled by the user 2026-12-16)
+1. **Port probe: included, private addresses only.** A separate opt-in TCP connect probe against a user-typed
+   host in 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 or 169.254.0.0/16; anything else is refused with a short
+   message. Needs an explicit confirmation each capture. Ports 1–60 (includes 23) plus 445 and 3389 = 62 ports, so it crosses
+   `PortScanDetector`'s 50-port threshold and `SuspiciousTrafficDetector`'s watchlist.
+2. **DNS path: hand-built UDP query** to a resolver (default `1.1.1.1`, override with `NPS_GEN_DNS`), socket bound
+   to the adapter's IPv4, so the packets always cross the captured adapter and no OS cache answers them.
+   On networks that block outside DNS the lookups count as failed; the hint names `NPS_GEN_DNS`.
+3. **Order:** T20 → T21 → T20b.
+
+## Scope
+- Create in `src/core/capture/`: `TrafficGenerator`, `TrafficActions` (I/O seam), `SocketTrafficActions`,
+  `GeneratorOptions`, `GeneratorReport`, `ProbeTarget` (private-address validation)
+- Modify: `src/core/PacketAnalyzerApp.java` (start/stop the generator around the capture),
+  `src/core/ui/ConsoleUI.java` + `src/core/ui/UserSelection.java` (traffic y/N, probe y/N, probe host, confirm),
+  `src/core/PacketAnalyzer.java` (pass options + adapter address)
+- ui-fx: `PacketLogViewer.java` (traffic checkbox, probe checkbox + host field, confirmation dialog in New Capture),
+  `presenter/UserMessages.java` (generator/probe summary in `captureResult`), new `presenter/CaptureOptionsPresenter.java`
+  (enable rules, host validation message, confirmation text; under the 90% gate)
+- Tests: `src/tests/core/capture/TrafficGeneratorTest.java`, `SocketTrafficActionsTest.java` (local loopback
+  servers only), `ProbeTargetTest.java`, `ConsoleUITest` additions, `PacketAnalyzerAppTest` addition,
+  `ui-fx/tests/presenter/UserMessagesTest.java`, `ui-fx/tests/presenter/CaptureOptionsPresenterTest.java`
+- Out of scope: Simulation Mode changes, a ground-truth label file for precision/recall (note as follow-up), IPv6,
+  user-defined target lists or port lists, probing public or hostname targets, UDP probes.
+
+## Contract
+```java
+package core.capture;
+
+public record GeneratorOptions(boolean enabled, InetAddress localAddress /* null = OS chooses */,
+        List<String> hosts /* default example.com, example.org, example.net */,
+        InetAddress dnsResolver /* default 1.1.1.1, env NPS_GEN_DNS */,
+        Duration interval /* default 500 ms, min 200 ms */, Set<String> protocols /* Config's filter */,
+        ProbeTarget probe /* null = no probe */) {
+    public static GeneratorOptions disabled();
+}
+
+public record ProbeTarget(InetAddress host) {
+    public static final List<Integer> PORTS;     // 1..60 (includes 23) + 445 + 3389 = 62 distinct
+    /** Parses a dotted IPv4 literal (no hostnames, no DNS); empty unless private/link-local and not the local address. */
+    public static Optional<ProbeTarget> parse(String text, InetAddress localAddress);
+}
+
+public interface TrafficActions {               // one call = one small exchange; throws IOException on failure
+    void dnsQuery(String name) throws IOException;
+    void httpGet(String host) throws IOException;   // port 80, "GET / HTTP/1.1", Host header, Connection: close
+    void httpsGet(String host) throws IOException;  // port 443, TLS handshake with SNI, then close
+    boolean tcpConnect(InetAddress host, int port) throws IOException; // 300 ms timeout; true = open, false = refused/timeout
+}
+
+public record GeneratorReport(int dns, int http, int https, int failed, int probed, int openPorts) {
+    public int sent();                           // dns + http + https (probes counted separately)
+}
+
+public final class TrafficGenerator implements AutoCloseable {
+    public TrafficGenerator(GeneratorOptions opts, TrafficActions actions, Clock clock);
+    public void start();                         // one virtual/daemon thread; no-op when !enabled
+    public GeneratorReport stopAndReport();      // stops within one interval + action timeout; idempotent
+    public void close();                         // = stopAndReport() ignoring the result
+}
+```
+Rules:
+- Kinds follow the protocol filter: DNS if `ALL|DNS|UDP`, HTTP if `ALL|HTTP|TCP`, HTTPS if `ALL|TLS|TCP`.
+  No kind left → generator does nothing and the report is all zeros.
+- Round-robin over kinds × hosts, one action per `interval`. DNS names are `nps-<8 random hex>.<host>` so no
+  cache answers them (NXDOMAIN is still a full DNS exchange). HTTP/HTTPS go to the bare host.
+- Every socket binds to `localAddress` when set; connect/read timeout 2 s per action.
+- A failing action increments `failed`, never stops the generator, never prints an exception or `getMessage()`.
+  After 5 consecutive failures, back off to one attempt per 5 s.
+- `PacketAnalyzerApp`: starts the generator ~300 ms after `startCapture` begins and calls `stopAndReport()`
+  before draining the executor; prints `" Generated traffic: <dns> DNS, <http> HTTP, <https> HTTPS (<failed> failed)"`.
+  The report is available to callers (`lastGeneratorReport()`), also when the capture throws `CaptureFailedException`.
+- Simulation Mode (`iface == "sim"`) never starts it; the CLI does not ask, the UI checkbox is disabled with tooltip
+  "Simulation Mode sends no real traffic".
+- `localAddress` = the chosen adapter's first IPv4 from `PcapNetworkInterface.getAddresses()`; none → null + one line
+  "Generated traffic may not leave through <adapter>".
+- Port probe (only when `probe != null`): runs once, in its own thread, starting ~2 s into the capture, at most
+  20 connects/s over `ProbeTarget.PORTS` in ascending order, each socket bound to `localAddress`. A refused or
+  timed-out connect is a normal result (counts in `probed`, not `failed`); an open port is closed at once, nothing
+  is sent. Stops early when the capture stops. Never retried, never repeated within a capture.
+- `ProbeTarget.parse` accepts only 10/8, 172.16/12, 192.168/16, 169.254/16; rejects public, loopback, multicast,
+  broadcast, the capturing adapter's own address (Windows keeps self-traffic off the wire), hostnames and garbage.
+- CLI prompts (live only), in order:
+  `Generate test traffic during the capture (DNS/HTTP/HTTPS to example.com)? [y/N]:` — blank, end of input or
+  anything not y/yes → No (non-y/n text prints "Not recognised; not generating traffic.").
+  If yes: `Also probe ports on a private host you own? [y/N]:` → if yes: `Host to probe (e.g. 192.168.1.1):` —
+  invalid → "Only private addresses (10.x, 172.16-31.x, 192.168.x, 169.254.x) can be probed; skipping the probe."
+  Then `Connect to 62 ports on <host>? Only probe hosts you own. [y/N]:` — anything but y/yes → probe skipped.
+- UI (New Capture dialog): checkbox "Generate test traffic (DNS, HTTP, HTTPS to example.com)", default off,
+  remembered for the session. Under it, enabled only when that is ticked: checkbox "Also probe ports on:" + host
+  field (prompt text `192.168.1.1`), never remembered. Invalid host → inline error, Start disabled. On Start a
+  confirmation "Connect to 62 ports on <host>? Only probe hosts you own." [Probe] [Cancel]; Cancel returns to the
+  dialog. Simulation Mode disables both.
+- `UserMessages.captureResult` appends "· generated <n> requests" (and "<f> failed" if any) and, when probed,
+  "· probed <p> ports on <host> (<o> open)". `sent()==0 && failed>0` adds hint "No generated request got through —
+  check the network connection or firewall (or set NPS_GEN_DNS to your router)."
+- Console summary adds `" Probed <p> ports on <host>: <o> open"` when a probe ran.
+
+### Examples
+```
+CLI, live adapter "Ethernet" (192.168.1.20), protocols ALL, 30 s
+  Generate test traffic during the capture (DNS/HTTP/HTTPS to example.com)? [y/N]: y
+  Also probe ports on a private host you own? [y/N]: y
+  Host to probe (e.g. 192.168.1.1): 192.168.1.1
+  Connect to 62 ports on 192.168.1.1? Only probe hosts you own. [y/N]: y
+  ...
+  Generated traffic: 20 DNS, 19 HTTP, 19 HTTPS (0 failed)
+  Probed 62 ports on 192.168.1.1: 3 open
+Log rows (sample)
+  UDP 192.168.1.20:53122 -> 1.1.1.1:53     DNS  A nps-3fa91c0e.example.com
+  TCP 192.168.1.20:50211 -> 93.184.215.14:80  HTTP GET /  host=example.org
+  TCP 192.168.1.20:50212 -> 93.184.215.14:443 TLS  ClientHello sni=example.net
+  TCP 192.168.1.20:50300 -> 192.168.1.1:445   TCP
+Security tab
+  PS1  PORT_SCAN           192.168.1.20 -> 192.168.1.1   62 distinct ports ...
+  ST1  SUSPICIOUS_TRAFFIC  192.168.1.20 -> 192.168.1.1   ports 23, 445, 3389
+Rejected probe hosts: 8.8.8.8, 127.0.0.1, 192.168.1.20 (own address), router.local, 192.168.1
+```
+
+## Acceptance tests (no network: fake `TrafficActions` or loopback servers)
+1. Generator with a recording fake + fixed clock, protocols `ALL`, 3 hosts, 9 ticks → kinds cycle DNS, HTTP, HTTPS
+   across the hosts; DNS names match `nps-[0-9a-f]{8}\.example\.(com|org|net)`.
+2. Protocols `{DNS}` → only DNS calls; `{TCP}` → only HTTP/HTTPS; `{ICMP}` → no calls, report all zeros.
+3. A fake that throws `IOException` on HTTP → `failed` counts it, DNS/HTTPS continue; 5 consecutive failures → back-off.
+4. `stopAndReport()` returns within interval + 100 ms with a blocked-free fake, and is idempotent.
+5. `disabled()` → `start()` spawns no thread; report zeros.
+6. `SocketTrafficActions.httpGet` against a loopback `ServerSocket` → server receives `GET / HTTP/1.1` with `Host:`;
+   `dnsQuery` against a loopback `DatagramSocket` → a well-formed DNS query (QDCOUNT=1, the asked name).
+7. `PacketAnalyzerApp` with a fake capture + fake actions → generator started and stopped, report exposed; with
+   `iface=sim` → never started.
+8. `ConsoleUI`: `y` → enabled; blank/EOF/`n` → disabled; `maybe` → disabled + message; never asked for `sim`.
+9. `UserMessagesTest`: capture result with report (12 sent, 0 failed) / (0 sent, 4 failed) / (probed 62, 3 open) → texts above.
+10. `ProbeTargetTest`: accepts 10.1.2.3, 172.16.0.1, 172.31.255.254, 192.168.1.1, 169.254.1.1; rejects 172.15.0.1,
+    172.32.0.1, 8.8.8.8, 127.0.0.1, 224.0.0.1, 255.255.255.255, the local address, `router.local`, `192.168.1`, blank.
+    `PORTS` has 62 distinct entries incl. 23, 445, 3389; no DNS lookup happens for any input.
+11. Generator with a probe + recording fake → `tcpConnect` called once per port in ascending order, ≤ 20/s on the
+    fake clock, refused counts in `probed` not `failed`; stopping mid-probe ends it; no probe when `probe == null`.
+12. `SocketTrafficActions.tcpConnect` to a loopback `ServerSocket` port → true; to a closed loopback port → false.
+13. `ConsoleUI`: probe path — valid host + `y` confirm → probe set; invalid host → message, no probe; confirm `n`/blank/EOF → no probe.
+14. `CaptureOptionsPresenterTest`: probe controls disabled unless traffic ticked and not sim; invalid host → error text +
+    Start disabled; confirmation text names the host and 62 ports.
+
+## Done when
+- [ ] Tests 1–14 green; root and ui-fx full runs green; ui-fx `mvn verify` keeps 90%; no new WARNING/ERROR lines.
+- [ ] Manual (Npcap + Admin, real adapter, protocols ALL, 30 s, generator on): log has DNS, HTTP (with `Host`)
+      and TLS rows from the adapter's IP; console/status shows the generated summary; Security scan shows **no**
+      port-scan alert (proves T20 finding 4 fixed).
+- [ ] Manual: same with the network unplugged → capture completes, summary shows failures + hint, no stack trace.
+- [ ] Manual: same with a probe of the user's own router → Security scan shows one PORT_SCAN and one SUSPICIOUS_TRAFFIC
+      alert from the adapter's IP to the router; summary shows probed/open counts.
+
+## Context
+- `src/core/capture/*`, `src/core/PacketAnalyzerApp.java`, `src/core/ui/ConsoleUI.java`, `src/core/ui/UserSelection.java`,
+  grep `PacketAnalyzer.java` for the `Config(` calls, grep `PacketLogViewer.java` for `displayCaptureConfigurationDialog`,
+  `ui-fx/presenter/UserMessages.java` (`captureResult`), `specs/_context/log-format.md`.
+
+## Handoff
+(empty)

@@ -8,6 +8,7 @@ import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
 
 import java.io.EOFException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
@@ -15,7 +16,11 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class PcapCaptureService implements CaptureService {
     /** The blocking read, separate from the handle so the loop can be tested without Npcap. */
     interface PacketSource {
-        org.pcap4j.packet.Packet next() throws Exception;
+        Captured next() throws Exception;
+    }
+
+    /** A packet and its pcap header time; {@code ts} is null when the header carries none. */
+    record Captured(org.pcap4j.packet.Packet packet, Instant ts) {
     }
 
     private final PcapHandle handle;
@@ -28,7 +33,11 @@ public final class PcapCaptureService implements CaptureService {
         if (nif == null) throw new PcapNativeException("Interface not found: " + iface);
         this.handle = nif.openLive(65536, PcapNetworkInterface.PromiscuousMode.PROMISCUOUS, 50);
         // getNextPacket() returns null for a read error as well as a timeout; only the Ex read tells them apart.
-        this.source = handle::getNextPacketEx;
+        this.source = () -> {
+            org.pcap4j.packet.Packet packet = handle.getNextPacketEx();
+            Timestamp ts = handle.getTimestamp();
+            return new Captured(packet, ts == null ? null : ts.toInstant());
+        };
     }
 
     PcapCaptureService(PacketSource source) {
@@ -43,9 +52,9 @@ public final class PcapCaptureService implements CaptureService {
 
         try {
             while (!shouldStop && (System.currentTimeMillis() - startTime) < timeoutMs) {
-                org.pcap4j.packet.Packet packet;
+                Captured captured;
                 try {
-                    packet = source.next();
+                    captured = source.next();
                 } catch (TimeoutException e) {
                     Thread.sleep(10);
                     continue;
@@ -54,8 +63,10 @@ public final class PcapCaptureService implements CaptureService {
                 }
 
                 final long frameNo = frameCounter.incrementAndGet();
+                final org.pcap4j.packet.Packet packet = captured.packet();
                 final byte[] rawData = packet.getRawData();
-                final Instant timestamp = Instant.now();
+                // The pcap header time, not the read time: Npcap hands packets over in bursts.
+                final Instant timestamp = captured.ts() != null ? captured.ts() : Instant.now();
 
                 final PcapPacketStub stub = new PcapPacketStub(
                         frameNo,

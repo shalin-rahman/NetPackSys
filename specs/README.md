@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, T20, T20b, T21, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -116,6 +116,9 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
+| T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
+| T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | TODO |
+| T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -227,6 +230,15 @@ because the root pom's `src` source folder contained `src/ui-fx`. Done the same 
 checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
 All UI tasks are DONE, and no manual checks are left open (T16 and T17 passed their live checks on 2026-12-16).
 Also: `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
+
+T20, T20b and T21 were added 2026-12-16 by a user request ("review + capture traffic generator"). A `/code-review high`
+of the whole `dev_UI_llm` branch vs `master` gave 10 findings, each checked against the code: the five on the
+capture/detection path are T20, the five in ui-fx are T20b. T21 (opt-in real DNS/HTTP/HTTPS traffic during a live
+capture, CLI prompt + UI checkbox) depends on T20, because its DNS lookups alone would trip T20's port-scan
+reply false positive and it raises packet rates past the batch executor's Phaser limit. The user settled T21's
+decisions the same day: include an opt-in port probe (private/link-local IPv4 only, 62 ports, confirmed each
+capture), hand-built DNS queries to a resolver (default 1.1.1.1, `NPS_GEN_DNS`), and the order T20 → T21 → T20b. Baseline 2026-12-16: root
+`mvn install` green, ui-fx 180 tests + `mvn verify` gate green.
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

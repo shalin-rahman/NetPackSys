@@ -162,4 +162,25 @@ public class PortScanDetectorTest {
         return new PacketEvidence("cap", frameNo, ts, srcIp, dstIp,
                 40000 + port, port, "TCP", null, 60, 0.1, "SYN", Map.of());
     }
+
+    @Test
+    public void serverRepliesToManyEphemeralPortsAreNotAScan() {
+        List<PacketEvidence> rows = IntStream.range(0, 60)
+                .mapToObj(i -> new PacketEvidence("cap", i + 1, T0.plusMillis(i), "8.8.8.8", "10.0.0.5",
+                        53, 49152 + i, "UDP", "DNS", 80, 0.1, "", Map.of()))
+                .toList();
+        assertTrue(new PortScanDetector().detect(rows).isEmpty());
+    }
+
+    @Test
+    public void clientProbingManyLowPortsIsStillAVerticalScan() {
+        List<PacketEvidence> rows = IntStream.rangeClosed(1, 60)
+                .mapToObj(port -> new PacketEvidence("cap", port, T0.plusMillis(port), "10.0.0.9", "10.0.0.5",
+                        50000 + port, port, "TCP", null, 60, 0.1, "SYN", Map.of()))
+                .toList();
+        List<SecurityAlert> alerts = new PortScanDetector().detect(rows);
+        assertEquals(1, alerts.size());
+        assertEquals("10.0.0.9", alerts.get(0).sourceIp());
+        assertEquals("10.0.0.5", alerts.get(0).targetIp());
+    }
 }

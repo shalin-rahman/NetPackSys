@@ -43,6 +43,9 @@ public final class PortScanDetector implements SecurityDetector {
             if (row.srcIp() == null || row.dstIp() == null || row.dstPort() == null) {
                 continue;
             }
+            if (isReply(row)) {
+                continue;
+            }
             verticalGroups.computeIfAbsent(row.srcIp(), k -> new LinkedHashMap<>())
                     .computeIfAbsent(row.dstIp(), k -> new ArrayList<>())
                     .add(row);
@@ -120,6 +123,14 @@ public final class PortScanDetector implements SecurityDetector {
             firstFrames.putIfAbsent(key.apply(row), row.frameNo());
         }
         return firstFrames;
+    }
+
+    /**
+     * A service port answering a client's ephemeral port (a DNS resolver or web server replying to many lookups).
+     * Without TCP flags in the log this port heuristic is how a reply is told apart from a probe.
+     */
+    private static boolean isReply(PacketEvidence row) {
+        return row.srcPort() != null && row.srcPort() < 1024 && row.dstPort() >= 1024;
     }
 
     private static double confidenceFor(int count, int threshold) {

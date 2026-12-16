@@ -6,7 +6,9 @@ import org.pcap4j.core.PcapNativeException;
 import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
 
+import java.io.PrintStream;
 import java.util.*;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 public class PacketAnalyzer {
@@ -26,7 +28,7 @@ public class PacketAnalyzer {
         try {
             allDevs = Pcaps.findAllDevs();
             activeDevs = allDevs.stream()
-                    .filter(dev -> !dev.getName().toLowerCase().contains("wan miniport") && !dev.getName().toLowerCase().contains("loopback"))
+                    .filter(dev -> isCaptureAdapter(dev.getName(), dev.getDescription()))
                     .collect(Collectors.toList());
         } catch (PcapNativeException | UnsatisfiedLinkError e) {
             // No Npcap/libpcap: still ask for duration and protocols, in simulation mode.
@@ -69,21 +71,10 @@ public class PacketAnalyzer {
             }
         }
 
-        boolean isSimulation = "sim".equalsIgnoreCase(initialSelection);
-        int startIndex = -1;
-        if (!isSimulation && initialSelection != null) {
-            try {
-                int selectedIndex = Integer.parseInt(initialSelection);
-                if (selectedIndex >= 1 && selectedIndex <= allDevs.size()) {
-                    startIndex = liveInterfaceIndices.indexOf(selectedIndex);
-                }
-            } catch (NumberFormatException ignored) {
-            }
-        }
-
-        if (startIndex == -1 && !isSimulation && !liveInterfaceIndices.isEmpty()) {
-            startIndex = 0;
-        }
+        final List<PcapNetworkInterface> devs = allDevs;
+        List<Integer> tryOrder = interfaceOrder(initialSelection, liveInterfaceIndices,
+                n -> displayName(devs.get(n - 1)), System.out);
+        boolean isSimulation = tryOrder.isEmpty();
 
         boolean successfulCapture = false;
 
@@ -96,14 +87,14 @@ public class PacketAnalyzer {
             successfulCapture = processedPackets > 0;
         }
 
-        else if (!liveInterfaceIndices.isEmpty()) {
-            int currentIfaceIndex = startIndex;
+        else {
+            int currentIfaceIndex = 0;
 
-            while (!successfulCapture && currentIfaceIndex < liveInterfaceIndices.size()) {
-                int interfaceNumber = liveInterfaceIndices.get(currentIfaceIndex);
+            while (!successfulCapture && currentIfaceIndex < tryOrder.size()) {
+                int interfaceNumber = tryOrder.get(currentIfaceIndex);
                 PcapNetworkInterface selectedDev = allDevs.get(interfaceNumber - 1);
 
-                final String currentUsedNetwork = selectedDev.getDescription() != null ? selectedDev.getDescription() : selectedDev.getName();
+                final String currentUsedNetwork = displayName(selectedDev);
                 final String ifaceName = selectedDev.getName();
 
                 System.out.printf("\n=======================================================\n");
@@ -146,6 +137,44 @@ public class PacketAnalyzer {
         } else {
             System.out.printf("\n--- FINAL STATUS ---\nSuccessfully captured packets on %s.\n", finalUsedNetwork);
         }
+    }
+
+    /** False for WAN Miniport and loopback adapters; Npcap puts that text in the description, not the name. */
+    static boolean isCaptureAdapter(String name, String description) {
+        for (String text : new String[]{name, description}) {
+            String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
+            if (lower.contains("wan miniport") || lower.contains("loopback")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The 1-based device numbers to try, in order, for the user's {@code choice}; empty means simulation mode.
+     * A valid active choice comes first, then the other active adapters as fallbacks. Any other choice prints one
+     * line and starts from the suggested (first active) adapter, or simulation when none is active.
+     */
+    static List<Integer> interfaceOrder(String choice, List<Integer> liveNumbers, IntFunction<String> nameOf,
+                                        PrintStream out) {
+        String trimmed = choice == null ? "sim" : choice.strip();
+        if ("sim".equalsIgnoreCase(trimmed)) {
+            return List.of();
+        }
+        Integer chosen = trimmed.matches("\\d{1,9}") ? Integer.valueOf(trimmed) : null;
+        if (chosen == null || !liveNumbers.contains(chosen)) {
+            String fallback = liveNumbers.isEmpty() ? "sim" : nameOf.apply(liveNumbers.get(0));
+            out.printf("Interface %s is not available; using %s.%n", trimmed, fallback);
+            return List.copyOf(liveNumbers);
+        }
+        List<Integer> order = new ArrayList<>();
+        order.add(chosen);
+        liveNumbers.stream().filter(n -> !n.equals(chosen)).forEach(order::add);
+        return order;
+    }
+
+    private static String displayName(PcapNetworkInterface dev) {
+        return dev.getDescription() != null ? dev.getDescription() : dev.getName();
     }
 }
 
