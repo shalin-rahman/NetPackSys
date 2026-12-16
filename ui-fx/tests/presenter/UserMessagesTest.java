@@ -43,10 +43,31 @@ class UserMessagesTest {
                 Arguments.of(new UnknownHostException("x"), Level.ERROR, "Can't reach the LLM provider"),
                 Arguments.of(new HttpTimeoutException("x"), Level.WARNING, "LLM took too long"),
                 Arguments.of(new IllegalStateException("NPS_LLM_API_KEY is not set"), Level.ERROR, "LLM not configured"),
+                Arguments.of(new IllegalStateException("NPS_LLM_TIMEOUT_SECONDS must be a positive integer, got 'x'"),
+                        Level.ERROR, "LLM timeout setting invalid"),
+                Arguments.of(new IllegalArgumentException("NPS_LLM_TIMEOUT_SECONDS must be a positive integer, got '0'"),
+                        Level.ERROR, "LLM timeout setting invalid"),
                 Arguments.of(new InterruptedException(), Level.INFO, "Cancelled"),
                 Arguments.of(new CancellationException(), Level.INFO, "Cancelled"),
                 Arguments.of(new OutOfMemoryError(), Level.ERROR, "Not enough memory")
         );
+    }
+
+    @Test
+    void askConfig_timeoutError_namesTimeoutNotKeyOrModel() {
+        UserMessage msg = UserMessages.fromException(Operation.ASK,
+                new IllegalStateException("NPS_LLM_TIMEOUT_SECONDS must be a positive integer, got 'abc'"));
+        assertTrue(msg.what().contains("NPS_LLM_TIMEOUT_SECONDS"), msg.what());
+        assertFalse(msg.what().contains("NPS_LLM_API_KEY"), msg.what());
+        assertFalse(msg.what().contains("NPS_LLM_MODEL"), msg.what());
+    }
+
+    @Test
+    void askConfig_unclassified_fallsBackToLlmSettings() {
+        assertEquals("LLM not configured — check Tools → LLM Settings",
+                UserMessages.askConfigError(new IllegalArgumentException("Unknown LLM provider 'x'")));
+        assertEquals("LLM timeout setting invalid — check Tools → LLM Settings",
+                UserMessages.askConfigError(new IllegalStateException("NPS_LLM_TIMEOUT_SECONDS must be ...")));
     }
 
     @ParameterizedTest

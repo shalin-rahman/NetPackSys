@@ -41,6 +41,16 @@ public final class UserMessages {
         return msg != null ? msg : unexpected(t);
     }
 
+    /**
+     * One line for the Ask tab when the LLM client can't be built from the configuration: the classified title
+     * (e.g. a bad timeout), or a generic "not configured" pointing at the settings dialog.
+     */
+    public static String askConfigError(Throwable t) {
+        UserMessage msg = classifyChain(t);
+        String title = msg != null ? msg.title() : "LLM not configured";
+        return title + " — check Tools → LLM Settings";
+    }
+
     /** The first classifiable throwable in {@code t}'s cause chain, or null when none is recognized. */
     private static UserMessage classifyChain(Throwable t) {
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -113,6 +123,12 @@ public final class UserMessages {
         if (t instanceof SQLException) {
             return error("Evidence database error", "The evidence database reported an error.",
                     "Reload the log; check free space in the temp folder.", t);
+        }
+        if ((t instanceof IllegalStateException || t instanceof IllegalArgumentException)
+                && t.getMessage() != null && t.getMessage().contains("NPS_LLM_TIMEOUT_SECONDS")) {
+            return error("LLM timeout setting invalid",
+                    "NPS_LLM_TIMEOUT_SECONDS (timeout_seconds in llm.properties) must be a whole number of seconds above 0.",
+                    "Fix it in Tools → LLM Settings…, then restart the app.", t);
         }
         if (t instanceof IllegalStateException && t.getMessage() != null && t.getMessage().contains("NPS_LLM_")) {
             return error("LLM not configured",

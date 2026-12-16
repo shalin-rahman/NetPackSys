@@ -5,15 +5,14 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
     exit
 }
 
-# Set JAVA_HOME
-$env:JAVA_HOME = "C:\Users\HabiburRahmanShalin\.jdks\openjdk-25.0.1"
-
-# Ensure Maven is in PATH
-if (!(Get-Command mvn -ErrorAction SilentlyContinue)) {
-    # Attempt to add standard Maven path if not found
-    $env:PATH = "$env:JAVA_HOME\bin;C:\apache-maven-3.9.11-bin\apache-maven-3.9.11\bin;$env:PATH"
-} else {
-    $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+# Use the JDK and Maven on PATH (Machine + User; an elevated shell can start with a stale PATH). No user-specific paths.
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+$missing = @('java', 'mvn') | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
+if ($missing) {
+    Write-Host "Cannot start: $($missing -join ' and ') not found on PATH; install a JDK 21+ and Maven and add them to PATH."
+    Write-Host "Press any key to exit..."
+    $null = $host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+    exit 1
 }
 
 # Navigate to script directory

@@ -164,6 +164,7 @@ public class PacketLogViewer extends Application {
     private MenuItem openLogMenuItem;
     private MenuItem reloadMenuItem;
     private Menu recentMenu;
+    private Menu demoMenu;
     private Button viewLogButton;
     private MenuItem viewLogMenuItem;
     private Label syntheticBadge;
@@ -185,6 +186,8 @@ public class PacketLogViewer extends Application {
     private String evidenceSessionError;
     /** See {@link #setBusy}: jobs still running, and the reason shown (the first job's). FX thread only. */
     private int busyJobs;
+    /** Bumped by every log or demo load; a load whose number is stale when it finishes is dropped. FX thread only. */
+    private long loadGeneration;
     private String busyReason;
 
     private String currentLogPath;
@@ -305,7 +308,7 @@ public class PacketLogViewer extends Application {
         MenuItem exitItem = new MenuItem("Exit");
         exitItem.setOnAction(e -> primaryStage.close());
 
-        Menu demoMenu = new Menu("Load demo scenario");
+        demoMenu = new Menu("Load demo scenario");
         for (String name : ScenarioAdapter.names()) {
             MenuItem item = new MenuItem(name);
             item.setOnAction(e -> loadDemoScenarioAsync(name));
@@ -835,6 +838,7 @@ public class PacketLogViewer extends Application {
 
         setBusy(true, "Loading " + new File(path).getName());
         packetRecordTableView.setPlaceholder(new ProgressIndicator());
+        long myGeneration = ++loadGeneration;
 
         Task<LoadedLog> task = new Task<>() {
             @Override
@@ -847,10 +851,17 @@ public class PacketLogViewer extends Application {
         };
         task.setOnSucceeded(e -> {
             setBusy(false, null);
+            if (myGeneration != loadGeneration) {
+                closeStale(task.getValue().opened());
+                return;
+            }
             applyLogData(task.getValue().data(), task.getValue().opened(), path);
         });
         task.setOnFailed(e -> {
             setBusy(false, null);
+            if (myGeneration != loadGeneration) {
+                return;   // a newer load owns the tabs
+            }
             clearAllTabs();
             showErrorDialog(UserMessages.fromException(UserMessages.Operation.LOAD_LOG, task.getException()));
         });
@@ -858,6 +869,13 @@ public class PacketLogViewer extends Application {
         Thread loadThread = new Thread(task, "log-load-thread");
         loadThread.setDaemon(true);
         loadThread.start();
+    }
+
+    /** Closes the evidence store of a load that finished after a newer one started; it is never installed. */
+    private static void closeStale(EvidenceSession.Opened opened) {
+        if (opened != null && opened.session() != null) {
+            opened.session().close();
+        }
     }
 
     /** A parsed log plus its evidence session, both built off the FX thread; {@code opened} is null on a load error. */
@@ -922,6 +940,7 @@ public class PacketLogViewer extends Application {
     private void loadDemoScenarioAsync(String name) {
         setBusy(true, "Loading demo " + name);
         packetRecordTableView.setPlaceholder(new ProgressIndicator());
+        long myGeneration = ++loadGeneration;
 
         Task<DemoData> task = new Task<>() {
             @Override
@@ -937,10 +956,17 @@ public class PacketLogViewer extends Application {
         };
         task.setOnSucceeded(e -> {
             setBusy(false, null);
+            if (myGeneration != loadGeneration) {
+                closeStale(task.getValue().opened());
+                return;
+            }
             applyDemoData(name, task.getValue());
         });
         task.setOnFailed(e -> {
             setBusy(false, null);
+            if (myGeneration != loadGeneration) {
+                return;   // a newer load owns the tabs
+            }
             clearAllTabs();
             showErrorDialog(UserMessages.fromException(UserMessages.Operation.LOAD_LOG, task.getException()));
         });
@@ -985,8 +1011,8 @@ public class PacketLogViewer extends Application {
             syntheticBadge.setManaged(demo);
         }
         String why = demo ? "Not available for a demo scenario" : null;
-        reloadButton.setDisable(demo);
-        reloadMenuItem.setDisable(demo);
+        reloadButton.setDisable(demo || busyJobs > 0);
+        reloadMenuItem.setDisable(demo || busyJobs > 0);
         viewLogButton.setDisable(demo);
         viewLogMenuItem.setDisable(demo);
         reloadButton.setTooltip(new Tooltip(why != null ? why : "Reload the current log file (F5)"));
@@ -1105,7 +1131,7 @@ public class PacketLogViewer extends Application {
                 askLlm = new RecordingLlmClient(real);
                 askLlmConfigError = null;
             } catch (RuntimeException e) {
-                askLlmConfigError = "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL";
+                askLlmConfigError = UserMessages.askConfigError(e);
                 askService = null;   // never keep a service built on the previous client
                 return;
             }
@@ -1131,7 +1157,7 @@ public class PacketLogViewer extends Application {
         @Override
         public String llmConfigError() {
             return askService == null ? (askLlmConfigError != null ? askLlmConfigError
-                    : "LLM not configured — set NPS_LLM_API_KEY and NPS_LLM_MODEL") : null;
+                    : "LLM not configured — check Tools → LLM Settings") : null;
         }
 
         @Override
@@ -1680,6 +1706,8 @@ public class PacketLogViewer extends Application {
         newCaptureMenuItem.setDisable(busy);
         openLogMenuItem.setDisable(busy);
         reloadMenuItem.setDisable(busy || demoScenario != null);
+        recentMenu.setDisable(busy);
+        demoMenu.setDisable(busy);
         String tip = busy ? "Disabled while " + reason + " runs" : null;
         newCaptureButton.setTooltip(new Tooltip(tip != null ? tip : "Start a new capture (Ctrl+N)"));
         openLogButton.setTooltip(new Tooltip(tip != null ? tip : "Open a saved log file (Ctrl+O)"));

@@ -28,6 +28,7 @@ import javafx.scene.layout.VBox;
 import presenter.StatsPresenter;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Thin view for the Statistics tab: all decisions live in {@link StatsPresenter}; this only renders its view model. */
 public final class StatsPane extends BorderPane {
@@ -45,6 +46,8 @@ public final class StatsPane extends BorderPane {
     private final VBox resultBox = new VBox(8);
 
     private StatsPresenter.StatsTable current;
+    /** Bumped on every load and log change; a stats task whose generation is stale on completion is dropped. */
+    private final AtomicLong generation = new AtomicLong();
 
     public StatsPane(Host host) {
         this.host = host;
@@ -118,6 +121,7 @@ public final class StatsPane extends BorderPane {
 
     /** Call when a new log (or none) is loaded, or when switching back to this tab after a load. */
     public void onLogChanged() {
+        generation.incrementAndGet();
         if (!host.hasLogLoaded()) {
             current = null;
             table.getColumns().clear();
@@ -147,6 +151,7 @@ public final class StatsPane extends BorderPane {
         errorLabel.setVisible(false);
         progress.setVisible(true);
         host.setBusy(true);
+        long myGeneration = generation.incrementAndGet();
 
         Task<StatsPresenter.StatsTable> task = new Task<>() {
             @Override
@@ -155,13 +160,19 @@ public final class StatsPane extends BorderPane {
             }
         };
         task.setOnSucceeded(e -> {
-            progress.setVisible(false);
             host.setBusy(false);
+            if (myGeneration != generation.get()) {
+                return;   // a newer load or log owns the pane now
+            }
+            progress.setVisible(false);
             render(intent, task.getValue());
         });
         task.setOnFailed(e -> {
-            progress.setVisible(false);
             host.setBusy(false);
+            if (myGeneration != generation.get()) {
+                return;
+            }
+            progress.setVisible(false);
             showError("Could not load this view.");
         });
         Thread thread = new Thread(task, "stats-load-thread");

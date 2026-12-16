@@ -1,5 +1,5 @@
 # T20b — ui-fx fixes from the 2026-12-16 branch review
-Status: TODO | Depends: T13j | RQ: – | Size: M
+Status: IN_PROGRESS | Depends: T13j | RQ: – | Size: M
 
 ## Goal
 Remove the UI races and misleading messages the 2026-12-16 branch review found, so a second load can't overwrite
@@ -38,7 +38,7 @@ Same `/code-review high` of `dev_UI_llm` vs `master` as T20; each finding checke
 3. Existing 180 ui-fx tests stay green; `mvn verify` keeps the 90% gate.
 
 ## Done when
-- [ ] Tests green; `mvn verify` in ui-fx passes; no new console WARNING/ERROR.
+- [x] Tests green; `mvn verify` in ui-fx passes; no new console WARNING/ERROR.
 - [ ] Manual (`javafx:run`): open a large recent log, pick a demo while it loads → menus disabled, no overwrite;
       switch logs while Statistics → Top talkers runs → only the new log's talkers show.
 - [ ] Manual: `run_admin.ps1` from a fresh elevated PowerShell starts the viewer.
@@ -48,4 +48,10 @@ Same `/code-review high` of `dev_UI_llm` vs `master` as T20; each finding checke
   instead of reading `PacketLogViewer` whole). `specs/T13b-ui-polish.md` → "Feedback, errors and progress".
 
 ## Handoff
-(empty)
+**2026-12-16 — code complete, manual checks pending (IN_PROGRESS).** Root 286 green; ui-fx `verify` 187 green (180 + 7 new), 90% gate met; no new WARNING/ERROR (Mockito agent + javafx POM warnings pre-exist).
+- #1 `setBusy` disables `recentMenu`/`demoMenu` (now a field); `setDemoScenario` keeps Reload off while `busyJobs > 0`. `loadGeneration` (FX-thread long) on log + demo loads; a stale success closes its store (`closeStale`), a stale failure is ignored.
+- #2 `StatsPane`: `AtomicLong generation`, bumped by `load()` and `onLogChanged()`; stale results/errors dropped.
+- #3 `run_admin.ps1`: refreshes PATH from Machine+User, checks `java`/`mvn`, else one line + key press + `exit 1`. Parses; both resolve here.
+- #4 Deviation: new `UserMessages.askConfigError(e)` (classified title + " — check Tools → LLM Settings") instead of the full `fromException` card, since `llmConfigError()` is one line. Timeout rule matches `IllegalStateException` and `IllegalArgumentException` (LlmConfig throws the latter for bad ints).
+- #5 Deviation: no executor seam existed; added package-private `StatsPresenter.QueryRunner` + constructor. Drill-down is one `GROUP BY … HAVING count(*)=1` query (UNION ALL of transport/app_proto for Protocol breakdown).
+- To flip DONE, user checks: (a) open a large Recent log, Recent/Demo menus greyed while loading; (b) switch logs while Statistics → Top talkers runs → only new log shows; (c) `ui-fx\run_admin.ps1` from a fresh elevated PowerShell starts the viewer.

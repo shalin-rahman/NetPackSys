@@ -7,6 +7,8 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
 -   **Active Network Capture**:
     -   Capture live packets from any available network interface, or "Simulation Mode" for testing without network hardware
         (the capture dialog still opens with Simulation Mode even if Npcap/interfaces aren't available).
+        The dialog pre-selects the connected adapter (routable IPv4, up), shown bold green with "— connected"
+        (`core.capture.AdapterRanking`, T20c); with none connected it falls back to the first capturable adapter.
     -   Configurable **Duration** (validated, Start disabled until it's a whole number ≥ 1), **Protocols** (checkboxes:
         ALL, TCP, UDP, HTTP, DNS, TLS), and **Output File**.
     -   A determinate progress dialog ("Capturing on \<iface> — 7 of 10 s", then "Finishing — writing the log file…");

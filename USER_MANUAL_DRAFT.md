@@ -30,7 +30,9 @@ get data on screen.
 
 **Capture → New Capture…** opens a dialog where you choose:
 - An **interface** — any detected network adapter, or **Simulation Mode** (always available, even
-  without Npcap or elevated privileges; produces deterministic synthetic traffic).
+  without Npcap or elevated privileges; produces deterministic synthetic traffic). The dialog opens on
+  the adapter that is actually connected (it has a real IPv4 address), shown in **bold green** with
+  "— connected"; with no connected adapter it opens on the first capturable adapter, or Simulation Mode.
 - **Duration** in seconds (validated — must be a whole number ≥ 1; Start stays disabled until it is).
 - **Protocols** to keep: ALL, TCP, UDP, HTTP, DNS, TLS (checkboxes).
   ALL also keeps other IPv4 traffic such as ICMP (ping), which has no ports.

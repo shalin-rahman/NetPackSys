@@ -79,6 +79,10 @@ Live capture needs Administrator privileges and Npcap (Windows) / libpcap (other
 use interface `sim` ("Simulation Mode") instead, which needs no special privileges and produces
 deterministic synthetic traffic.
 
+Both the CLI and the viewer suggest the connected adapter (one that is up with a routable IPv4 address):
+the CLI marks it `(connected)` and offers its number as the suggestion, the viewer pre-selects it in green.
+Loopback and WAN Miniport adapters are never suggested.
+
 ```powershell
 cd ui-fx
 .\run_admin.ps1       # self-elevates (UAC prompt), then runs mvn clean javafx:run
