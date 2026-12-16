@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, T20, T20b, T21, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, T20, T20b, T21, T22, T23, T24, T25, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -93,7 +93,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T09 | `EvidenceBundle` + grounded prompt builder | T06 | 2 | M | DONE |
 | T10 | `ClaimVerifier` | T09 | 2 | M | DONE |
 | T11 | Grounded answer pipeline (conditions A/B/C) | T04,T09,T10 | 2 | M | DONE |
-| T12 | Grounded answer evaluation harness + scenario set | T03,T11 | 2 | M | IN_PROGRESS |
+| T12 | Grounded answer evaluation harness + scenario set | T03,T11,T25 | 2 | M | IN_PROGRESS |
 | T13b | UI polish + usability baseline (ui-fx) | T00,T14 | – | M | DONE |
 | T13 | UI "Ask" panel with citations (ui-fx) | T07,T11,T13b | 1,2 | M | DONE |
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
@@ -114,11 +114,15 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
-| T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12 | 1–5 | M | TODO |
+| T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12,T22 | 1–5 | M | TODO |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
 | T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
 | T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | TODO |
 | T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | TODO |
+| T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | TODO |
+| T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | TODO |
+| T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | TODO |
+| T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -239,6 +243,21 @@ reply false positive and it raises packet rates past the batch executor's Phaser
 decisions the same day: include an opt-in port probe (private/link-local IPv4 only, 62 ports, confirmed each
 capture), hand-built DNS queries to a resolver (default 1.1.1.1, `NPS_GEN_DNS`), and the order T20 → T21 → T20b. Baseline 2026-12-16: root
 `mvn install` green, ui-fx 180 tests + `mvn verify` gate green.
+
+T22–T25 were added 2026-12-16 by a user request: RQ1 and RQ2 are the deliverables, and the numbers on disk were
+too weak to report. The last real RQ1 run gave intent accuracy 0.029 and false-rejection rate 0.971. In T12's run,
+about 154/156 C rows never reached the explanation step, and only C was scored automatically.
+- **T22 (RQ1):** asks for provider JSON mode (plain `json_object`, no strict schema; user decision) and makes one
+  repair call from the `RejectReason`s. It is never made for `SQL_FRAGMENT`, `FORBIDDEN_FIELD_FOR_ROLE` or
+  `UNSUPPORTED_INTENT`. Measured as `baseline` / `json` / `json_repair`.
+- **T23:** gives A/B/C the same JSON answer and scores every condition with a citation-free content check against
+  the same bundle (user decision).
+- **T24:** adds `oracle` evidence from a hand-written `gold_query` per case.
+- **T25:** adds condition D, one verify-then-revise round.
+
+T23–T25 build on T12's harness code. So T12's Depends gained T25: its real run and annotation happen once, with
+A/B/C/D × both evidence modes, and the next-task rule skips T12 until then. T18 now depends on T12 (so on T25)
+and on T22. T22 is independent of T23–T25.
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)
 ```

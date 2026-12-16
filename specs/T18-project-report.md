@@ -1,5 +1,5 @@
 # T18 — Project report (Word, from the supplied template)
-Status: TODO | Depends: T12 | RQ: 1–5 (reports all five) | Size: M
+Status: TODO | Depends: T12, T22 | RQ: 1–5 (reports all five) | Size: M
 
 ## Goal
 Write the NetPackSys project report as a **new** `.docx` that follows the structure and styling of the
@@ -54,8 +54,8 @@ new docx". So this session only recorded the task; the report itself is written 
 
   | RQ | Proposal question (short) | Evidence in repo | Expected status |
   |----|---------------------------|------------------|-----------------|
-  | 1 | NL → safe read-only query accuracy | T05–T08c; `eval/query-accuracy/results/` | answered |
-  | 2 | Effect of verified evidence on accuracy + traceability | T09–T12; grounded-answer conditions A_UNGROUNDED / B_RAW_CONTEXT / C_GROUNDED, `traceable` column | answered (final once T12 is DONE) |
+  | 1 | NL → safe read-only query accuracy | T05–T08c, T22; `eval/query-accuracy/results/` (per mode: `baseline` / `json` / `json_repair`, `summary-<mode>.csv`) | answered (report the T22 ablation) |
+  | 2 | Effect of verified evidence on accuracy + traceability | T09–T12, T23–T25; grounded-answer conditions A_UNGROUNDED / B_RAW_CONTEXT / C_GROUNDED / D_REVISED, content-based metrics for every condition (T23), `end_to_end` vs. `oracle` evidence (T24), C→D deltas (T25), `traceable` column | answered (final once T12 is DONE, which now waits on T25) |
   | 3 | Investigation time + accuracy with vs. without LLM | **No study in the repo.** T13/T13b–T13d only *enable* it (UI, demo scenarios) | not measured, unless the user supplies study data; say so in limitations |
   | 4 | Rate of unsupported / incorrect / contradictory output | `ClaimVerifier` (T10); `supported`/`unsupported`/`contradicted`/`uncheckable` columns per condition | answered |
   | 5 | Extra processing time + resources of the LLM layer | `query_ms`, `bundle_ms`, `llm_explain_ms`, `verify_ms`, `total_ms`, `input_tokens`, `output_tokens` | partly: time and tokens yes; CPU/memory not measured |

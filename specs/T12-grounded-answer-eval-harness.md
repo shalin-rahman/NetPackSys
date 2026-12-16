@@ -1,5 +1,5 @@
 # T12 — Grounded answer evaluation harness + scenario set
-Status: IN_PROGRESS | Depends: T03, T11 | RQ: 2 | Size: M
+Status: IN_PROGRESS | Depends: T03, T11, T25 | RQ: 2 | Size: M
 
 ## Goal
 Produce the grounded answer numbers for conditions A, B, C, plus a sample for manual annotation.
@@ -394,3 +394,8 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   smoke `". 1 4"`, full `". 1"` (with `NPS_LLM_REASONING_EFFORT=low` for the process, as before), regenerate and annotate.
   No code changed. Status stays IN_PROGRESS.
 - 2026-12-16: Groq docs say rate limits are per **organization**, not per key (console.groq.com/docs/rate-limits), so extra keys from one org add no quota; the "4+ keys" plan needs checking against the console's Limits page. RUNBOOK §6 now has Groq key setup steps.
+- 2026-12-16 (planning session, no code): **the real run and the annotation wait for T25.** The user made RQ1/RQ2 the
+  deliverables and added T22–T25. T23 scores A/B/C the same way, T24 adds `oracle` evidence (gold queries), and T25
+  adds condition D (verify, then revise). They change the harness this task's numbers come from, so Depends gained
+  T25: run once, after T25, for both evidence modes × A/B/C/D, then annotate the regenerated
+  `annotation_sample.csv`. Until then the next-task rule skips T12. Status stays IN_PROGRESS.
