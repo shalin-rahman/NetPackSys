@@ -43,7 +43,7 @@ public final class PacketAnalyzerApp {
         this.cfg = cfg;
         this.capture = capture;
         this.consoleAccumulator = new ConsoleOutputAccumulator();
-        this.fileWriter = new FileOutputWriter(cfg.outFile());
+        this.fileWriter = openLogOrCloseCapture(cfg.outFile(), capture);
 
         List<LayerParser> parsers = List.of(
                 new FrameParser(cfg.usedNetwork()),
@@ -54,6 +54,20 @@ public final class PacketAnalyzerApp {
 
         this.processor = new PacketProcessor(parsers, new TabRowPacketFormatter(), consoleAccumulator, fileWriter, cfg.protocols());
         this.executor = new StructuredBatchExecutor(Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    /** run() closes the capture; if the log can't be opened run() never happens, so release the adapter here. */
+    private static FileOutputWriter openLogOrCloseCapture(String outFile, CaptureService capture) {
+        try {
+            return new FileOutputWriter(outFile);
+        } catch (RuntimeException e) {
+            try {
+                capture.close();
+            } catch (Exception closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
+            throw e;
+        }
     }
 
     /** Captures and returns the number of packets written to the log: those that passed the protocol filter. */
@@ -80,10 +94,7 @@ public final class PacketAnalyzerApp {
                     }
 
                     final long n = count.incrementAndGet();
-                    finalExecutor.submitBatchTask(() -> {
-                        finalProcessor.process(packet, n);
-                        return Boolean.TRUE;
-                    });
+                    finalExecutor.submitBatchTask(() -> finalProcessor.process(packet, n));
                     return true;
                 }, cfg.durationSec());
                 return null;
@@ -125,12 +136,16 @@ public final class PacketAnalyzerApp {
             try {
                 fileWriter.close();
             } catch (Exception e) {
-                System.err.println("Error closing file writer: " + e.getMessage());
+                System.err.println(" Could not finish writing the log file; it may be incomplete.");
             }
 
             long totalPackets = count.get();
             long filteredPackets = processor.getFilteredPacketCount();
             consoleAccumulator.printFinalReport(filteredPackets, totalPackets);
+            long skipped = executor.failedTaskCount();
+            if (skipped > 0) {
+                System.out.printf(" Skipped %d packet(s) that could not be decoded; they are not in the log.%n", skipped);
+            }
         }
         if (captureFailure != null) {
             throw new CaptureFailedException(processor.getFilteredPacketCount(), captureFailure);

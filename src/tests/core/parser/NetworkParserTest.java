@@ -23,6 +23,31 @@ class NetworkParserTest {
         assertEquals("142.250.193.110", netLayer.get("DstIP"));
         assertEquals("6", netLayer.get("Proto"), "Protocol should be TCP (6)");
     }
+
+    @Test
+    void ethernetPaddingIsNotPassedOnAsPayload() {
+        byte[] ip = new byte[46];             // 20-byte IP header + 20-byte TCP header + 6 bytes of padding
+        ip[0] = 0x45;
+        ip[3] = 40;                           // TotLen = 40
+        ip[9] = 6;
+        var ctx = new PacketContext(1, new core.PcapPacketStub(1, ip, java.time.Instant.now(), ip.length, ip.length));
+
+        new NetworkParser().parse(ctx);
+
+        assertEquals(20, ctx.payload().length, "only the TCP header, not the padding");
+    }
+
+    @Test
+    void zeroTotLenKeepsTheWholeCapture() {
+        byte[] ip = new byte[40];
+        ip[0] = 0x45;
+        ip[9] = 6;
+        var ctx = new PacketContext(1, new core.PcapPacketStub(1, ip, java.time.Instant.now(), ip.length, ip.length));
+
+        new NetworkParser().parse(ctx);
+
+        assertEquals(20, ctx.payload().length);
+    }
 }
 
 

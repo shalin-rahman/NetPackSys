@@ -49,17 +49,44 @@ public final class AskPresenter {
     private final RecordingLlmClient llm;
     private final Role role;
     private final String captureId;
+    private final EvidenceSession session;
+
+    static final String LOG_CHANGED = "A different log was loaded. Ask again.";
+    static final String UNREADABLE_ANSWER = "Couldn't read the model's answer. Try asking again; the query's rows "
+            + "are under \"How this answer was produced\".";
 
     private volatile EvidenceBundle lastBundle;
 
     public AskPresenter(GroundedAnswerService svc, RecordingLlmClient llm, Role role, String captureId) {
+        this(svc, llm, role, captureId, null);
+    }
+
+    /** With a session, {@link #ask} holds it open for the whole question so loading another log can't close it mid-query. */
+    public AskPresenter(GroundedAnswerService svc, RecordingLlmClient llm, Role role, String captureId,
+                        EvidenceSession session) {
         this.svc = svc;
         this.llm = llm;
         this.role = role;
         this.captureId = captureId;
+        this.session = session;
     }
 
     public AskViewModel ask(String question) {
+        if (session == null) {
+            return answer(question);
+        }
+        if (!session.acquire()) {
+            return new AskViewModel("ERROR", LOG_CHANGED, List.of(), List.of(), List.of(), "", "", List.of(),
+                    List.of(), List.of(), "", false, "(no call was made to the model)");
+        }
+        try {
+            return answer(question);
+        } finally {
+            session.release();
+        }
+    }
+
+    private AskViewModel answer(String question) {
         llm.reset();
         lastBundle = null;
 
@@ -105,6 +132,12 @@ public final class AskPresenter {
                     resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
         }
 
+        if (outcome.answer() == null || outcome.answer().parseError()) {
+            // The query ran but the explanation was not valid JSON; "Answered" with no claims would read as "no evidence".
+            return new AskViewModel("ERROR", UNREADABLE_ANSWER, List.of(), List.of(), List.of(), timingText,
+                    queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
+        }
+
         List<ClaimLine> facts = new ArrayList<>();
         List<ClaimLine> interpretations = new ArrayList<>();
         for (VerifiedClaim verified : outcome.verified()) {
@@ -115,7 +148,7 @@ public final class AskPresenter {
                 interpretations.add(line);
             }
         }
-        List<String> insufficient = outcome.answer() == null ? List.of() : outcome.answer().insufficientEvidence();
+        List<String> insufficient = outcome.answer().insufficientEvidence();
 
         return new AskViewModel("OK", "", facts, interpretations, insufficient, timingText,
                 queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);

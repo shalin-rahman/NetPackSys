@@ -51,6 +51,26 @@ class PacketAnalyzerAppTest {
     }
 
     @Test
+    void unwritableLogClosesTheCapture(@org.junit.jupiter.api.io.TempDir Path dir) {
+        boolean[] closed = {false};
+        core.capture.CaptureService capture = new core.capture.CaptureService() {
+            @Override
+            public void startCapture(core.capture.PacketHandler handler, int maxSeconds) {
+                fail("never started");
+            }
+
+            @Override
+            public void close() {
+                closed[0] = true;
+            }
+        };
+        Config cfg = new Config("eth0", "test", 1, Set.of("ALL"), dir.resolve("missing").resolve("log.txt").toString());
+
+        assertThrows(RuntimeException.class, () -> new PacketAnalyzerApp(cfg, capture));
+        assertTrue(closed[0], "the adapter handle is released");
+    }
+
+    @Test
     void delayInfoTotalsAccumulate() {
         DelayInfo info = new DelayInfo(1.0, 2.0, 3.0, 4.0, "test");
         assertEquals(10.0, info.totalDelay(), 0.0001);

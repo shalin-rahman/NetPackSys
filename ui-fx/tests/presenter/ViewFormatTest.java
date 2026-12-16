@@ -129,6 +129,13 @@ class ViewFormatTest {
     }
 
     @Test
+    void toCsv_neutralisesFormulaCellsButKeepsNumbers() {
+        String csv = ViewFormat.toCsv(List.of("a"), List.of(
+                List.of("=HYPERLINK(\"x\")"), List.of("@SUM(1)"), List.of("-cmd"), List.of("+0.001200 s"), List.of("-5")));
+        assertEquals("a\r\n\"'=HYPERLINK(\"\"x\"\")\"\r\n'@SUM(1)\r\n'-cmd\r\n+0.001200 s\r\n-5\r\n", csv);
+    }
+
+    @Test
     void relativeTime_computesOffsetFromFirst() {
         String first = "2026-01-01T00:00:00.000000000Z";
         assertEquals("+0.000000 s", ViewFormat.relativeTime(first, first));

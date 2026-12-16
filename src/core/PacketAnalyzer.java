@@ -45,7 +45,7 @@ public class PacketAnalyzer {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ Unexpected error: " + e.getMessage() + ". Using default values.");
+            System.err.println("❌ Could not read your choices. Using default values.");
             initialSelection = "sim";
             if (durationSec <= 0) durationSec = 10;
         }
@@ -122,14 +122,18 @@ public class PacketAnalyzer {
                         System.out.printf(" Capture yielded 0 matching packets on %s. Retrying on next active interface.\n", currentUsedNetwork);
                     }
                 } catch (PcapNativeException e) {
-                    System.err.printf(" Capture initialization failed on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, e.getMessage());
+                    System.err.printf(" Could not open %s for capture (run as Administrator with Npcap installed). Retrying on next active interface.\n", currentUsedNetwork);
                 } catch (Throwable t) {
-                    if (t instanceof core.capture.CaptureFailedException cfe) {
-                        Throwable cause = cfe.getCause() != null ? cfe.getCause() : cfe;
-                        System.err.printf(" Capture failed after %d packets on %s: %s. Retrying on next active interface.\n",
-                                cfe.packetsBeforeFailure(), currentUsedNetwork, cause.getMessage());
+                    if (t instanceof core.capture.CaptureFailedException cfe && cfe.packetsBeforeFailure() > 0) {
+                        // A retry would reopen OUTPUT_FILE and overwrite these packets, so keep the partial log.
+                        System.err.printf(" Capture stopped early after %d packets on %s. Keeping the partial log.\n",
+                                cfe.packetsBeforeFailure(), currentUsedNetwork);
+                        finalUsedNetwork = currentUsedNetwork + " (stopped early after " + cfe.packetsBeforeFailure() + " packets)";
+                        successfulCapture = true;
+                    } else if (t instanceof core.capture.CaptureFailedException) {
+                        System.err.printf(" Capture failed on %s before any packet was logged. Retrying on next active interface.\n", currentUsedNetwork);
                     } else {
-                        System.err.printf(" Unexpected error during capture on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, t.getMessage());
+                        System.err.printf(" Unexpected error during capture on %s. Retrying on next active interface.\n", currentUsedNetwork);
                     }
                 }
 

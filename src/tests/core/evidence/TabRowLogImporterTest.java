@@ -94,6 +94,24 @@ public class TabRowLogImporterTest {
     }
 
     @Test
+    public void icmpWithoutTransportKeepsNetworkProtocol() {
+        List<String> lines = List.of(
+                "FRAME\tFrameNo=6\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=74",
+                "NETWORK\tSrcIP=1.2.3.4\tDstIP=5.6.7.8\tProto=1\tProtoName=ICMP",
+                "----",
+                "FRAME\tFrameNo=7\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=74",
+                "NETWORK\tSrcIP=1.2.3.4\tDstIP=5.6.7.8\tProto=47\tProtoName=Unknown(47)",
+                "----"
+        );
+
+        TabRowLogImporter.Result result = importer.parse("cap1", lines);
+
+        assertEquals("ICMP", result.rows().get(0).transport());
+        assertNull(result.rows().get(0).srcPort());
+        assertNull(result.rows().get(1).transport());
+    }
+
+    @Test
     public void commaAndDotDecimalDelayParseToSameDouble() {
         List<String> lines = List.of(
                 "FRAME\tFrameNo=1\tTimestamp=2024-01-01T00:00:00.000000000Z\tLen=10",

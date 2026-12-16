@@ -81,6 +81,25 @@ class AskPresenterTest {
     }
 
     @Test
+    void ask_unreadableExplanation_isErrorWithQueryRowsKept(@TempDir Path dir) throws Exception {
+        Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row(1, anchor, "10.0.0.5", 22)));
+
+            QueuedLlmClient fake = new QueuedLlmClient();
+            fake.response(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            fake.response(new LlmResponse("Sure! Here is what I found: {\"claims\": [", 15, 25, 8, "fake-model"));
+            AskPresenter presenter = presenterFor(store, new RecordingLlmClient(fake), Role.ANALYST);
+
+            AskPresenter.AskViewModel vm = presenter.ask("who connected on port 22?");
+
+            assertEquals("ERROR", vm.status());
+            assertEquals(AskPresenter.UNREADABLE_ANSWER, vm.rejectionText());
+            assertEquals(1, vm.resultRows().size());
+        }
+    }
+
+    @Test
     void ask_okOutcome_splitsFactsAndInterpretations(@TempDir Path dir) throws Exception {
         Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
@@ -124,6 +143,33 @@ class AskPresenterTest {
 
         assertEquals("ERROR", vm.status());
         assertEquals("(no call was made to the model)", vm.llmRequestsText());
+    }
+
+    @Test
+    void ask_afterSessionClosed_reportsLogChangedWithoutCallingModel() throws Exception {
+        EvidenceSession session = EvidenceSession.open("cap1", List.of());
+        session.close();
+        AskPresenter presenter = new AskPresenter(null, new RecordingLlmClient(req -> {
+            throw new AssertionError("not called");
+        }), Role.ANALYST, "cap1", session);
+
+        AskPresenter.AskViewModel vm = presenter.ask("anything?");
+
+        assertEquals("ERROR", vm.status());
+        assertEquals(AskPresenter.LOG_CHANGED, vm.rejectionText());
+    }
+
+    @Test
+    void ask_withOpenSession_releasesItAfterwards() throws Exception {
+        EvidenceSession session = EvidenceSession.open("cap1", List.of());
+        AskPresenter presenter = new AskPresenter(null, new RecordingLlmClient(req -> {
+            throw new AssertionError("not called");
+        }), Role.ANALYST, "cap1", session);
+
+        presenter.ask("anything?");
+        session.close();
+
+        assertFalse(java.nio.file.Files.exists(session.dbFile()), "the ask released the session");
     }
 
     @Test

@@ -18,6 +18,9 @@ public final class ViewFormat {
 
     private static final Pattern LEADING_NUMBER = Pattern.compile("^\\s*(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern TRANSPORT_PROTO = Pattern.compile("(?m)^\\s*TRANSPORT\\t(?:.*\\t)?Proto=(TCP|UDP)\\b");
+    private static final String FORMULA_START = "=+-@\t\r";
+    /** Signed numbers and relative times ("+0.001200 s") are safe and stay as they are. */
+    private static final Pattern PLAIN_NUMBER = Pattern.compile("[+-]?\\d+(?:\\.\\d+)?(?: s)?");
 
     private ViewFormat() {
     }
@@ -140,6 +143,11 @@ public final class ViewFormat {
 
     private static String csvField(String field) {
         String f = field == null ? "" : field;
+        if (!f.isEmpty() && FORMULA_START.indexOf(f.charAt(0)) >= 0 && !PLAIN_NUMBER.matcher(f).matches()) {
+            // Info, Source and Observed Fact come from packet payloads; a leading quote stops a spreadsheet
+            // from running them as a formula.
+            f = "'" + f;
+        }
         if (f.contains(",") || f.contains("\"") || f.contains("\r") || f.contains("\n")) {
             return "\"" + f.replace("\"", "\"\"") + "\"";
         }

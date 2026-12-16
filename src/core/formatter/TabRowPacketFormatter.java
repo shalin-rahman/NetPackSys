@@ -33,8 +33,29 @@ public final class TabRowPacketFormatter implements PacketFormatter {
     }
 
     private static String row(String name, Map<String, String> fields) {
-        return name + "\t" + fields.entrySet().stream()
-                .map(x -> x.getKey() + "=" + x.getValue())
+        return clean(name) + "\t" + fields.entrySet().stream()
+                .map(x -> clean(x.getKey()) + "=" + clean(x.getValue()))
                 .collect(Collectors.joining("\t"));
+    }
+
+    /**
+     * Replaces control characters (tab, CR, LF and the rest) with '?'. Values such as DNS names, SNI and HTTP
+     * lines come from packet payloads; unescaped, a crafted packet could add fields or forge whole blocks.
+     */
+    static String clean(String s) {
+        if (s == null) {
+            return "null";
+        }
+        StringBuilder sb = null;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 0x20 || c == 0x7f) {
+                if (sb == null) {
+                    sb = new StringBuilder(s);
+                }
+                sb.setCharAt(i, '?');
+            }
+        }
+        return sb == null ? s : sb.toString();
     }
 }

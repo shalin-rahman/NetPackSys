@@ -180,6 +180,9 @@ public class PacketLogViewer extends Application {
     private GroundedAnswerService askService;
     private String askLlmConfigError;
     private String evidenceSessionError;
+    /** See {@link #setBusy}: jobs still running, and the reason shown (the first job's). FX thread only. */
+    private int busyJobs;
+    private String busyReason;
 
     private String currentLogPath;
     private String currentFileName;
@@ -830,15 +833,18 @@ public class PacketLogViewer extends Application {
         setBusy(true, "Loading " + new File(path).getName());
         packetRecordTableView.setPlaceholder(new ProgressIndicator());
 
-        Task<LogPresenter.LogData> task = new Task<>() {
+        Task<LoadedLog> task = new Task<>() {
             @Override
-            protected LogPresenter.LogData call() {
-                return logPresenter.loadLog(path);
+            protected LoadedLog call() {
+                LogPresenter.LogData data = logPresenter.loadLog(path);
+                EvidenceSession.Opened opened = data.hasError() ? null
+                        : EvidenceSession.tryOpen(new File(path).getName(), data.evidenceRows);
+                return new LoadedLog(data, opened);
             }
         };
         task.setOnSucceeded(e -> {
             setBusy(false, null);
-            applyLogData(task.getValue(), path);
+            applyLogData(task.getValue().data(), task.getValue().opened(), path);
         });
         task.setOnFailed(e -> {
             setBusy(false, null);
@@ -851,7 +857,11 @@ public class PacketLogViewer extends Application {
         loadThread.start();
     }
 
-    private void applyLogData(LogPresenter.LogData data, String path) {
+    /** A parsed log plus its evidence session, both built off the FX thread; {@code opened} is null on a load error. */
+    private record LoadedLog(LogPresenter.LogData data, EvidenceSession.Opened opened) {
+    }
+
+    private void applyLogData(LogPresenter.LogData data, EvidenceSession.Opened opened, String path) {
         String fileName = new File(path).getName();
         if (data.hasError()) {
             clearAllTabs();
@@ -877,7 +887,7 @@ public class PacketLogViewer extends Application {
         securityErrorLabel.setVisible(false);
         securityCountLabel.setText("0 alerts");
         securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
-        openEvidenceSession(fileName, data.evidenceRows);
+        installEvidenceSession(opened);
 
         primaryStage.setTitle("NetPackSys — " + fileName);
         addRecentFile(path);
@@ -903,7 +913,7 @@ public class PacketLogViewer extends Application {
 
     // ---------------------------------------------------------------- demo scenarios (T13d)
 
-    private record DemoData(List<PacketEvidence> rows, List<PacketRecord> records) {
+    private record DemoData(List<PacketEvidence> rows, List<PacketRecord> records, EvidenceSession.Opened opened) {
     }
 
     private void loadDemoScenarioAsync(String name) {
@@ -919,7 +929,7 @@ public class PacketLogViewer extends Application {
                                 .thenComparingLong(PacketEvidence::frameNo))
                         .map(ScenarioAdapter::toRecord)
                         .toList();
-                return new DemoData(rows, records);
+                return new DemoData(rows, records, EvidenceSession.tryOpen(ScenarioAdapter.captureId(name), rows));
             }
         };
         task.setOnSucceeded(e -> {
@@ -955,7 +965,7 @@ public class PacketLogViewer extends Application {
         securityErrorLabel.setVisible(false);
         securityCountLabel.setText("0 alerts");
         securityAlertTableView.setPlaceholder(new Label("No alerts yet — run a scan"));
-        openEvidenceSession(ScenarioAdapter.captureId(name), data.rows());
+        installEvidenceSession(data.opened());
 
         primaryStage.setTitle("NetPackSys — Demo: " + name + " (synthetic data)");
         applyFilter(filterField.getText());
@@ -1029,13 +1039,18 @@ public class PacketLogViewer extends Application {
 
     // ---------------------------------------------------------------- Ask (T13) / Statistics (T13c)
 
-    private void openEvidenceSession(String captureId, List<PacketEvidence> rows) {
+    /**
+     * Swaps in a session opened by a background load. The old one is closed here, but a running Ask or Statistics
+     * query keeps it alive (see {@link EvidenceSession#acquire()}) until that query ends.
+     */
+    private void installEvidenceSession(EvidenceSession.Opened opened) {
         closeEvidenceSession();
-        try {
-            evidenceSession = EvidenceSession.open(captureId, rows);
+        if (opened.session() != null) {
+            evidenceSession = opened.session();
             statsPresenter = new StatsPresenter(evidenceSession);
             rebuildAskService();
-        } catch (SQLException e) {
+        } else {
+            SQLException e = opened.error();
             LOGGER.log(Level.WARNING, "Could not open the evidence session for Ask", e);
             evidenceSession = null;
             statsPresenter = null;
@@ -1128,7 +1143,7 @@ public class PacketLogViewer extends Application {
 
         @Override
         public AskPresenter presenterFor(Role role) {
-            return new AskPresenter(askService, askLlm, role, evidenceSession.captureId());
+            return new AskPresenter(askService, askLlm, role, evidenceSession.captureId(), evidenceSession);
         }
 
         @Override
@@ -1629,7 +1644,25 @@ public class PacketLogViewer extends Application {
 
     // ---------------------------------------------------------------- feedback / motion
 
+    /**
+     * Counts overlapping jobs (a capture, a log load, a statistics load); each setBusy(true) is paired with one
+     * setBusy(false). The capture buttons come back only when the last job ends, so a statistics load finishing
+     * during a capture can't re-enable New Capture.
+     */
     private void setBusy(boolean busy, String reason) {
+        if (busy) {
+            busyJobs++;
+            if (busyJobs == 1 || busyReason == null) {
+                busyReason = reason;
+            }
+        } else {
+            busyJobs = Math.max(busyJobs - 1, 0);
+            if (busyJobs == 0) {
+                busyReason = null;
+            }
+        }
+        busy = busyJobs > 0;
+        reason = busyReason;
         newCaptureButton.setDisable(busy);
         openLogButton.setDisable(busy);
         reloadButton.setDisable(busy || demoScenario != null);

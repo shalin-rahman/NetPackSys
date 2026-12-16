@@ -36,6 +36,35 @@ public class ClaimVerifierTest {
     }
 
     @Test
+    public void clockTimeIsNotReadAsPort() {
+        EvidenceBundle b = bundle(item("E1", Map.of("src_ip", "10.0.0.5", "dst_port", 53, "app_proto", "DNS")));
+        Claim claim = new Claim("10.0.0.5 sent DNS queries to port 53 at 12:04:10", Claim.Kind.FACT, List.of("E1"));
+
+        assertEquals(ClaimLabel.SUPPORTED, verifyOne(verifier, claim, b).label());
+    }
+
+    @Test
+    public void ipColonPortIsStillChecked() {
+        EvidenceBundle b = bundle(item("E1", Map.of("dst_ip", "10.0.0.6", "dst_port", 53)));
+        Claim claim = new Claim("Traffic went to 10.0.0.6:80", Claim.Kind.FACT, List.of("E1"));
+
+        VerifiedClaim v = verifyOne(verifier, claim, b);
+
+        assertEquals(ClaimLabel.CONTRADICTED, v.label());
+        assertTrue(v.reasons().contains("PORT_MISMATCH:80"));
+    }
+
+    @Test
+    public void hugeNumbersAreUnsupportedInsteadOfThrowing() {
+        EvidenceBundle b = bundle(item("E1", Map.of("dst_port", 443, "count", 5)));
+        Claim port = new Claim("Traffic on port 99999999999", Claim.Kind.FACT, List.of("E1"));
+        Claim count = new Claim("Saw 123456789012345678901234 packets", Claim.Kind.FACT, List.of("E1"));
+
+        assertEquals(ClaimLabel.UNSUPPORTED, verifyOne(verifier, port, b).label());
+        assertEquals(ClaimLabel.UNSUPPORTED, verifyOne(verifier, count, b).label());
+    }
+
+    @Test
     public void factWithoutCitationsIsUnsupportedMissingCitation() {
         EvidenceBundle b = bundle(item("E1", Map.of("src_ip", "10.0.0.5")));
         Claim claim = new Claim("Something happened on the network", Claim.Kind.FACT, List.of());

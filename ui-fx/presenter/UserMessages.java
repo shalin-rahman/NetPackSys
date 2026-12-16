@@ -115,7 +115,9 @@ public final class UserMessages {
                     "Reload the log; check free space in the temp folder.", t);
         }
         if (t instanceof IllegalStateException && t.getMessage() != null && t.getMessage().contains("NPS_LLM_")) {
-            return error("LLM not configured", t.getMessage(), "Restart the app after setting it.", t);
+            return error("LLM not configured",
+                    "An LLM setting (an NPS_LLM_* variable or llm.properties) is missing or invalid.",
+                    "Check them in Tools → LLM Settings…, then restart the app.", t);
         }
         if (t instanceof InterruptedException || t instanceof CancellationException) {
             return new UserMessage(Level.INFO, "Cancelled", "The operation was cancelled.", "", details(t));

@@ -3,6 +3,7 @@ package processor;
 import model.PacketRecord;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -37,6 +38,9 @@ public class TableLogProcessor implements LogProcessor<PacketRecord> {
         }
         // A log cut off mid-capture may lack the final separator.
         endBlock(block, carriedSummary, records);
+        // The analyzer decodes packets in parallel and writes each block when it finishes, so the log is in
+        // completion order. Frame numbers are given in capture order; sort on them (stable for duplicates).
+        records.sort(Comparator.comparingLong(PacketRecord::frameNo));
         return records;
     }
 

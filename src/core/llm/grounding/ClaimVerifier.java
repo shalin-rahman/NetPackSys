@@ -11,11 +11,13 @@ import java.util.regex.Pattern;
 public final class ClaimVerifier {
 
     private static final Pattern IP_PATTERN = Pattern.compile("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b");
-    private static final Pattern PORT_PATTERN = Pattern.compile("(?i)port\\s+(\\d+)|:(\\d+)\\b");
-    private static final Pattern PROTOCOL_PATTERN = Pattern.compile("(?i)\\b(HTTP|DNS|TLS|TCP|UDP)\\b");
+    /** "port N" or "a.b.c.d:N"; a bare ":N" would also match clock times such as 12:04:10. */
+    private static final Pattern PORT_PATTERN =
+            Pattern.compile("(?i)\\bport\\s+(\\d+)|\\b(?:\\d{1,3}\\.){3}\\d{1,3}:(\\d+)\\b");
+    private static final Pattern PROTOCOL_PATTERN = Pattern.compile("(?i)\\b(HTTP|DNS|TLS|TCP|UDP|ICMP)\\b");
     private static final Pattern COUNT_PATTERN =
             Pattern.compile("(?i)(\\d+)\\s+(packets|requests|queries|ports|hosts)\\b");
-    private static final Set<String> PROTOCOL_NAMES = Set.of("HTTP", "DNS", "TLS", "TCP", "UDP");
+    private static final Set<String> PROTOCOL_NAMES = Set.of("HTTP", "DNS", "TLS", "TCP", "UDP", "ICMP");
 
     public List<VerifiedClaim> verify(GroundedAnswer answer, EvidenceBundle bundle) {
         List<VerifiedClaim> results = new ArrayList<>();
@@ -59,7 +61,12 @@ public final class ClaimVerifier {
         while (port.find()) {
             atomCount++;
             String group = port.group(1) != null ? port.group(1) : port.group(2);
-            evaluatePort(Integer.parseInt(group), cited, contradicted, unsupported);
+            Long value = parseNumber(group);
+            if (value == null || value > 65535) {
+                unsupported.add("PORT_NOT_FOUND:" + group);
+            } else {
+                evaluatePort(value.intValue(), cited, contradicted, unsupported);
+            }
         }
 
         Matcher protocol = PROTOCOL_PATTERN.matcher(claim.text());
@@ -71,7 +78,12 @@ public final class ClaimVerifier {
         Matcher count = COUNT_PATTERN.matcher(claim.text());
         while (count.find()) {
             atomCount++;
-            evaluateCount(Integer.parseInt(count.group(1)), cited, contradicted, unsupported);
+            Long value = parseNumber(count.group(1));
+            if (value == null) {
+                unsupported.add("COUNT_NOT_FOUND:" + count.group(1));
+            } else {
+                evaluateCount(value, cited, contradicted, unsupported);
+            }
         }
 
         if (atomCount == 0) {
@@ -146,7 +158,16 @@ public final class ClaimVerifier {
         unsupported.add("PROTOCOL_NOT_FOUND:" + protocol);
     }
 
-    private void evaluateCount(int count, List<EvidenceItem> cited, List<String> contradicted, List<String> unsupported) {
+    /** The model writes these numbers; one too long for a long is an unsupported atom, not a failed answer. */
+    private static Long parseNumber(String digits) {
+        try {
+            return Long.parseLong(digits);
+        } catch (NumberFormatException tooLong) {
+            return null;
+        }
+    }
+
+    private void evaluateCount(long count, List<EvidenceItem> cited, List<String> contradicted, List<String> unsupported) {
         for (EvidenceItem item : cited) {
             for (Object value : item.fields().values()) {
                 if (value instanceof Number n && n.longValue() == count) {

@@ -36,6 +36,16 @@ class TableLogProcessorTest {
     }
 
     @Test
+    void blocksWrittenOutOfOrder_comeBackInFrameOrder() {
+        List<PacketRecord> records = processor.process(List.of(
+                FRAME_2, NET_2, APP_2, SUM_2, "----",
+                FRAME_1, NET_1, TRANS_1, APP_1, SUM_1, "----"));
+
+        assertEquals(List.of(1L, 2L), records.stream().map(PacketRecord::frameNo).toList());
+        assertRecord(records.get(1), 2, "DNS", "DNS Query example.com", "1.500000 ms");
+    }
+
+    @Test
     void olderLayout_summaryBlockBeforePacket_isMergedNotDuplicated() {
         List<PacketRecord> records = processor.process(List.of(
                 SUM_1, "----", FRAME_1, NET_1, TRANS_1, APP_1, "----",

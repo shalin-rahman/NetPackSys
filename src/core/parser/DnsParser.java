@@ -51,12 +51,17 @@ public final class DnsParser implements ApplicationParser {
                     int len = raw[offset] & 0xFF;
                     if (len == 0) break;
                     if (len > 63) break;
+                    if (offset + 1 + len > raw.length) {
+                        m.put("Error", "Truncated DNS name");
+                        break;
+                    }
 
                     if (!qname.isEmpty()) qname.append('.');
                     qname.append(new String(raw, offset + 1, len, StandardCharsets.US_ASCII));
                     offset += len + 1;
 
-                    if (offset + 1 < raw.length && raw[offset] == 0) {
+                    if (offset < raw.length && raw[offset] == 0) {
+                        if (offset + 2 >= raw.length) break;   // name ends here; QTYPE was cut off
                         int qtype = ((raw[offset + 1] & 0xFF) << 8) | (raw[offset + 2] & 0xFF);
                         m.put("QueryType", getDnsType(qtype));
                         break;

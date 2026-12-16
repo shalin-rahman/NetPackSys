@@ -30,7 +30,7 @@ public final class NetworkParser implements LayerParser {
         if (raw.length < 20 || (raw[0] & 0xF0) != 0x40) return;
 
         int ihl = (raw[0] & 0x0F) * 4;
-        if (raw.length < ihl) return;
+        if (ihl < 20 || raw.length < ihl) return;
 
         int totLen = ((raw[2] & 0xFF) << 8) | (raw[3] & 0xFF);
         int proto = raw[9] & 0xFF;
@@ -75,7 +75,10 @@ public final class NetworkParser implements LayerParser {
         m.put("TotalDelay", String.format("%.6f ms", delayInfo.totalDelay()));
         m.put("HopDistance", String.format("%.0f km", avgHopDistance / 1000));
 
-        ctx.addLayer("NETWORK", m, Arrays.copyOfRange(raw, ihl, raw.length));
+        // Stop at TotLen so Ethernet padding (frames under 60 bytes) is not read as transport payload.
+        // TotLen 0 (TSO offload) or past the buffer (truncated capture) keeps everything captured.
+        int end = totLen >= ihl && totLen < raw.length ? totLen : raw.length;
+        ctx.addLayer("NETWORK", m, Arrays.copyOfRange(raw, ihl, end));
     }
 }
 

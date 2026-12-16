@@ -20,6 +20,25 @@ public class QueryValidatorTest {
     }
 
     @Test
+    public void realHostNamesAreNotMistakenForSql() {
+        for (String host : new String[]{"xn--80ak6aa92e.com", "update.microsoft.com", "select.example.org"}) {
+            String json = "{\"intent\":\"COUNT\",\"filters\":[{\"field\":\"info\",\"op\":\"contains\",\"value\":\""
+                    + host + "\"}],\"limit\":10}";
+            assertTrue(validator.validate(json, Role.ANALYST).ok(), host);
+        }
+        assertOnlyReason(
+                "{\"intent\":\"COUNT\",\"filters\":[{\"field\":\"info\",\"op\":\"=\",\"value\":\"x' UNION SELECT 1\"}],\"limit\":10}",
+                Role.ANALYST, RejectReason.SQL_FRAGMENT);
+    }
+
+    @Test
+    public void limitBeyondIntIsTooHighNotWrapped() {
+        assertOnlyReason("{\"intent\":\"COUNT\",\"limit\":4294967396}", Role.ANALYST, RejectReason.LIMIT_TOO_HIGH);
+        assertOnlyReason("{\"intent\":\"COUNT\",\"limit\":-4294967296}", Role.ANALYST, RejectReason.LIMIT_TOO_HIGH);
+        assertOnlyReason("{\"intent\":\"COUNT\",\"limit\":99999999999999999999999}", Role.ANALYST, RejectReason.LIMIT_TOO_HIGH);
+    }
+
+    @Test
     public void oneCasePerRejectReason() {
         assertOnlyReason(
                 "{\"intent\":\"COUNT\",\"limit\":10,",

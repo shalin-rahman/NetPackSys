@@ -161,6 +161,10 @@ public record QuerySpec(QueryIntent intent, List<Filter> filters, TimeWindow tim
         if (!node.isIntegralNumber()) {
             throw new QueryParseException("'limit' must be an integer");
         }
+        if (!node.canConvertToInt()) {
+            // asInt() would wrap (4294967396 → 100) and slip past the 1..1000 check; saturate so it is rejected.
+            return node.bigIntegerValue().signum() > 0 ? Integer.MAX_VALUE : Integer.MIN_VALUE;
+        }
         return node.asInt();
     }
 

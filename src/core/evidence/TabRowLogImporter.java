@@ -138,7 +138,10 @@ public final class TabRowLogImporter {
         Map<String, String> transport = block.get("TRANSPORT");
         Integer srcPort = transport == null ? null : parseIntNullable(transport.get("SrcPort"));
         Integer dstPort = transport == null ? null : parseIntNullable(transport.get("DstPort"));
-        String transportProto = transport == null ? null : transport.get("Proto");
+        // ICMP (and other non-TCP/UDP traffic) has no TRANSPORT layer; keep its IP protocol name so statistics and
+        // Ask can still count it. Unknown(n) protocols stay null.
+        String transportProto = transport != null ? transport.get("Proto")
+                : network == null ? null : knownNetworkProto(network.get("ProtoName"));
 
         Map<String, String> app = block.get("APP");
         String appProto = null;
@@ -164,6 +167,10 @@ public final class TabRowLogImporter {
 
         return new PacketEvidence(captureId, frameNo, ts, srcIp, dstIp, srcPort, dstPort,
                 transportProto, appProto, length, totalDelayMs, info, appFields);
+    }
+
+    private static String knownNetworkProto(String protoName) {
+        return protoName == null || protoName.startsWith("Unknown") ? null : protoName;
     }
 
     private static Instant parseTimestamp(String raw) {

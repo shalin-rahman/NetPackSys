@@ -33,26 +33,36 @@ public final class SecurityScanPresenter {
             alerts.addAll(portScanDetector.detect(rows));
             alerts.addAll(suspiciousTrafficDetector.detect(rows));
             return new ScanResult(alerts, null);
-        } catch (IllegalArgumentException e) {
-            return new ScanResult(List.of(), e.getMessage());
+        } catch (BadInput e) {
+            return new ScanResult(List.of(), e.userText);
         }
     }
 
-    private static int wholeNumberAtLeastOne(String text, String fieldLabel) {
+    /** A threshold the user typed is unusable; {@code userText} is written here for the user, not by a library. */
+    private static final class BadInput extends Exception {
+        private final String userText;
+
+        BadInput(String userText) {
+            super(userText, null, false, false);
+            this.userText = userText;
+        }
+    }
+
+    private static int wholeNumberAtLeastOne(String text, String fieldLabel) throws BadInput {
         String trimmed = text == null ? "" : text.trim();
         int value;
         try {
             value = Integer.parseInt(trimmed);
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(fieldLabel + " must be a whole number ≥ 1");
+            throw new BadInput(fieldLabel + " must be a whole number ≥ 1");
         }
         if (value < 1) {
-            throw new IllegalArgumentException(fieldLabel + " must be a whole number ≥ 1");
+            throw new BadInput(fieldLabel + " must be a whole number ≥ 1");
         }
         return value;
     }
 
-    private static Set<Integer> parseWatchlist(String text) {
+    private static Set<Integer> parseWatchlist(String text) throws BadInput {
         Set<Integer> ports = new LinkedHashSet<>();
         if (text == null) {
             return ports;
@@ -66,11 +76,11 @@ public final class SecurityScanPresenter {
             try {
                 port = Integer.parseInt(trimmed);
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException(
+                throw new BadInput(
                         "Watchlist port \"" + trimmed + "\" is not a valid port (1-65535)");
             }
             if (port < 1 || port > 65535) {
-                throw new IllegalArgumentException(
+                throw new BadInput(
                         "Watchlist port \"" + trimmed + "\" is not a valid port (1-65535)");
             }
             ports.add(port);

@@ -1,34 +1,41 @@
 package core;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
 import java.util.concurrent.Phaser;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class StructuredBatchExecutor {
     private final ExecutorService executor;
-    private final List<Future<?>> tasks = Collections.synchronizedList(new ArrayList<>());
     private final Phaser phaser = new Phaser(1);
+    private final AtomicLong failedTasks = new AtomicLong();
 
     public StructuredBatchExecutor(ExecutorService executor) {
         this.executor = executor;
     }
 
-    public <T> Future<T> submitBatchTask(Callable<T> task) {
+    /**
+     * Runs {@code task} in the background. Nothing keeps its Future (a capture submits one task per packet), so a
+     * task that throws is counted here instead of being lost; see {@link #failedTaskCount()}.
+     */
+    public void submitBatchTask(Runnable task) {
         phaser.register();
-        Future<T> future = executor.submit(() -> {
+        executor.execute(() -> {
             try {
-                return task.call();
+                task.run();
+            } catch (RuntimeException e) {
+                if (failedTasks.incrementAndGet() == 1) {
+                    System.err.println(" A packet could not be decoded and was skipped; the report counts all skipped packets.");
+                }
             } finally {
                 phaser.arriveAndDeregister();
             }
         });
-        tasks.add(future);
-        return future;
+    }
+
+    /** Tasks that threw instead of finishing. */
+    public long failedTaskCount() {
+        return failedTasks.get();
     }
 
     public void shutdownAndAwait() {

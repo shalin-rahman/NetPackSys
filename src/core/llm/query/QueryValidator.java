@@ -14,8 +14,13 @@ public final class QueryValidator {
             "length", "total_delay_ms", "info");
     private static final Set<String> STRING_FIELDS = Set.of("src_ip", "dst_ip", "transport", "app_proto", "info");
     private static final Set<String> ALLOWED_OPS = Set.of("=", "!=", "<", "<=", ">", ">=", "in", "contains");
+    /**
+     * Values are bound as SQL parameters, so this is a tripwire, not the defence. It flags only shapes no network
+     * value has: a chained statement, UNION SELECT, a block comment. Bare words ("update.microsoft.com") and "--"
+     * (punycode "xn--") are real traffic and pass.
+     */
     private static final Pattern SQL_FRAGMENT_PATTERN = Pattern.compile(
-            "(;|--|/\\*)|\\b(select|insert|update|delete|drop|alter|attach|pragma)\\b",
+            ";\\s*(select|insert|update|delete|drop|alter|attach|pragma)\\b|\\bunion\\s+(all\\s+)?select\\b|/\\*",
             Pattern.CASE_INSENSITIVE);
     private static final int MAX_IN_VALUES = 50;
     private static final int MAX_LIMIT = 1000;

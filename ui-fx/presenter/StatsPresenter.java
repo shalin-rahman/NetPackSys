@@ -23,6 +23,7 @@ import java.util.List;
 public final class StatsPresenter {
 
     private static final Role ROLE = Role.VIEWER;
+    static final String LOG_CHANGED = "A different log was loaded. Pick the view again.";
 
     private final EvidenceSession session;
     private final QueryValidator validator = new QueryValidator();
@@ -49,18 +50,25 @@ public final class StatsPresenter {
                     "This view's query was rejected: " + validation.reasons());
         }
 
-        QueryResult result;
-        try {
-            CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now(), ROLE);
-            result = new ReadOnlyExecutor(session.store()).run(compiled);
-        } catch (SQLException | RuntimeException e) {
-            UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.STATS, e);
-            return new StatsTable(title, List.of(), List.of(), List.of(), msg.title() + ": " + msg.what());
+        if (!session.acquire()) {
+            return new StatsTable(title, List.of(), List.of(), List.of(), LOG_CHANGED);
         }
+        try {
+            QueryResult result;
+            try {
+                CompiledQuery compiled = compiler.compile(spec, session.captureId(), Instant.now(), ROLE);
+                result = new ReadOnlyExecutor(session.store()).run(compiled);
+            } catch (SQLException | RuntimeException e) {
+                UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.STATS, e);
+                return new StatsTable(title, List.of(), List.of(), List.of(), msg.title() + ": " + msg.what());
+            }
 
-        List<List<String>> rows = toStringRows(result);
-        List<Long> frameNos = drillDownFrames(intent, result);
-        return new StatsTable(title, result.columns(), rows, frameNos, null);
+            List<List<String>> rows = toStringRows(result);
+            List<Long> frameNos = drillDownFrames(intent, result);
+            return new StatsTable(title, result.columns(), rows, frameNos, null);
+        } finally {
+            session.release();
+        }
     }
 
     private QuerySpec buildSpec(QueryIntent intent) {
@@ -127,7 +135,7 @@ public final class StatsPresenter {
     private String keyFieldFor(QueryIntent intent, Object keyValue) {
         if (intent == QueryIntent.PROTOCOL_BREAKDOWN) {
             String v = String.valueOf(keyValue);
-            return "TCP".equals(v) || "UDP".equals(v) ? "transport" : "app_proto";
+            return "TCP".equals(v) || "UDP".equals(v) || "ICMP".equals(v) ? "transport" : "app_proto";
         }
         return switch (intent) {
             case TOP_TALKERS, LIST_HOSTS -> "src_ip";

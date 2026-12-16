@@ -15,7 +15,13 @@ public final class EvidenceSession implements AutoCloseable {
     private final String captureId;
     private final SqliteEvidenceStore store;
     private final Path dbFile;
-    private volatile boolean closed;
+    /** Guarded by {@code this}. A closed session with users still running is deleted when the last one releases. */
+    private boolean closed;
+    private int users;
+
+    /** The outcome of {@link #tryOpen}: a session, or the error that stopped it. */
+    public record Opened(EvidenceSession session, SQLException error) {
+    }
 
     private EvidenceSession(String captureId, SqliteEvidenceStore store, Path dbFile) {
         this.captureId = captureId;
@@ -40,6 +46,39 @@ public final class EvidenceSession implements AutoCloseable {
         return new EvidenceSession(captureId, store, dbFile);
     }
 
+    /** Like {@link #open}, for a background task: the SQLite import is slow on a large log, so keep it off the FX thread. */
+    public static Opened tryOpen(String captureId, List<PacketEvidence> rows) {
+        try {
+            return new Opened(open(captureId, rows), null);
+        } catch (SQLException e) {
+            return new Opened(null, e);
+        }
+    }
+
+    /**
+     * Marks a query as using this session, so {@link #close()} waits for it. False if the session is already
+     * closed (a different log was loaded); then the caller must not touch the store. Pair with {@link #release()}.
+     */
+    public synchronized boolean acquire() {
+        if (closed) {
+            return false;
+        }
+        users++;
+        return true;
+    }
+
+    /** Ends a use started by a successful {@link #acquire()}; the last one out of a closed session deletes it. */
+    public void release() {
+        boolean deleteNow;
+        synchronized (this) {
+            users--;
+            deleteNow = closed && users == 0;
+        }
+        if (deleteNow) {
+            closeQuietly(store, dbFile);
+        }
+    }
+
     public String captureId() {
         return captureId;
     }
@@ -50,10 +89,15 @@ public final class EvidenceSession implements AutoCloseable {
 
     @Override
     public void close() {
-        if (closed) {
-            return;
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            if (users > 0) {
+                return;   // the last release() closes and deletes it
+            }
         }
-        closed = true;
         closeQuietly(store, dbFile);
     }
 
