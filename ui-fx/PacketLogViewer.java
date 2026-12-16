@@ -1567,8 +1567,8 @@ public class PacketLogViewer extends Application {
             setBusy(false, null);
             Throwable failure = captureTask.getException();
             UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.CAPTURE, failure);
-            if (UserMessages.packetsBeforeFailure(failure) > 0) {
-                // T16: the packets before the failure are real and already flushed; load them and warn.
+            if (UserMessages.captureWasRunning(failure)) {
+                // T16: whatever was written before the failure is real and already flushed; load it and warn.
                 loadLogFileAsync(configuration.outFile(), false);
                 showWarningDialog(msg);
             } else {

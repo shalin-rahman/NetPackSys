@@ -119,7 +119,7 @@ public class PacketAnalyzer {
                         finalUsedNetwork = currentUsedNetwork;
                         successfulCapture = true;
                     } else {
-                        System.out.printf(" Capture yielded 0 packets on %s. Retrying on next active interface.\n", currentUsedNetwork);
+                        System.out.printf(" Capture yielded 0 matching packets on %s. Retrying on next active interface.\n", currentUsedNetwork);
                     }
                 } catch (PcapNativeException e) {
                     System.err.printf(" Capture initialization failed on %s: %s. Retrying on next active interface.\n", currentUsedNetwork, e.getMessage());

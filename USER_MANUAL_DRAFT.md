@@ -47,8 +47,9 @@ Closing the app mid-capture asks for confirmation.
 
 If a live capture fails partway (for example the adapter is unplugged or disabled), you get a **"Capture
 stopped early"** warning that says how many packets were captured. Those packets are loaded, but the log is
-incomplete. Check the network adapter and capture again. If it fails before any packet arrives, you get an
-error that explains why (for example "Capture driver unavailable").
+incomplete. Check the network adapter and capture again. You get the same warning if it fails before any packet
+is recorded. If the capture can't start at all, you get an error that explains why (for example
+"Capture driver unavailable").
 
 ## Opening and Reloading Logs
 

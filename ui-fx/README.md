@@ -62,8 +62,8 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
         available in an error dialog's collapsed "Details" section.
     -   A global uncaught-exception handler (covering the FX thread) logs and reports instead of silently dying.
     -   A live capture that fails partway (T16) shows a "Capture stopped early" warning with the packet count, and loads
-        the partial log; it suggests checking the network adapter. One that fails before any packet shows the cause's error
-        (for example "Capture driver unavailable").
+        the partial log; it suggests checking the network adapter, even when nothing was recorded yet. A capture that
+        can't start shows the cause's error (for example "Capture driver unavailable").
 -   **Evidence replay** (T13g, `presenter.ReplayModel` + `view.ReplayPane`): Security → "Replay ▶" on a selected alert, or
     View → "Replay demo scenario" while a demo is loaded, opens a non-modal window. The hub (most frequent source) sits in
     the center with the targets on a circle (grouped by host past 24). Each packet's line flashes in its protocol color,

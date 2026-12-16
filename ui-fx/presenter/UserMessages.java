@@ -55,27 +55,29 @@ public final class UserMessages {
         return null;
     }
 
-    /** T16: packets captured before the failure, from the first {@link CaptureFailedException} in the chain, else 0. */
-    public static long packetsBeforeFailure(Throwable t) {
+    /**
+     * T16: true if the chain holds a {@link CaptureFailedException}, so the interface was open and the log was being
+     * written. A failure to open the interface is never wrapped in one.
+     */
+    public static boolean captureWasRunning(Throwable t) {
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Throwable current = t;
         for (int depth = 0; depth < MAX_CHAIN_DEPTH && current != null && seen.add(current); depth++) {
-            if (current instanceof CaptureFailedException cfe) {
-                return cfe.packetsBeforeFailure();
+            if (current instanceof CaptureFailedException) {
+                return true;
             }
             current = current.getCause();
         }
-        return 0;
+        return false;
     }
 
     private static UserMessage classify(Throwable t) {
         if (t instanceof CaptureFailedException cfe) {
-            if (cfe.packetsBeforeFailure() <= 0) {
-                return null;   // nothing was captured: let the cause explain the failure
-            }
             return warning("Capture stopped early",
-                    "Captured " + formatCount(cfe.packetsBeforeFailure()) + " packets before the capture failed; "
-                            + "the log is incomplete.",
+                    cfe.packetsBeforeFailure() > 0
+                            ? "Captured " + formatCount(cfe.packetsBeforeFailure())
+                                    + " packets before the capture failed; the log is incomplete."
+                            : "The capture failed before any packet was recorded.",
                     // The capture was running, so the driver is installed: never the cause's install/path hint.
                     "Check the network adapter and try again.",
                     cfe.getCause() != null ? cfe.getCause() : cfe);

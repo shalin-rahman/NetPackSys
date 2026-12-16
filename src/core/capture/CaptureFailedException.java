@@ -1,8 +1,8 @@
 package core.capture;
 
 /**
- * A live capture failed (adapter gone, driver error, …). It carries the number of packets captured before the
- * failure; those packets are already in the log file, which is complete up to that point.
+ * A live capture failed (adapter gone, driver error, …). It carries the number of packets written to the log before
+ * the failure (those that passed the protocol filter); the log file is complete up to that point.
  */
 public final class CaptureFailedException extends Exception {
 

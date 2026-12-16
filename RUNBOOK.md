@@ -168,7 +168,7 @@ real LLM or the network.
   `NlQueryService`/`GroundedAnswerService`), so don't trust a bare "success" from them in the UI; see
   `specs/T13-ui-ask-panel.md` for the workaround (`RecordingLlmClient`). A failed live capture is no longer
   swallowed (T16): `PacketAnalyzerApp.run()` throws `CaptureFailedException` with the packet count reached,
-  after the partial log is flushed, and `UserMessages` turns it into "Capture stopped early" or the cause's error.
+  after the partial log is flushed, and `UserMessages` turns it into "Capture stopped early".
 - `ui-fx/README.md` carries the full current feature list, known limitations, and the UI roadmap
   table (which spec adds what, in what order).
 

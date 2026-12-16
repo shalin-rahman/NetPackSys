@@ -56,6 +56,7 @@ public final class PacketAnalyzerApp {
         this.executor = new StructuredBatchExecutor(Executors.newVirtualThreadPerTaskExecutor());
     }
 
+    /** Captures and returns the number of packets written to the log: those that passed the protocol filter. */
     public long run() throws Exception {
         System.out.printf(" Capturing for %ds, protocols=%s%n", cfg.durationSec(), cfg.protocols());
         final AtomicLong count = new AtomicLong(0);
@@ -132,9 +133,9 @@ public final class PacketAnalyzerApp {
             consoleAccumulator.printFinalReport(filteredPackets, totalPackets);
         }
         if (captureFailure != null) {
-            throw new CaptureFailedException(count.get(), captureFailure);
+            throw new CaptureFailedException(processor.getFilteredPacketCount(), captureFailure);
         }
-        return count.get();
+        return processor.getFilteredPacketCount();
     }
 }
 

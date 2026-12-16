@@ -87,4 +87,13 @@ class CaptureFailurePropagationTest {
         PacketAnalyzerApp app = new PacketAnalyzerApp(config(dir.resolve("d.txt")), new FakeCapture(2, null));
         assertEquals(2, app.run());
     }
+
+    @Test
+    void countIsWhatWasWritten_notWhatWasSeen() throws Exception {
+        Config dnsOnly = new Config("fake", "SIMULATED", 5, Set.of("DNS"), dir.resolve("e.txt").toString());
+        assertEquals(0, new PacketAnalyzerApp(dnsOnly, new FakeCapture(3, null)).run());
+
+        PacketAnalyzerApp failing = new PacketAnalyzerApp(dnsOnly, new FakeCapture(3, new IOException("adapter gone")));
+        assertEquals(0, assertThrows(CaptureFailedException.class, failing::run).packetsBeforeFailure());
+    }
 }

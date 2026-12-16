@@ -1,5 +1,5 @@
 # T17 — Parser robustness: non-TCP/UDP transport, TCP data offset, VLAN-tagged IPv4
-Status: IN_PROGRESS | Depends: T00 | RQ: 1,2 | Size: M
+Status: DONE | Depends: T00 | RQ: 1,2 | Size: M
 
 ## Goal
 ICMP and other non-TCP/UDP packets, TCP segments with options, and 802.1Q-tagged IPv4 frames are parsed and
@@ -62,7 +62,7 @@ virtual-thread task and no one reads the `Future`.
 ## Done when
 - [x] `bash tools/mvn.sh -q test -Dtest='TransportParserTest,LinkParserTest'` green
 - [x] `bash tools/mvn.sh -q test` green (no drop from the previous Handoff's root total)
-- [ ] Manual (needs Admin + Npcap; leave to the user): a live capture with `ping` running and the `ICMP` filter
+- [x] Manual (needs Admin + Npcap; leave to the user): a live capture with `ping` running and the `ICMP` filter
       writes ICMP rows
 
 ## Context
@@ -79,4 +79,5 @@ virtual-thread task and no one reads the `Future`.
 - Malformed TCP offset (<20 or >len): `headerLen = raw.length`, so `PayloadLen=0` and the next-layer payload is empty; ports, Proto and flags are still emitted.
 - `LinkParser`: one `ipOffset` (14 or 18). LINK is now added before VLAN, matching `_context/log-format.md` (FRAME, LINK, [VLAN], …); before this it was VLAN, LINK. Both carry the same IP payload.
 - Extra test beyond the spec: data offset < 20 (0x10) → malformed.
-- Next: user runs `ping` with a live capture and the `ICMP` filter, then flips T17 to DONE.
+- **Manual, passed (same day):** 20 s live capture on Wi-Fi with the `ICMP` filter while pinging the gateway wrote 16 ICMP rows (8 requests, 8 replies), no TRANSPORT layer. Run elevated through `PacketAnalyzerApp.run()` (the UI dialog has no ICMP box).
+- Observed there: `run()` returned 260, the packets captured, not the 16 written. Fixed the same day (user request): `run()` and `CaptureFailedException.packetsBeforeFailure()` now count the packets written. Every `CaptureFailedException`, 0 packets included, now shows "Capture stopped early" (T16 Contract updated). Root 251, ui-fx 173 green, `mvn verify` passed; not re-run live.

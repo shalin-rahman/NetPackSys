@@ -163,20 +163,13 @@ class UserMessagesTest {
     }
 
     @Test
-    void captureFailedWithZeroPackets_usesTheCause_driverUnavailable() {
+    void captureFailedWithZeroPackets_isStillStoppedEarly_notADriverError() {
         UserMessage msg = UserMessages.fromException(Operation.CAPTURE,
                 new CaptureFailedException(0, new PcapNativeException("x")));
-        assertEquals(Level.ERROR, msg.level());
-        assertEquals("Capture driver unavailable", msg.title());
-    }
-
-    @Test
-    void captureFailedWithZeroPackets_unknownCause_isUnexpectedError() {
-        UserMessage msg = UserMessages.fromException(Operation.CAPTURE,
-                new CaptureFailedException(0, new RuntimeException("x")));
-        assertNotEquals(Level.SUCCESS, msg.level());
-        assertNotEquals(Level.WARNING, msg.level());
-        assertEquals("Unexpected error", msg.title());
+        assertEquals(Level.WARNING, msg.level());
+        assertEquals("Capture stopped early", msg.title());
+        assertEquals("The capture failed before any packet was recorded.", msg.what());
+        assertEquals("Check the network adapter and try again.", msg.hint());
     }
 
     @Test
@@ -192,10 +185,10 @@ class UserMessagesTest {
     }
 
     @Test
-    void packetsBeforeFailure_walksTheCauseChain() {
-        assertEquals(4, UserMessages.packetsBeforeFailure(
-                new RuntimeException(new CaptureFailedException(4, new IOException()))));
-        assertEquals(0, UserMessages.packetsBeforeFailure(new IOException("unrelated")));
-        assertEquals(0, UserMessages.packetsBeforeFailure(null));
+    void captureWasRunning_walksTheCauseChain() {
+        assertTrue(UserMessages.captureWasRunning(
+                new RuntimeException(new CaptureFailedException(0, new IOException()))));
+        assertFalse(UserMessages.captureWasRunning(new PcapNativeException("failed to open")));
+        assertFalse(UserMessages.captureWasRunning(null));
     }
 }

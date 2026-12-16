@@ -60,19 +60,17 @@ Core:
    `CaptureFailedException`.
 
 UI:
-1. `UserMessages.classify`: a `CaptureFailedException` with `packetsBeforeFailure() > 0` returns
-   `WARNING` "Capture stopped early", what = "Captured N packets before the capture failed; the log is
-   incomplete.", hint = "Check the network adapter and try again." whatever the cause (changed 2026-12-16: the
-   capture was running, so an install-Npcap or file-path hint is wrong). With 0 packets it returns
-   `null`, so `fromException` moves down the cause chain and the cause's own message is used (for example
-   "Capture driver unavailable").
-2. `UserMessages.packetsBeforeFailure(Throwable t)`: a static method that walks the cause chain the same way
-   `fromException` does and returns the first `CaptureFailedException`'s count, or 0.
-3. `PacketLogViewer` `captureTask.setOnFailed`: when `UserMessages.packetsBeforeFailure(ex) > 0`, call
+1. `UserMessages.classify`: every `CaptureFailedException` returns `WARNING` "Capture stopped early", hint =
+   "Check the network adapter and try again." whatever the cause. what = "Captured N packets before the capture
+   failed; the log is incomplete.", or with 0 packets "The capture failed before any packet was recorded."
+   (Changed 2026-12-16: a failure to open the interface is never wrapped in this exception, so the capture was
+   running and an install-Npcap hint is wrong.)
+2. `UserMessages.captureWasRunning(Throwable t)`: a static method that walks the cause chain the same way
+   `fromException` does and returns true if it finds a `CaptureFailedException`.
+3. `PacketLogViewer` `captureTask.setOnFailed`: when `UserMessages.captureWasRunning(ex)`, call
    `loadLogFileAsync(configuration.outFile(), false)` and then `showWarningDialog(msg)`; otherwise
    `showErrorDialog(msg)` as today. Keep the branch logic in `UserMessages` (presenter rule from CLAUDE.md);
    the view only calls it.
-
 ## Acceptance tests
 `CaptureFailurePropagationTest` (root; a fake `CaptureService` through the package-private constructor):
 1. The fake hands 3 packets to the handler and then throws `IOException("adapter gone")` → `run()` throws
@@ -85,12 +83,12 @@ UI:
 `UserMessagesTest` (ui-fx, add):
 
 5. `CaptureFailedException(5, new IOException())` → `WARNING`, title "Capture stopped early", `what` contains "5".
-6. `CaptureFailedException(0, new PcapNativeException("x"))` → `ERROR` "Capture driver unavailable".
-7. `CaptureFailedException(0, new RuntimeException("x"))` → not `SUCCESS` and not `WARNING`; it is the
-   existing unexpected-error message.
+6. `CaptureFailedException(0, new PcapNativeException("x"))` â†’ `WARNING` "Capture stopped early" with the adapter
+   hint, not the driver error.
+7. (merged into 6)
 8. `CaptureFailedException(7, new PcapNativeException("x"))` → `WARNING` whose hint is the adapter hint.
-9. `packetsBeforeFailure` finds the count through a wrapper (`new RuntimeException(new CaptureFailedException(4, …))`)
-   → 4. It returns 0 for an unrelated exception and for `null`.
+9. `captureWasRunning` finds the exception through a wrapper (`new RuntimeException(new CaptureFailedException(0, â€¦))`)
+   â†’ true. It returns false for an unwrapped open failure and for `null`.
 
 ## Done when
 - [x] `bash tools/mvn.sh -q test -Dtest=CaptureFailurePropagationTest` green, then root `bash tools/mvn.sh -q test`
