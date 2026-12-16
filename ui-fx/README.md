@@ -62,7 +62,8 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
         available in an error dialog's collapsed "Details" section.
     -   A global uncaught-exception handler (covering the FX thread) logs and reports instead of silently dying.
     -   A live capture that fails partway (T16) shows a "Capture stopped early" warning with the packet count, and loads
-        the partial log. One that fails before any packet shows the cause's error (for example "Capture driver unavailable").
+        the partial log; it suggests checking the network adapter. One that fails before any packet shows the cause's error
+        (for example "Capture driver unavailable").
 -   **Evidence replay** (T13g, `presenter.ReplayModel` + `view.ReplayPane`): Security → "Replay ▶" on a selected alert, or
     View → "Replay demo scenario" while a demo is loaded, opens a non-modal window. The hub (most frequent source) sits in
     the center with the targets on a circle (grouped by host past 24). Each packet's line flashes in its protocol color,
@@ -180,11 +181,11 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 |---|---|
 | [T13](../specs/T13-ui-ask-panel.md) | **Ask** tab: questions about the capture, answers split into facts and interpretations with label badges, clickable `[E#]` citations, Viewer/Analyst role, "How this answer was produced", honest LLM error messages, a privacy confirmation before payload is sent to the LLM. Done. |
 | [T13c](../specs/T13c-ui-analysis-views.md) | **Statistics** tab (protocol breakdown, top talkers, port activity, hosts, delay stats with charts; no LLM needed), port columns, per-layer field tree, per-packet delay breakdown. Done. |
-| [T13d](../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data. Implemented; manual check pending. |
-| [T13f](../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip. Implemented; manual check pending. |
-| [T13g](../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence in its own window. Implemented; manual check pending. |
-| [T13i](../specs/T13i-llm-settings-apply.md) | LLM Settings and the Ask client read the same `llm.properties`; a save applies without restart. Implemented; manual check pending. |
-| [T16](../specs/T16-capture-failure-propagation.md) | A capture that fails partway is reported ("Capture stopped early") and its partial log is loaded. Implemented; manual check (needs Npcap) pending. |
+| [T13d](../specs/T13d-ui-demo-scenarios.md) | File → Load demo scenario (baseline, portScan22, dnsBurst, slowTls), marked as synthetic data. Done. |
+| [T13f](../specs/T13f-ui-packet-answer-visuals.md) | Animated packet journey, encapsulation boxes, answer-pipeline strip. Done. |
+| [T13g](../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence in its own window. Done. |
+| [T13i](../specs/T13i-llm-settings-apply.md) | LLM Settings and the Ask client read the same `llm.properties`; a save applies without restart. Done. |
+| [T16](../specs/T16-capture-failure-propagation.md) | A capture that fails partway is reported ("Capture stopped early") and its partial log is loaded. Done. |
 
 ### UI conventions for new work
 -   Logic goes in `presenter/` (plain Java, unit-tested, under the 90% coverage gate). `view/` classes and `PacketLogViewer` stay thin.

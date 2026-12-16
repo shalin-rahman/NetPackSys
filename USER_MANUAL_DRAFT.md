@@ -45,10 +45,10 @@ the log file…". The capture runs on a background thread, so the app stays resp
 close. If the chosen output file already exists, you're asked to Replace / Choose another name / Cancel.
 Closing the app mid-capture asks for confirmation.
 
-If a live capture fails partway (for example the adapter is unplugged), you get a **"Capture stopped
-early"** warning that says how many packets were captured. Those packets are loaded, but the log is
-incomplete. If it fails before any packet arrives, you get an error that explains why (for example
-"Capture driver unavailable"). *(T16 is IN_PROGRESS until this is checked with a real adapter.)*
+If a live capture fails partway (for example the adapter is unplugged or disabled), you get a **"Capture
+stopped early"** warning that says how many packets were captured. Those packets are loaded, but the log is
+incomplete. Check the network adapter and capture again. If it fails before any packet arrives, you get an
+error that explains why (for example "Capture driver unavailable").
 
 ## Opening and Reloading Logs
 

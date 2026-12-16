@@ -193,7 +193,7 @@ open the whole file in an editor or load it wholesale.
 | `run_admin.ps1` can't find Java/Maven | It hardcodes another developer's paths — edit them or run `mvn clean javafx:run` from an elevated shell yourself (§5). |
 | SLF4J/SQLite warnings, or JaCoCo errors on JDK classes in `ui-fx` | Expected noise, not a failure (§3) — check `Tests run:`/`BUILD SUCCESS`. |
 | LLM Settings saved, but Ask still uses the old model | Check for an `NPS_LLM_*` env var overriding the file (the dialog lists them); env vars win over `llm.properties`. |
-| "Capture stopped early" after a live capture | The adapter or driver failed mid-run; the packets captured before that are loaded, but the log is incomplete. Re-run the capture. |
+| "Capture stopped early" after a live capture | The adapter or driver failed mid-run; the packets captured before that are loaded, but the log is incomplete. Check that the adapter is connected and enabled, then re-run the capture. |
 | Live capture doesn't see any interfaces | Npcap isn't installed, or you're not elevated — use interface `sim` (Simulation Mode) instead. |
 | An `IN_PROGRESS` LLM-layer task's real run came back almost entirely "rejected" | Known, tracked finding — read the relevant task's Handoff in `specs/` before assuming it's a new bug (see `specs/T08-*`/`specs/T12-*`). |
 
