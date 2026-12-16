@@ -75,3 +75,4 @@ naming the router).
   valid choice first, then **all** other active adapters (the old loop skipped adapters listed before the choice).
 - PortScan: `isReply` = `srcPort < 1024 && dstPort >= 1024`, skipped before grouping.
 - Pending (user, Npcap + Admin): 30 s live capture while browsing → bursts show non-identical relative times.
+- Follow-up: user asked for the connected adapter to be green + auto-selected → new `T20c` spec (UI dialog + CLI suggestion).
