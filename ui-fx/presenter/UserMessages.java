@@ -73,11 +73,11 @@ public final class UserMessages {
             if (cfe.packetsBeforeFailure() <= 0) {
                 return null;   // nothing was captured: let the cause explain the failure
             }
-            UserMessage cause = classifyChain(cfe.getCause());
             return warning("Capture stopped early",
                     "Captured " + formatCount(cfe.packetsBeforeFailure()) + " packets before the capture failed; "
                             + "the log is incomplete.",
-                    cause != null && !cause.hint().isEmpty() ? cause.hint() : "Check the network adapter and try again.",
+                    // The capture was running, so the driver is installed: never the cause's install/path hint.
+                    "Check the network adapter and try again.",
                     cfe.getCause() != null ? cfe.getCause() : cfe);
         }
         if (t instanceof NoSuchFileException || t instanceof FileNotFoundException) {

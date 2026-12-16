@@ -1,5 +1,5 @@
 # T16 — Propagate capture failures from core to the CLI and UI
-Status: IN_PROGRESS | Depends: T13b | RQ: – | Size: M
+Status: DONE | Depends: T13b | RQ: – | Size: M
 
 ## Goal
 A live capture that fails stops being reported as a success: core throws a `CaptureFailedException` that
@@ -62,8 +62,8 @@ Core:
 UI:
 1. `UserMessages.classify`: a `CaptureFailedException` with `packetsBeforeFailure() > 0` returns
    `WARNING` "Capture stopped early", what = "Captured N packets before the capture failed; the log is
-   incomplete.", hint = the cause's hint when the cause classifies (for example the Npcap/Administrator hint
-   for `PcapNativeException`), otherwise "Check the network adapter and try again." With 0 packets it returns
+   incomplete.", hint = "Check the network adapter and try again." whatever the cause (changed 2026-12-16: the
+   capture was running, so an install-Npcap or file-path hint is wrong). With 0 packets it returns
    `null`, so `fromException` moves down the cause chain and the cause's own message is used (for example
    "Capture driver unavailable").
 2. `UserMessages.packetsBeforeFailure(Throwable t)`: a static method that walks the cause chain the same way
@@ -88,16 +88,16 @@ UI:
 6. `CaptureFailedException(0, new PcapNativeException("x"))` → `ERROR` "Capture driver unavailable".
 7. `CaptureFailedException(0, new RuntimeException("x"))` → not `SUCCESS` and not `WARNING`; it is the
    existing unexpected-error message.
-8. `CaptureFailedException(7, new PcapNativeException("x"))` → `WARNING` whose hint is the Npcap hint.
+8. `CaptureFailedException(7, new PcapNativeException("x"))` → `WARNING` whose hint is the adapter hint.
 9. `packetsBeforeFailure` finds the count through a wrapper (`new RuntimeException(new CaptureFailedException(4, …))`)
    → 4. It returns 0 for an unrelated exception and for `null`.
 
 ## Done when
-- [ ] `bash tools/mvn.sh -q test -Dtest=CaptureFailurePropagationTest` green, then root `bash tools/mvn.sh -q test`
+- [x] `bash tools/mvn.sh -q test -Dtest=CaptureFailurePropagationTest` green, then root `bash tools/mvn.sh -q test`
       green (no drop from the previous Handoff's root total)
-- [ ] `bash tools/mvn.sh -q install -DskipTests` (root), then in `ui-fx`: `-Dtest=UserMessagesTest` green, full
+- [x] `bash tools/mvn.sh -q install -DskipTests` (root), then in `ui-fx`: `-Dtest=UserMessagesTest` green, full
       `mvn -q test` green, `mvn verify` keeps the 90% JaCoCo gate on `presenter`
-- [ ] Manual (needs a display and Npcap; leave to the user): start a live capture and unplug or disable the adapter
+- [x] Manual (needs a display and Npcap; leave to the user): start a live capture and unplug or disable the adapter
       mid-run → a warning dialog "Capture stopped early" and the partial log is loaded; Simulation Mode still
       reports "Capture complete"
 
@@ -129,3 +129,17 @@ UI:
     hint would need a rule change.
   - **Not yet confirmed (needs a display + Npcap + an adapter to unplug; left to the user):** the manual Done-when item.
     Status stays IN_PROGRESS until it is run.
+- 2026-12-16 (manual check, driven by UI automation with the user's approval; elevated through one UAC prompt):
+  - **Bug found by reading, then fixed:** `PcapCaptureService` read with `getNextPacket()`, which calls `pcap_next` and
+    returns `null` for a read error as well as a timeout. A real adapter failure was never raised, and the capture
+    ended as "Capture complete". The 2026-12-15 tests missed it because they fake `CaptureService`. It now reads with
+    `getNextPacketEx()`: a timeout continues, EOF stops, anything else propagates.
+  - Tests: new `src/tests/core/capture/PcapCaptureServiceTest.java` (3), through a package-private `PacketSource`
+    constructor. Root **250** and ui-fx **173** green; `mvn verify` met all coverage checks.
+  - **Manual, passed:** VMnet8 disabled 8 s into a 90 s live capture. About 2 s later the "Capture stopped early"
+    warning showed ("Captured 37 packets before the capture failed") and the 37-packet partial log was loaded. Simulation
+    Mode showed "Capture complete" (50 packets). VMnet8 was re-enabled.
+  - **Hint changed (user decision, after the live check):** that warning first told the user to install Npcap, which
+    was already installed. For N > 0 the hint is now always "Check the network adapter and try again." (Contract UI 1
+    and test 8 updated; this also resolves the 2026-12-15 file-hint observation). UI tests 173 green, `mvn verify` passed.
+    The reworded dialog was not re-run live.

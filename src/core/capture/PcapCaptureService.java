@@ -7,11 +7,19 @@ import org.pcap4j.core.PcapNativeException;
 import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
 
+import java.io.EOFException;
 import java.time.Instant;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class PcapCaptureService implements CaptureService {
+    /** The blocking read, separate from the handle so the loop can be tested without Npcap. */
+    interface PacketSource {
+        org.pcap4j.packet.Packet next() throws Exception;
+    }
+
     private final PcapHandle handle;
+    private final PacketSource source;
     private final AtomicLong frameCounter = new AtomicLong(0);
     private volatile boolean shouldStop = false;
 
@@ -19,6 +27,13 @@ public final class PcapCaptureService implements CaptureService {
         PcapNetworkInterface nif = Pcaps.getDevByName(iface);
         if (nif == null) throw new PcapNativeException("Interface not found: " + iface);
         this.handle = nif.openLive(65536, PcapNetworkInterface.PromiscuousMode.PROMISCUOUS, 50);
+        // getNextPacket() returns null for a read error as well as a timeout; only the Ex read tells them apart.
+        this.source = handle::getNextPacketEx;
+    }
+
+    PcapCaptureService(PacketSource source) {
+        this.handle = null;
+        this.source = source;
     }
 
     @Override
@@ -28,10 +43,14 @@ public final class PcapCaptureService implements CaptureService {
 
         try {
             while (!shouldStop && (System.currentTimeMillis() - startTime) < timeoutMs) {
-                org.pcap4j.packet.Packet packet = handle.getNextPacket();
-                if (packet == null) {
+                org.pcap4j.packet.Packet packet;
+                try {
+                    packet = source.next();
+                } catch (TimeoutException e) {
                     Thread.sleep(10);
                     continue;
+                } catch (EOFException e) {
+                    break;
                 }
 
                 final long frameNo = frameCounter.incrementAndGet();

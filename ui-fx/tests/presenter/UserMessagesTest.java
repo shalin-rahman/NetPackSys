@@ -154,9 +154,6 @@ class UserMessagesTest {
 
     // ---- T16: capture failures ----
 
-    private static final String NPCAP_HINT =
-            "Install Npcap (WinPcap-compatible mode), run as Administrator, or use Simulation Mode.";
-
     @Test
     void captureFailedAfterPackets_isWarningStoppedEarly() {
         UserMessage msg = UserMessages.fromException(Operation.CAPTURE, new CaptureFailedException(5, new IOException()));
@@ -183,11 +180,11 @@ class UserMessagesTest {
     }
 
     @Test
-    void captureFailedAfterPackets_hintComesFromClassifiedCause_elseAdapterHint() {
+    void captureFailedAfterPackets_hintIsAlwaysTheAdapterHint() {
         UserMessage npcap = UserMessages.fromException(Operation.CAPTURE,
                 new CaptureFailedException(7, new PcapNativeException("x")));
         assertEquals(Level.WARNING, npcap.level());
-        assertEquals(NPCAP_HINT, npcap.hint());
+        assertEquals("Check the network adapter and try again.", npcap.hint());
 
         UserMessage unknown = UserMessages.fromException(Operation.CAPTURE,
                 new CaptureFailedException(7, new RuntimeException("x")));
