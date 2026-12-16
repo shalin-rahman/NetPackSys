@@ -112,3 +112,5 @@ the docs listed under Scope, the T04g Handoff.
 - Follow-up: per-row `model` column in the eval run CSVs (T12b/T08d) if a T12 re-run switches model mid-run.
 - 2026-12-15: committed (737f740, docs in b7d79b4). Flip to DONE once the user's key setup in T12's checklist works in the
   smoke run (switch lines seen on stderr, no "No API key" error).
+- 2026-12-16: checked key setup (names only): `GROQ_API_KEY_2..4` still unset at User/Machine scope; local `llm.properties` list is ready. No code changed; stays IN_PROGRESS.
+- 2026-12-16: Groq docs say rate limits are per **organization**, not per key (console.groq.com/docs/rate-limits), so extra keys from one org add no quota; the "4+ keys" plan needs checking against the console's Limits page. RUNBOOK §6 now has Groq key setup steps.

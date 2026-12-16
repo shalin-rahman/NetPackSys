@@ -337,9 +337,8 @@ otherwise.
 ### UI work status
 The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics views, demo
 scenarios, animated visuals, evidence replay, LLM settings, capture-failure reporting) is tracked in
-specs `T13`–`T13i` and `T16`. All of it is implemented. T13d, T13f, T13g, T13i and T16 are
-`IN_PROGRESS` only until their manual checks in a running app are done. The LLM query-accuracy and
-grounded-answer evaluation work is tracked in `T08`–`T12`. See
+specs `T13`–`T13i` and `T16`. All of it is implemented and checked in the running app. The LLM query-accuracy and grounded-answer
+evaluation work is tracked in `T08`-`T12`. See
 [specs/README.md](specs/README.md) for the full, current task index and status, and
 [ui-fx/README.md](ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
 summary and known limitations.

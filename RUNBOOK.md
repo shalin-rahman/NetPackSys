@@ -127,6 +127,81 @@ PowerShell (e.g. `setx`, or the System Properties dialog) does not automatically
 already-running Git Bash session. Either start a fresh shell, or pull it in explicitly for just that
 command, e.g. in PowerShell: `$env:NPS_LLM_API_KEY=[Environment]::GetEnvironmentVariable('NPS_LLM_API_KEY','User')`.
 
+### Groq key setup (step by step)
+
+1. Sign in at <https://console.groq.com>, open **API Keys** (<https://console.groq.com/keys>) and create a key.
+   Copy it then; the console doesn't show it again.
+2. Save it as a **User-scope** environment variable. Either use Windows' "Edit environment variables for your
+   account" dialog, or run this in your own PowerShell window and paste the key at the prompt, which keeps it out
+   of the command history:
+   ```powershell
+   [Environment]::SetEnvironmentVariable('GROQ_API_KEY', (Read-Host 'Paste key'), 'User')
+   ```
+3. Create the config, if you haven't: `Copy-Item llm.properties.example llm.properties` at the repo root, then set:
+   ```properties
+   provider=GROQ
+   model=openai/gpt-oss-120b
+   api_key_env=GROQ_API_KEY
+   ```
+4. Close and reopen VS Code (or your terminal) so it sees the new variable.
+5. Check the names that are set, without printing any key:
+   ```powershell
+   [Environment]::GetEnvironmentVariables('User').Keys | Where-Object { $_ -match 'API_KEY|NPS_LLM' }
+   ```
+   An `NPS_LLM_MODEL`, `NPS_LLM_PROVIDER` or similar in that list overrides `llm.properties`.
+6. Test it: run the viewer, open Tools → "LLM Settings…" and run the connection test. It makes one real call.
+
+**More than one key.** Add each under its own name (`GROQ_API_KEY_2`, `GROQ_API_KEY_3`, ...) and list them:
+`api_key_env=GROQ_API_KEY,GROQ_API_KEY_2,GROQ_API_KEY_3`. If `NPS_LLM_API_KEY` is set, it is tried first.
+
+**Extra keys don't always add quota.** Groq applies rate limits
+[at the organization level](https://console.groq.com/docs/rate-limits), so keys from one organization share one
+limit, and switching between them gains nothing once it is used up. Your own limits are at
+<https://console.groq.com/settings/limits>. If they are too low for a run, move to a higher Groq plan, split the
+run across days, or add a `fallback.N.*` profile for another provider (that makes a mixed-model run; see
+`eval/grounded-answer/README.md`).
+
+**Smoke run before a long evaluation** (real calls, uses quota; the arguments are those used for T12: repo root,
+repetitions, case limit):
+
+```bash
+bash tools/mvn.sh -q compile exec:java -Dexec.mainClass=core.eval.GroundedAnswerEvaluator -Dexec.args=". 1 4"
+```
+
+| What you see | What it means |
+|---|---|
+| "No API key" error | None of the listed variables is visible to this process. Redo steps 4 and 5. |
+| `LLM: ... failed with HTTP 429; switching to ...` | That key is limited, and the next one is in use. |
+| `HTTP 401` or `403` | The key is wrong or revoked. Create a new one. |
+| Every entry fails with 429 | The quota is used up (see "Extra keys don't always add quota"). Wait for the reset or add a fallback. |
+
+### Free models
+
+Reported as of 2026-12-16, mostly by third-party sites. Limits and model names change often, so confirm them in
+your own account before relying on them.
+
+| Provider | Free models | Key env var | Reported free limit | Catch |
+|---|---|---|---|---|
+| Ollama (runs on your PC) | `gpt-oss:20b`, `llama3.1`, `qwen3` | none | no quota | Speed depends on your hardware. |
+| [Groq](https://console.groq.com/settings/limits) | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | `GROQ_API_KEY` | 100 to 1,000 requests/day (sources disagree) | Shared across your organization. |
+| Gemini ([AI Studio](https://aistudio.google.com)) | Flash and Flash-Lite models | `GEMINI_API_KEY` | varies by model | Free-tier prompts may be used to improve Google's products. |
+| [OpenRouter](https://openrouter.ai/models) | model names ending in `:free` | `OPENROUTER_API_KEY` | 50 requests/day | The list of free models changes. |
+
+Cerebras and SambaNova also serve `gpt-oss-120b`. Cerebras may be a time-limited trial that needs a card, and
+SambaNova's free tier is reported as only 20 requests/day. Packet data goes to whichever provider answers; Ollama
+is the only option here that keeps it on your machine.
+
+**Groq with a local Ollama backup** (install [Ollama](https://ollama.com), then run `ollama pull gpt-oss:20b`, a
+download of several GB). Add to `llm.properties`:
+
+```properties
+fallback.1.provider=OPENAI_COMPATIBLE
+fallback.1.url=http://localhost:11434/v1/chat/completions
+fallback.1.model=gpt-oss:20b
+```
+
+For evaluation results (T08/T12), use one model and no fallback, so the rows stay comparable.
+
 ## 7. LLM-layer spec-driven development workflow
 
 The Query Accuracy / Grounded Answer work (`core.llm.*`, `core.eval.*`) is built one task at a time

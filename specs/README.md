@@ -225,8 +225,7 @@ because the root pom's `src` source folder contained `src/ui-fx`. Done the same 
 
 **Next up (2026-12-16).** T12 (critical path) waits on the user's extra Groq keys (T12 Handoff "next-session
 checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
-T13d, T13g, T13j (four UI defects, fixed) and T19 are DONE. Manual checks on 2026-12-16 closed T13f, T13i and T15. T06e is DONE (drill-down fixed). Still open:
-T16 and T17 are DONE (live checks passed 2026-12-16; T16's found and fixed a swallowed read error).
+All UI tasks are DONE, and no manual checks are left open (T16 and T17 passed their live checks on 2026-12-16).
 Also: `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)

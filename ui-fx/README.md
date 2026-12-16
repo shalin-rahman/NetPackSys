@@ -169,12 +169,10 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 -   The old T13c delay-strip code in `PacketLogViewer` (`updateDelayStrip`/`growSegment`) was removed; the journey lane
     keeps its "Total X ms · bottleneck: Y" line.
 
-## Known limitations (as of 2026-12-13)
+## Known limitations (as of 2026-12-16)
 -   `run_admin.ps1` hardcodes another user's JDK path and an older Maven version; not fixed here (recorded as a
     follow-up in the T13b spec, out of scope for this task).
 -   A running capture can't be cancelled (a core limitation — `PacketAnalyzerApp.run()` has no cancellation hook).
--   The manual (`mvn javafx:run`) checks in T13b's, T13's and T13c's "Done when" need a display and are not run by
-    Claude Code sessions; see each spec's Handoff for what still needs a human pass.
 
 ## Roadmap (specs in `/specs`, run in this order)
 | Spec | Adds |

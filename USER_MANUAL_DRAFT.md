@@ -8,10 +8,6 @@
 > disagree with sections already in `docs/USER_MANUAL.md`** — treat it as material to merge, not a
 > drop-in replacement. Once the `docs/**` restriction is lifted (or a session without it is used), diff
 > this against `docs/USER_MANUAL.md` and fold in what's missing/changed, then delete this file.
->
-> Several sections below cover features still `IN_PROGRESS` per `specs/README.md`'s Task index (T13d,
-> T13f, T13g, T13i, T16) — each is marked so below; re-check against that index before merging, since
-> their behavior may still change before they're marked `DONE`.
 
 ## Introduction
 
@@ -128,7 +124,7 @@ where the answer stopped, and grey after that; hover a chip for its detail (for 
 panel at that part (generated query, validation notes, result rows). If the LLM's output can't be
 validated or the query is rejected, you see a plain-language reason, never a raw exception or JSON.
 
-## Demo Scenarios *(File menu; T13d is IN_PROGRESS — re-check before merging)*
+## Demo Scenarios *(File menu)*
 
 **File → Load demo scenario ▸** offers four seeded, always-identical scenarios (`baseline`, `portScan22`,
 `dnsBurst`, `slowTls`) from the core's `ScenarioDatasets` — no capture needed. They populate the table and
@@ -139,7 +135,7 @@ total delay, not a per-component breakdown: Packet Details shows "No delay data 
 total, and the Delay Analysis tab says the breakdown isn't available for synthetic data. Loading a real
 log afterwards clears the demo state.
 
-## Evidence Replay *(T13g is IN_PROGRESS — re-check before merging)*
+## Evidence Replay
 
 Replay shows a burst of packets unfolding over time, for example one scanner fanning out to many ports.
 It opens in its own window, which you can keep open next to the main one:
@@ -166,8 +162,7 @@ warns you which `NPS_LLM_*` environment variables are currently overriding the f
 precedence. The dialog and the Ask tab read the same file: the one named by `NPS_LLM_CONFIG`, else
 `llm.properties` in the working folder, else the repository root's `llm.properties` (so `mvn javafx:run`
 from `ui-fx` uses the root file). Saved changes apply to the next question without restarting the
-viewer; a question already being answered finishes with the old settings. *(T13i is IN_PROGRESS until
-this is checked in a running app.)* An API key is never shown or written back into the file by this
+viewer; a question already being answered finishes with the old settings. An API key is never shown or written back into the file by this
 dialog; only the name of the environment variable holding it is saved.
 
 **Several API keys and backup models.** A free API key has a daily request limit. To keep working after that limit
