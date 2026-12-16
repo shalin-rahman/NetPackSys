@@ -1,5 +1,7 @@
 package core;
 
+import core.capture.AdapterRanking;
+import core.capture.AdapterRanking.AdapterInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -58,9 +60,14 @@ class PacketAnalyzerSelectionTest {
 
     @Test
     void wanMiniportIsExcludedByDescription() {
-        assertFalse(PacketAnalyzer.isCaptureAdapter("\\Device\\NPF_{x}", "WAN Miniport (IP)"));
-        assertFalse(PacketAnalyzer.isCaptureAdapter("\\Device\\NPF_Loopback", null));
-        assertTrue(PacketAnalyzer.isCaptureAdapter("\\Device\\NPF_{y}", "Intel(R) Ethernet"));
-        assertTrue(PacketAnalyzer.isCaptureAdapter("\\Device\\NPF_{z}", null));
+        assertFalse(AdapterRanking.isCaptureAdapter(adapter("\\Device\\NPF_{x}", "WAN Miniport (IP)")));
+        assertFalse(AdapterRanking.isCaptureAdapter(adapter("\\Device\\NPF_Loopback", null)));
+        assertTrue(AdapterRanking.isCaptureAdapter(adapter("\\Device\\NPF_{y}", "Intel(R) Ethernet")));
+        assertTrue(AdapterRanking.isCaptureAdapter(adapter("\\Device\\NPF_{z}", null)));
+    }
+
+    /** Not flagged loopback by pcap4j, so only the name/description filter (T20) decides. */
+    private static AdapterInfo adapter(String name, String description) {
+        return new AdapterInfo(name, description, false, true, true, List.of());
     }
 }

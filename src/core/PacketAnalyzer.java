@@ -1,5 +1,7 @@
 package core;
 
+import core.capture.AdapterRanking;
+import core.capture.AdapterRanking.AdapterInfo;
 import core.ui.ConsoleUI;
 import core.ui.UserSelection;
 import org.pcap4j.core.PcapNativeException;
@@ -28,7 +30,7 @@ public class PacketAnalyzer {
         try {
             allDevs = Pcaps.findAllDevs();
             activeDevs = allDevs.stream()
-                    .filter(dev -> isCaptureAdapter(dev.getName(), dev.getDescription()))
+                    .filter(dev -> AdapterRanking.isCaptureAdapter(AdapterInfo.of(dev)))
                     .collect(Collectors.toList());
         } catch (PcapNativeException | UnsatisfiedLinkError e) {
             // No Npcap/libpcap: still ask for duration and protocols, in simulation mode.
@@ -37,8 +39,9 @@ public class PacketAnalyzer {
             activeDevs = Collections.emptyList();
         }
 
+        OptionalInt suggested = AdapterRanking.suggested(allDevs.stream().map(AdapterInfo::of).toList());
         try {
-            String suggestedIndex = activeDevs.isEmpty() ? "1" : String.valueOf(allDevs.indexOf(activeDevs.get(0)) + 1);
+            String suggestedIndex = String.valueOf(suggested.orElse(0) + 1);
             try (ConsoleUI ui = new ConsoleUI(System.in, System.out, System.err)) {
                 UserSelection selection = ui.collect(allDevs, activeDevs, suggestedIndex);
                 initialSelection = Optional.ofNullable(selection.interfaceSelection()).orElse("sim");
@@ -70,6 +73,11 @@ public class PacketAnalyzer {
                 liveInterfaceIndices.add(i + 1);
             }
         }
+        // The suggested (connected) adapter is the fallback when the choice is unavailable.
+        suggested.ifPresent(i -> {
+            liveInterfaceIndices.remove(Integer.valueOf(i + 1));
+            liveInterfaceIndices.add(0, i + 1);
+        });
 
         final List<PcapNetworkInterface> devs = allDevs;
         List<Integer> tryOrder = interfaceOrder(initialSelection, liveInterfaceIndices,
@@ -137,17 +145,6 @@ public class PacketAnalyzer {
         } else {
             System.out.printf("\n--- FINAL STATUS ---\nSuccessfully captured packets on %s.\n", finalUsedNetwork);
         }
-    }
-
-    /** False for WAN Miniport and loopback adapters; Npcap puts that text in the description, not the name. */
-    static boolean isCaptureAdapter(String name, String description) {
-        for (String text : new String[]{name, description}) {
-            String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
-            if (lower.contains("wan miniport") || lower.contains("loopback")) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

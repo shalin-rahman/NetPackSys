@@ -1,5 +1,7 @@
 package core.ui;
 
+import core.capture.AdapterRanking;
+import core.capture.AdapterRanking.AdapterInfo;
 import org.pcap4j.core.PcapNetworkInterface;
 
 import java.io.InputStream;
@@ -11,6 +13,8 @@ public final class ConsoleUI implements AutoCloseable {
     static final String DEFAULT_INTERFACE = "sim";
     static final int DEFAULT_DURATION_SEC = 10;
     static final String DEFAULT_PROTOCOLS = "ALL";
+    private static final String ANSI_GREEN = "\u001B[32m";
+    private static final String ANSI_RESET = "\u001B[0m";
 
     private final Scanner scanner;
     private final PrintStream out;
@@ -34,7 +38,15 @@ public final class ConsoleUI implements AutoCloseable {
                 PcapNetworkInterface dev = allDevs.get(i);
                 String desc = dev.getDescription() != null ? dev.getDescription() : "No description";
                 String marker = activeDevs.contains(dev) ? "" : " -";
-                out.printf("  [%d]%s %s (%s)%n", i + 1, marker, dev.getName(), desc);
+                String line = String.format("  [%d]%s %s (%s)", i + 1, marker, dev.getName(), desc);
+                if (AdapterRanking.isConnected(AdapterInfo.of(dev))) {
+                    line += " (connected)";
+                    // Colour only on a real terminal: no escape codes in redirected output or tests.
+                    if (System.console() != null) {
+                        line = ANSI_GREEN + line + ANSI_RESET;
+                    }
+                }
+                out.println(line);
             }
 
             out.printf("%n-> Enter the number of the interface to capture on (Suggestion: %s), or 'sim' for simulation: ", suggestedIndex);

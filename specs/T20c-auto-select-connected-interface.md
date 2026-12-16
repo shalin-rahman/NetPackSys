@@ -1,5 +1,5 @@
 # T20c — Highlight and auto-select the connected capture interface
-Status: TODO | Depends: T20 | RQ: – | Size: S
+Status: IN_PROGRESS | Depends: T20 | RQ: – | Size: S
 
 ## Goal
 The capture dialog should open with the adapter that is actually connected already selected and shown in green, so
@@ -42,7 +42,7 @@ named WAN Miniport/loopback", which on Windows is often a disconnected Wi-Fi/Blu
 7. `PacketAnalyzerSelectionTest` still green after the move.
 
 ## Done when
-- [ ] Tests 1–7 green; root `mvn test` green; `install -DskipTests`; ui-fx `mvn verify` keeps the 90% gate.
+- [x] Tests 1–7 green; root `mvn test` green; `install -DskipTests`; ui-fx `mvn verify` keeps the 90% gate.
 - [ ] Manual (Npcap + Admin), `javafx:run` → New Capture: the connected adapter is pre-selected and green with
       " — connected"; with all adapters disconnected, "Simulation Mode" is pre-selected.
 - [ ] Manual CLI: the suggestion number is the connected adapter.
@@ -53,3 +53,15 @@ named WAN Miniport/loopback", which on Windows is often a disconnected Wi-Fi/Blu
 - pcap4j 1.8.2 `PcapNetworkInterface`: `isLoopBack()`, `isUp()`, `isRunning()`, `getAddresses()` → `PcapAddress.getAddress()`.
 
 ## Handoff
+
+### 2026-12-16 — built; manual checks pending
+- New `core/capture/AdapterRanking` (nested `AdapterInfo` record, `of(PcapNetworkInterface)` the only pcap4j line).
+  `PacketAnalyzer.isCaptureAdapter` moved there; now also excludes pcap4j `isLoopBack()` adapters.
+- `AdapterRankingTest` 7/7 (spec 1–6 + down/0.0.0.0 case); `PacketAnalyzerSelectionTest` 8/8 after the move.
+  Root `mvn test` 286 green; `install -DskipTests`; ui-fx `verify` 180 green, 90% gate met.
+- CLI: suggestion = `suggested`; the suggested adapter also goes first in the fallback order. Connected rows get
+  ` (connected)`, green ANSI only when `System.console() != null`.
+- UI: dialog pre-selects `suggested` (else "Simulation Mode"); connected cells get `iface-connected` (bold,
+  `-nps-connected: #1B7F3B` in `.root`) + " — connected"; popup selected/hover rows keep default text colour.
+- Left for the user (needs Npcap + Admin): `javafx:run` → New Capture checks, and the CLI suggestion check.
+  Flip to DONE after both pass.

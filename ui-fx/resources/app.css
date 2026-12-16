@@ -7,6 +7,8 @@
     -fx-font-family: "Segoe UI", sans-serif;
     -fx-base: #f4f5f7;
     -fx-accent: #0B7285;
+    /* T20c: connected capture adapter; #1B7F3B is 5.1:1 on white, 4.6:1 on the -fx-base grey. */
+    -nps-connected: #1B7F3B;
 }
 
 .menu-bar, .tool-bar {
@@ -196,4 +198,15 @@
     -fx-font-size: 10px;
     -fx-text-fill: #0B7285;
     -fx-font-weight: bold;
+}
+
+/* T20c: the connected adapter in the New Capture dialog. Text " — connected" carries the same signal, so
+   colour is not the only cue; selected/hovered rows keep the default contrast-safe text colour. */
+.iface-connected {
+    -fx-text-fill: -nps-connected;
+    -fx-font-weight: bold;
+}
+.combo-box-popup .list-cell.iface-connected:selected,
+.combo-box-popup .list-cell.iface-connected:hover {
+    -fx-text-fill: -fx-selection-bar-text;
 }

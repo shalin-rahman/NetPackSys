@@ -1,5 +1,7 @@
 import core.Config;
 import core.PacketAnalyzerApp;
+import core.capture.AdapterRanking;
+import core.capture.AdapterRanking.AdapterInfo;
 import core.evidence.PacketEvidence;
 import core.evidence.SqliteEvidenceStore;
 import core.llm.LlmClient;
@@ -90,6 +92,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.logging.FileHandler;
 import java.util.logging.Level;
@@ -1313,17 +1316,25 @@ public class PacketLogViewer extends Application {
         ComboBox<Object> networkInterfaceComboBox = new ComboBox<>();
         networkInterfaceComboBox.getItems().add("Simulation Mode");
         networkInterfaceComboBox.getItems().addAll(availableDevices);
-        networkInterfaceComboBox.getSelectionModel().selectFirst();
+        OptionalInt suggestedDevice = AdapterRanking.suggested(availableDevices.stream().map(AdapterInfo::of).toList());
+        // Item 0 is "Simulation Mode", so device i sits at i + 1.
+        networkInterfaceComboBox.getSelectionModel().select(suggestedDevice.orElse(-1) + 1);
         networkInterfaceComboBox.setCellFactory(param -> new ListCell<>() {
             @Override
             protected void updateItem(Object item, boolean empty) {
                 super.updateItem(item, empty);
+                getStyleClass().remove("iface-connected");
                 if (empty || item == null) {
                     setText(null);
                 } else if (item instanceof PcapNetworkInterface networkInterface) {
                     String description = networkInterface.getDescription() != null
                             ? networkInterface.getDescription() : networkInterface.getName();
-                    setText(description + " [" + networkInterface.getName() + "]");
+                    String text = description + " [" + networkInterface.getName() + "]";
+                    if (AdapterRanking.isConnected(AdapterInfo.of(networkInterface))) {
+                        getStyleClass().add("iface-connected");
+                        text += " — connected";
+                    }
+                    setText(text);
                 } else {
                     setText(item.toString());
                 }
