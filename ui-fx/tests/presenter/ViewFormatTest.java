@@ -64,6 +64,25 @@ class ViewFormatTest {
     }
 
     @Test
+    void matches_transportNameFromRawBlock() {
+        PacketRecord plain = withRaw("UNKNOWN", "FRAME\tFrameNo=1\nTRANSPORT\tSrcPort=50000\tDstPort=22\tProto=TCP\n----\n");
+        PacketRecord http = withRaw("HTTP", "FRAME\tFrameNo=1\nTRANSPORT\tProto=TCP\n");
+        PacketRecord udp = withRaw("DNS", "FRAME\tFrameNo=1\nTRANSPORT\tSrcPort=1\tProto=UDP\tPayloadLen=4\n");
+        PacketRecord icmp = withRaw("ICMP", "FRAME\tFrameNo=1\nNETWORK\tProto=1\tProtoName=ICMP\n");
+
+        assertTrue(ViewFormat.matches(plain, "TCP"));
+        assertTrue(ViewFormat.matches(http, "tcp http"));
+        assertTrue(ViewFormat.matches(udp, "udp"));
+        assertFalse(ViewFormat.matches(udp, "tcp"));
+        assertFalse(ViewFormat.matches(icmp, "tcp"));
+        assertFalse(ViewFormat.matches(withRaw("UNKNOWN", null), "tcp"));
+    }
+
+    private static PacketRecord withRaw(String protocol, String raw) {
+        return new PacketRecord(1, "t", "1.1.1.1", "2.2.2.2", null, null, protocol, "60", "", "1 ms", raw);
+    }
+
+    @Test
     void protocolStyleClass_mapsKnownAndUnknown() {
         assertEquals("proto-tcp", ViewFormat.protocolStyleClass("TCP"));
         assertEquals("proto-tls", ViewFormat.protocolStyleClass("tls"));

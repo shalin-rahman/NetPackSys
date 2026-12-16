@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 public final class ViewFormat {
 
     private static final Pattern LEADING_NUMBER = Pattern.compile("^\\s*(-?\\d+(?:\\.\\d+)?)");
+    private static final Pattern TRANSPORT_PROTO = Pattern.compile("(?m)^\\s*TRANSPORT\\t(?:.*\\t)?Proto=(TCP|UDP)\\b");
 
     private ViewFormat() {
     }
@@ -51,13 +52,22 @@ public final class ViewFormat {
         }
         String haystack = (r.frameNo() + " " + safe(r.srcIp()) + " " + safe(r.dstIp())
                 + " " + safePort(r.srcPort()) + " " + safePort(r.dstPort())
-                + " " + safe(r.protocol()) + " " + safe(r.info())).toLowerCase(Locale.ROOT);
+                + " " + safe(r.protocol()) + " " + transport(r) + " " + safe(r.info())).toLowerCase(Locale.ROOT);
         for (String term : query.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
             if (!haystack.contains(term)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * TCP/UDP from the row's TRANSPORT line ("" if none). The Protocol column holds the application protocol, so
+     * without this a Statistics drill-down on TCP or UDP would match no packet.
+     */
+    private static String transport(PacketRecord r) {
+        Matcher m = TRANSPORT_PROTO.matcher(safe(r.rawContent()));
+        return m.find() ? m.group(1) : "";
     }
 
     private static String safe(String s) {

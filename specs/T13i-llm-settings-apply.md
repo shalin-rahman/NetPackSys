@@ -1,5 +1,5 @@
 # T13i — LLM settings: one config-file location, and saved settings take effect
-Status: IN_PROGRESS | Depends: T13e | RQ: – | Size: S
+Status: DONE | Depends: T13e | RQ: – | Size: S
 
 ## Goal
 The LLM settings dialog edits the same `llm.properties` that `LlmConfig.load()` reads, and a saved change is
@@ -83,3 +83,6 @@ The Contract assumes the first.
     new model with no restart). Status stays IN_PROGRESS until it is run.
 - 2026-12-15 (T19): the viewer moved to top-level `ui-fx/`, so the repo-root fallback is now `workingDir/../llm.properties`
   (was `../../`). The manual check runs `mvn javafx:run` from `ui-fx/`.
+- 2026-12-16 (manual check, screen automation): a default launch shows the repo-root `llm.properties` values (dialog
+  cancelled). On a scratch config via `NPS_LLM_CONFIG` with a local stub, saving a new model made the next Ask use it with
+  no restart. DONE.

@@ -16,7 +16,7 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
 -   **Structured Table View**:
     -   Packet summaries (Frame No, Time, Source/Dest IP, Src/Dst Port, Protocol, Length, Info, Delay) in a sortable table with
         correct *numeric* sort on No./Src Port/Dst Port/Length/Nodal Delay (not lexicographic), right-aligned.
-    -   A filter field (Ctrl+F, Esc to clear) narrows rows by IP, port, protocol or text (all terms must match, case-insensitive).
+    -   A filter field (Ctrl+F, Esc to clear) narrows rows by IP, port, protocol (application or TCP/UDP) or text (all terms must match, case-insensitive).
     -   Rows are tinted by protocol; a clicked/cited row flashes briefly (see Motion below).
     -   Absolute or relative (`+12.345678 s` from the first packet) time display, from the View menu.
 -   **Detailed Analysis**:

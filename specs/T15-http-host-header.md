@@ -1,5 +1,5 @@
 # T15 — HTTP `Host` header capture
-Status: IN_PROGRESS | Depends: T00 | RQ: 1,2 | Size: S
+Status: DONE | Depends: T00 | RQ: 1,2 | Size: S
 
 ## Goal
 Capture the `Host` header from plain-HTTP requests so a visited site can be identified for HTTP
@@ -76,3 +76,5 @@ A separate code review flagged the same gap on 2026-12-14 (Medium), and it was c
   `FirstLine`/`SNI`/`Query`/`Info` for the Info column. HTTP rows keep `FirstLine` as Info, as before.
 - Left: the manual `javafx:run` check (user). Follow-up, not required: mention `app.Host` next to `SNI`/`Query` in
   `QueryPrompt`'s visited-domain guidance (T07b). Status IN_PROGRESS until the manual check is done.
+- 2026-12-16 (manual check, screen automation): packets built by the real parser pipeline, opened in the viewer; the HTTP
+  row's details show `Host=example.com`. DONE.

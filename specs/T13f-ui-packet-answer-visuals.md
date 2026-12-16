@@ -1,5 +1,5 @@
 # T13f — UI animated visuals: packet journey, encapsulation, answer pipeline (ui-fx)
-Status: IN_PROGRESS | Depends: T13c | RQ: – (enables RQ3 usability) | Size: M
+Status: DONE | Depends: T13c | RQ: – (enables RQ3 usability) | Size: M
 
 ## Goal
 Help users see three things that are hard to read from text: where a packet's delay goes, how its layers wrap each other,
@@ -99,3 +99,5 @@ pane only), `ui-fx/resources/app.css`, `specs/_context/log-format.md`.
     warning color, so with Animations off the information is still shown. The old `updateDelayStrip`/`growSegment` were removed.
   - **Not yet confirmed (needs a display):** the manual Done-when item. Status stays IN_PROGRESS until it's run.
 - 2026-12-16 (partial manual check): journey + encapsulation show for the selected packet; 49 quick Down presses ended on row 50 with no visible backlog. Not checked: the strip on a rejected question, and Animations off on packet selection. Stays IN_PROGRESS.
+- 2026-12-16 (manual check done, screen automation, stub model): a rejected question stops the strip at Validated; with
+  Animations off, selection shows the final state at once. With the earlier partial check, the manual item is complete. DONE.

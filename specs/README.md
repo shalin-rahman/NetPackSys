@@ -99,17 +99,17 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13c | UI analysis views: Statistics tab, ports, layer tree, delay breakdown | T06,T13 | – | M | DONE |
 | T13d | UI "Load demo scenario" | T03,T13c | – | S | DONE |
 | T13e | UI LLM settings dialog (selection-based config) | T04e | – | M | DONE |
-| T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | IN_PROGRESS |
+| T13f | UI animated visuals: packet journey, encapsulation, answer pipeline | T13c | – | M | DONE |
 | T13g | UI evidence replay (alert / demo scenario animation) | T13d,T13f | – | M | DONE |
 | T13h | UI branding: logo-based startup splash + theme accent + app icon | T13b | – | S | DONE |
 | T14 | Security detection: port-scan & suspicious-traffic alerts | T01,T03 | 1,2 | M | DONE |
-| T15 | HTTP `Host` header capture | T00 | 1,2 | S | IN_PROGRESS |
+| T15 | HTTP `Host` header capture | T00 | 1,2 | S | DONE |
 | T02b | Importer parity with `TableLogProcessor` (EOF block, older-layout delay) | T02 | 1,2 | S | DONE |
 | T16 | Propagate capture failures (core → CLI/UI) | T13b | – | M | IN_PROGRESS |
 | T17 | Parser robustness: non-TCP/UDP, TCP data offset, VLAN IPv4 | T00 | 1,2 | M | IN_PROGRESS |
 | T06d | VIEWER role: keep `info`/`app.*` out of query results | T06 | 1 | S | DONE |
-| T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | IN_PROGRESS |
-| T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | IN_PROGRESS |
+| T06e | Protocol breakdown: `UNKNOWN` → TCP/UDP fallback | T06 | 1 | S | DONE |
+| T13i | LLM settings: one config-file location, apply without restart | T13e | – | S | DONE |
 | T13j | UI defect fixes from the 2026-12-16 manual pass | T13c,T13e,T13g | – | M | DONE |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
@@ -225,8 +225,8 @@ because the root pom's `src` source folder contained `src/ui-fx`. Done the same 
 
 **Next up (2026-12-16).** T12 (critical path) waits on the user's extra Groq keys (T12 Handoff "next-session
 checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
-T13d, T13g, T13j (four UI defects, fixed) and T19 are DONE. Still open manual checks: T06e, T13i, T15, T13f (rejected
-question strip; Animations off on selection), T16 and T17 (need Npcap).
+T13d, T13g, T13j (four UI defects, fixed) and T19 are DONE. Manual checks on 2026-12-16 closed T13f, T13i and T15. T06e is DONE (drill-down fixed). Still open:
+T16 and T17 (need Npcap).
 Also: `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
 
 ## Package layout (LLM layer in core, testable without JavaFX; UI pieces in ui-fx)

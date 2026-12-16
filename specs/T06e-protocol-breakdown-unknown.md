@@ -1,5 +1,5 @@
 # T06e — Protocol breakdown: fall back to TCP/UDP when `AppProto` is `UNKNOWN`
-Status: IN_PROGRESS | Depends: T06 | RQ: 1 | Size: S
+Status: DONE | Depends: T06 | RQ: 1 | Size: S
 
 ## Goal
 `PROTOCOL_BREAKDOWN` reports plain TCP/UDP traffic as `TCP`/`UDP` instead of `UNKNOWN`.
@@ -48,3 +48,11 @@ for them, so the UI half of the feature is in place but never triggered.
 - `QueryCompilerTest` +3 (13/13); test 1 failed first with `UNKNOWN=4`. Root 241/241; ui-fx `verify` 170/170, coverage gate met.
 - Documented limitation: an NL filter `app_proto='TCP'` still matches only real app protocols; validator unchanged.
 - Next: on a real capture, check Statistics → Protocol breakdown shows TCP/UDP and clicking TCP drills down, then flip to DONE.
+- 2026-12-16 (manual check, screen automation, synthetic 33-packet log): breakdown shows TCP 20 / UDP 8 / HTTP 5, correct.
+  **Drill-down fails:** double-clicking TCP filters Packets on "TCP" and shows 0 packets. `ViewFormat.matches` searches
+  `protocol` (AppProto, here `UNKNOWN`/`HTTP`) and never the transport. UDP takes the same path. Needs a ui-fx fix
+  (outside this spec's Scope), then recheck. Status stays IN_PROGRESS.
+- 2026-12-16 (drill-down fixed): `ViewFormat.matches` now also matches TCP/UDP from the row's TRANSPORT line (outside this
+  spec's Scope, user-approved). `ViewFormatTest` +1, ui-fx `verify` green. Screen automation: TCP and UDP double-clicks
+  list the packets (25 and 8). TCP lists all TCP packets, so it includes the 5 HTTP ones counted separately in the
+  breakdown (TCP 20). Deviation: checked on a synthetic log built by the real parsers, not a live capture. DONE.
