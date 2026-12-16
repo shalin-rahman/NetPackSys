@@ -117,8 +117,8 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12,T22 | 1–5 | M | TODO |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
 | T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
-| T20c | Highlight + auto-select the connected capture interface (UI + CLI) | T20 | – | S | IN_PROGRESS |
-| T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | IN_PROGRESS |
+| T20c | Highlight + auto-select the connected capture interface (UI + CLI) | T20 | – | S | DONE |
+| T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | DONE |
 | T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | TODO |
 | T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | TODO |
 | T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | TODO |

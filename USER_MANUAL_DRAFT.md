@@ -55,6 +55,10 @@ is recorded. If the capture can't start at all, you get an error that explains w
 **File → Recent** lists the last 5 opened files. **File → View Log File** opens the raw log in your
 system's default text viewer.
 
+While a log, a demo scenario, a capture or a Statistics view is loading, **Open Log…**, **Reload**,
+**Recent** and **Load demo scenario** are greyed out until it finishes, so one load can't replace another
+halfway. The status bar shows what is running.
+
 ## Packets Table
 
 The main **Packets** tab shows a sortable table: Frame No, Time, Source/Destination IP, Source/

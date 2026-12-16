@@ -88,9 +88,9 @@ cd ui-fx
 .\run_admin.ps1       # self-elevates (UAC prompt), then runs mvn clean javafx:run
 ```
 
-**Known gotcha**: `run_admin.ps1` currently hardcodes another developer's `JAVA_HOME` and an older local
-Maven path. If it can't find Java/Maven on your machine, either edit those two lines to your own install
-paths, or just run `mvn clean javafx:run` yourself from an already-elevated PowerShell/terminal instead.
+`run_admin.ps1` uses whatever `java` and `mvn` are on your PATH (it re-reads the Machine + User PATH, since an
+elevated shell can start with a stale one). If either is missing it prints one line naming it and exits with
+code 1. It holds no user-specific paths (T20b).
 
 ## 6. LLM layer configuration
 
@@ -269,7 +269,7 @@ open the whole file in an editor or load it wholesale.
 | `ui-fx` build fails with the core artifact "not found" | Run `mvn -q install -DskipTests` at the repo root first (§3). |
 | `mvn`/`java` not found in a new shell | PATH wasn't picked up this session — see §2's PowerShell prefix or `tools/mvn.sh`. |
 | A `User`-scope env var (e.g. `NPS_LLM_API_KEY`) is empty in Bash/Git Bash | It was set after that shell started, or in a different shell type — see §6's gotcha. |
-| `run_admin.ps1` can't find Java/Maven | It hardcodes another developer's paths — edit them or run `mvn clean javafx:run` from an elevated shell yourself (§5). |
+| `run_admin.ps1` says "Cannot start: java/mvn not found on PATH" | Install a JDK 21+ and Maven and add both to your User or Machine PATH, then run it again (§2, §5). |
 | SLF4J/SQLite warnings, or JaCoCo errors on JDK classes in `ui-fx` | Expected noise, not a failure (§3) — check `Tests run:`/`BUILD SUCCESS`. |
 | LLM Settings saved, but Ask still uses the old model | Check for an `NPS_LLM_*` env var overriding the file (the dialog lists them); env vars win over `llm.properties`. |
 | "Capture stopped early" after a live capture | The adapter or driver failed mid-run; the packets captured before that are loaded, but the log is incomplete. Check that the adapter is connected and enabled, then re-run the capture. |

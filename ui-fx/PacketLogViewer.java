@@ -1330,6 +1330,8 @@ public class PacketLogViewer extends Application {
         Dialog<CaptureRequest> captureDialog = new Dialog<>();
         captureDialog.setTitle("New Packet Capture");
         captureDialog.setHeaderText("Packet Capture Configuration");
+        // A Dialog has its own scene: without this the connected adapter's green (.iface-connected) never applies.
+        captureDialog.getDialogPane().getStylesheets().add(getClass().getResource("/app.css").toExternalForm());
 
         ButtonType startButtonType = new ButtonType("Start", ButtonBar.ButtonData.OK_DONE);
         captureDialog.getDialogPane().getButtonTypes().addAll(startButtonType, ButtonType.CANCEL);

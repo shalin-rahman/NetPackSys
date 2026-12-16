@@ -1,5 +1,5 @@
 # T20c — Highlight and auto-select the connected capture interface
-Status: IN_PROGRESS | Depends: T20 | RQ: – | Size: S
+Status: DONE | Depends: T20 | RQ: – | Size: S
 
 ## Goal
 The capture dialog should open with the adapter that is actually connected already selected and shown in green, so
@@ -43,9 +43,9 @@ named WAN Miniport/loopback", which on Windows is often a disconnected Wi-Fi/Blu
 
 ## Done when
 - [x] Tests 1–7 green; root `mvn test` green; `install -DskipTests`; ui-fx `mvn verify` keeps the 90% gate.
-- [ ] Manual (Npcap + Admin), `javafx:run` → New Capture: the connected adapter is pre-selected and green with
+- [x] Manual (Npcap + Admin), `javafx:run` → New Capture: the connected adapter is pre-selected and green with
       " — connected"; with all adapters disconnected, "Simulation Mode" is pre-selected.
-- [ ] Manual CLI: the suggestion number is the connected adapter.
+- [x] Manual CLI: the suggestion number is the connected adapter.
 
 ## Context
 - `src/core/PacketAnalyzer.java`, `src/core/ui/ConsoleUI.java` (listing loop only),
@@ -65,3 +65,11 @@ named WAN Miniport/loopback", which on Windows is often a disconnected Wi-Fi/Blu
   `-nps-connected: #1B7F3B` in `.root`) + " — connected"; popup selected/hover rows keep default text colour.
 - Left for the user (needs Npcap + Admin): `javafx:run` → New Capture checks, and the CLI suggestion check.
   Flip to DONE after both pass.
+
+### 2026-12-16 — manual checks passed → DONE
+- Fix found by the check: the New Capture `Dialog` has its own scene and never loaded `app.css`, so `.iface-connected`
+  (green/bold) never applied. `PacketLogViewer` now adds `/app.css` to `captureDialog.getDialogPane()`. ui-fx verify 187 green, 90% gate met.
+- Viewer (elevated, agent-driven): Wi-Fi (Intel AC 8260, default route) pre-selected, green + bold, " — connected"; VMnet1/8
+  also green (they count as connected), suggestion still Wi-Fi. CLI (elevated): "Suggestion: 5" = the Wi-Fi adapter.
+- Not run live: "all adapters disconnected → Simulation Mode" (would cut the network); covered by `AdapterRankingTest`
+  (`suggested` → empty) plus the dialog's `select(-1 + 1)` = item 0.

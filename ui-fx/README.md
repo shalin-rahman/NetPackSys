@@ -172,8 +172,8 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
     keeps its "Total X ms · bottleneck: Y" line.
 
 ## Known limitations (as of 2026-12-16)
--   `run_admin.ps1` hardcodes another user's JDK path and an older Maven version; not fixed here (recorded as a
-    follow-up in the T13b spec, out of scope for this task).
+-   Opening a very large log (about 250k packets) makes the window stop responding for a few minutes while the
+    Delay Analysis tab lays out one text line per packet; it then recovers. Logs up to about 20k packets load in seconds.
 -   A running capture can't be cancelled (a core limitation — `PacketAnalyzerApp.run()` has no cancellation hook).
 
 ## Roadmap (specs in `/specs`, run in this order)
@@ -186,6 +186,8 @@ T13b moved the Security tab's input parsing and detector calls out of `PacketLog
 | [T13g](../specs/T13g-ui-evidence-replay.md) | Replay of an alert's or demo scenario's evidence in its own window. Done. |
 | [T13i](../specs/T13i-llm-settings-apply.md) | LLM Settings and the Ask client read the same `llm.properties`; a save applies without restart. Done. |
 | [T16](../specs/T16-capture-failure-propagation.md) | A capture that fails partway is reported ("Capture stopped early") and its partial log is loaded. Done. |
+| [T20b](../specs/T20b-ui-review-fixes.md) | While a log, demo, capture or statistics view loads, Open, Reload, Recent and Load demo scenario are disabled; a stale load or statistics result is dropped; `run_admin.ps1` uses `java`/`mvn` from PATH; LLM config errors name the bad setting. Done. |
+| [T20c](../specs/T20c-auto-select-connected-interface.md) | New Capture pre-selects the connected adapter (bold green, "— connected"); the CLI suggests it. Done. |
 
 ### UI conventions for new work
 -   Logic goes in `presenter/` (plain Java, unit-tested, under the 90% coverage gate). `view/` classes and `PacketLogViewer` stay thin.
