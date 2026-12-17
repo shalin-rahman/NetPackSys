@@ -8,6 +8,18 @@
     <artifactId>NetPackSys</artifactId>
     <version>1.0-SNAPSHOT</version>
 
+    <name>NetPackSys</name>
+    <description>Java 21 network packet analyzer: layer-by-layer parsing with pcap4j, nodal delay per layer, SQLite evidence store, port-scan detection and grounded natural-language queries.</description>
+    <url>https://github.com/shalin-rahman/NetPackSys</url>
+    <scm>
+        <url>https://github.com/shalin-rahman/NetPackSys</url>
+        <connection>scm:git:https://github.com/shalin-rahman/NetPackSys.git</connection>
+    </scm>
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/shalin-rahman/NetPackSys/issues</url>
+    </issueManagement>
+
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>

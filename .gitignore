@@ -43,3 +43,11 @@ CLAUDE.local.md
 
 ### Local LLM config (see llm.properties.example) ###
 llm.properties
+
+### Generated logs (inspect with head/grep; never commit)
+output.txt
+packet_analysis_log.txt
+packet_analysis_live_log.txt
+
+### IntelliJ project folder
+.idea/

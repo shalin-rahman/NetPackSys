@@ -8,6 +8,18 @@
     <groupId>netpacksys</groupId>
     <artifactId>packet-log-viewer</artifactId>
     <version>1.0</version>
+
+    <name>NetPackSys Packet Log Viewer</name>
+    <description>JavaFX desktop viewer for NetPackSys packet logs: capture, filter, per-layer delay breakdown, statistics and a grounded Ask panel.</description>
+    <url>https://github.com/shalin-rahman/NetPackSys</url>
+    <scm>
+        <url>https://github.com/shalin-rahman/NetPackSys</url>
+        <connection>scm:git:https://github.com/shalin-rahman/NetPackSys.git</connection>
+    </scm>
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/shalin-rahman/NetPackSys/issues</url>
+    </issueManagement>
     
     <properties>
         <maven.compiler.source>21</maven.compiler.source>

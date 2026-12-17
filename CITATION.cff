@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "NetPackSys: Java network packet analyzer with a grounded natural-language query layer"
+type: software
+authors:
+  - given-names: habibur rahman
+    family-names: shalin
+repository-code: "https://github.com/shalin-rahman/NetPackSys"
+url: "https://shalin-rahman.github.io/NetPackSys/"
+license: MIT
+abstract: "A Java 21 packet analyzer (pcap4j) that parses packets layer by layer, computes per-layer nodal delay, stores results in a SQLite evidence store, flags port scans and suspicious senders, and answers natural-language questions about a capture through an LLM whose output is validated against the evidence. Includes a JavaFX log viewer. Pre-release research code."
+keywords:
+  - packet analyzer
+  - network traffic analysis
+  - pcap4j
+  - java
+  - javafx
+  - nodal delay
+  - port scan detection
+  - llm
+  - grounded answers

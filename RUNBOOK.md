@@ -1,7 +1,7 @@
 # NetPackSys runbook
 
 This guide gets NetPackSys built, tested and running on a new Windows machine. It also covers the jobs you
-will do often after that. If you want to know how the system is designed, read [README.md](README.md).
+will do often after that. If you want to know how the system is designed, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 [CLAUDE.md](CLAUDE.md) is a short version of this guide for Claude Code sessions.
 
 The code is split into two separate Maven projects:
@@ -379,7 +379,7 @@ them whole.
 
 ## 9. Further reading
 
-- [README.md](README.md): architecture, design and the data model.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture, design and the data model.
 - [docs/USER_MANUAL.md](docs/USER_MANUAL.md): every feature from the user's side (also in the viewer under
   **Help → User Manual**, or F1).
 - [ui-fx/README.md](ui-fx/README.md): the viewer's features, known limits and roadmap.

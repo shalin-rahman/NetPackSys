@@ -26,7 +26,7 @@ new docx". So this session only recorded the task; the report itself is written 
 - Placeholder/instruction text from the template (e.g. "[Insert …]", guidance paragraphs) is replaced,
   not left in. Template styles are reused (Heading 1/2/3, Normal, Caption, table style); no ad-hoc fonts.
 - Content must be factual and traceable to the repo:
-  - Overview/architecture: `README.md`, `CLAUDE.md`, `specs/README.md` (package layout, critical path).
+  - Overview/architecture: `docs/ARCHITECTURE.md` (was `README.md` before the landing-page rewrite), `CLAUDE.md`, `specs/README.md` (package layout, critical path).
   - Design/implementation per feature: each relevant spec's Goal, Contract and Handoff (T01–T17).
   - Research questions: all five from the proposal, see "Proposal sync" below. Methods from the T08/T12 specs,
     numbers from `eval/query-accuracy/results/*.csv` and `eval/grounded-answer/results/*.csv`, quoting the
@@ -36,7 +36,7 @@ new docx". So this session only recorded the task; the report itself is written 
   - Limitations/future work: open `TODO`/`IN_PROGRESS` tasks in the Task index and their Handoffs, plus the
     automatic claim-check limits in `eval/grounded-answer/README.md` → *Current scope and limitations* (T23).
 - **Sync with the project proposal** (`docs/proposal_doc_LLM.txt`, the text version of
-  `docs/Concurrent_Network_Packet_Analyzer_LLM_proposal.docx` / `docs/Netpacksys__llm_proposal_12-05-2026 19.50.pdf`).
+  `docs/Concurrent_Network_Packet_Analyzer_LLM_proposal.docx` / `docs/Netpacksys_llm_proposal_12-05-2026_19.50.pdf`).
   The report uses the proposal's wording and numbering for everything below. If the proposal and the repo
   disagree, the repo is the fact and the gap is reported, not hidden.
 
@@ -157,7 +157,7 @@ Follow the template first; where it is silent, follow these rules (IEEE/APA-styl
   file only. If the read is blocked, ask the user to allow it or to place a copy outside `docs/`.)
 - `docs/proposal_doc_LLM.txt` (the proposal, plain text; this is the second `docs/` file this task may read, under the
   same permission rule as the template. Use the `.docx`/`.pdf` versions only if the `.txt` is missing a section.)
-- `README.md`, `specs/README.md`, the Goal/Contract/Handoff sections of the specs named above.
+- `docs/ARCHITECTURE.md`, `specs/README.md`, the Goal/Contract/Handoff sections of the specs named above.
 - `eval/query-accuracy/results/`, `eval/grounded-answer/results/` (CSV headers + summary rows; use `head`/`grep`).
 - Use the `anthropic-skills:docx` skill to read the template and produce the new file.
 
