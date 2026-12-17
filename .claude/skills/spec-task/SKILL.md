@@ -1,6 +1,6 @@
 ---
 name: spec-task
-description: Run one LLM-layer spec task (specs/T0X-*.md) in this NetPackSys repo end-to-end - pick the task by README's next-task rule, read only its Context, write tests first, implement, verify narrow-then-wide via tools/mvn.sh, and close out by flipping Status in the spec and specs/README.md's index via tools/spec-status.sh. Use when the user says to work on the next spec task, continue the LLM-layer Query Accuracy/Grounded Answer work, says "implement next", or names a task like "do T06".
+description: Run one NetPackSys LLM-layer spec task (specs/T*.md) end-to-end via specs/README.md's Session protocol. Use when the user says to work on the next spec task, continue the Query Accuracy/Grounded Answer work, says "implement next", or names a task like "do T06".
 model: sonnet
 ---
 
@@ -27,8 +27,13 @@ This file adds only the two helper scripts below and a ui-fx verify note.
   should look at, and ask them.
 
 ## Reading budget
-- If the user names a task ("do T06"), that is the go-ahead: skip the next-task rule and the last DONE
-  task's Handoff, and only check that the named task's Depends are DONE.
+- Invoking this skill is the go-ahead; this overrides README step 0's "get the go-ahead". If the user
+  names a task ("do T06"), skip the next-task rule and the last DONE task's Handoff, and only check
+  that its Depends are DONE. Otherwise pick the task by the next-task rule, state it in one line, and
+  start in the same turn. Stop to ask only if the last Handoff raised an open decision.
+- To apply the next-task rule, don't read the Task index. List candidates with
+  `grep -nE '\| (TODO|IN_PROGRESS) +\|' specs/README.md`, then grep only the rows named in their
+  Depends column (`grep -nE '^\| (T0X|T0Y) ' specs/README.md`).
 - README: read only the "Session protocol" section and grep the Task index row you need
   (`grep -n "| T0X " specs/README.md`), not the whole file.
 - Task spec: read up to `## Handoff` (`sed -n '1,/^## Handoff/p'`), then only the latest
