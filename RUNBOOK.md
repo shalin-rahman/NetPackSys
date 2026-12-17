@@ -4,12 +4,12 @@ This guide gets NetPackSys built, tested and running on a new Windows machine. I
 will do often after that. If you want to know how the system is designed, read [README.md](README.md).
 [CLAUDE.md](CLAUDE.md) is a short version of this guide for Claude Code sessions.
 
-The project is two separate Maven projects, not one multi-module build:
+The code is split into two separate Maven projects:
 
 - the root folder (`pom.xml`) holds the core engine and the command-line app;
-- `ui-fx/` holds the JavaFX log viewer, which uses the core as a library.
+- `ui-fx/` holds the JavaFX log viewer, a desktop window that is built on top of the core.
 
-Because of that, you always build the core first and the viewer second.
+The viewer needs the core, so you always build the core first and the viewer second.
 
 ## 1. What you need
 
@@ -27,14 +27,36 @@ traffic, and the demo scenarios load ready-made data. The repo uses no Python; s
 
 ## 2. Run this branch from scratch
 
-Follow these steps in order. Each one says what you should see, so you can tell whether it worked before you
-move on. Use a normal (not admin) PowerShell window unless a step says otherwise.
+Follow these steps in order. After each one you'll see what should happen, so you know it worked before you
+go on. Use a normal PowerShell window (not "Run as administrator") unless a step tells you otherwise.
 
-**Step 1. Install the tools.** Install Git, a JDK 21+ (for example Temurin from <https://adoptium.net>) and
-Maven 3.9 (<https://maven.apache.org/download.cgi>). Add the JDK's `bin` folder and Maven's `bin` folder to
-your PATH. If you want live capture, also install Npcap from <https://npcap.com>.
+**Before you start.** Plan for about 30 minutes the first time, most of it spent on downloads. You need an
+internet connection and about 2 GB of free disk space for the tools and Maven's download folder
+(`%USERPROFILE%\.m2`).
 
-**Step 2. Get the code and switch to this branch.**
+### Step 1. Install the tools
+
+You need three things: Git, a JDK (Java 21 or newer) and Maven 3.9.
+
+1. **Git and the JDK.** The quickest way is `winget`, which comes with Windows 10 and 11:
+   ```powershell
+   winget install Git.Git
+   winget install EclipseAdoptium.Temurin.21.JDK
+   ```
+   You can also download them yourself from <https://git-scm.com> and <https://adoptium.net>. Any JDK from 21
+   up works. The project builds Java 21 code even with a newer JDK.
+2. **Maven.** Download the "Binary zip archive" from <https://maven.apache.org/download.cgi> and unzip it
+   somewhere simple, for example `C:\tools\apache-maven-3.9.x`.
+3. **Add Maven to your PATH.** Open the Start menu, search for "Edit environment variables for your account",
+   select **Path**, click **Edit**, then **New**, and add Maven's `bin` folder (for example
+   `C:\tools\apache-maven-3.9.x\bin`). The Temurin installer adds Java for you. If you installed a JDK some
+   other way, add its `bin` folder here too.
+4. **Npcap (only for real traffic).** If you want to capture from a real network card later, install Npcap
+   from <https://npcap.com>. You can skip this for now.
+
+### Step 2. Get the code and switch to this branch
+
+Pick a folder for the code, then run:
 
 ```powershell
 git clone git@github.com:shalin-rahman/NetPackSys.git
@@ -42,10 +64,13 @@ cd NetPackSys
 git checkout dev_UI_llm
 ```
 
-You should see `Switched to branch 'dev_UI_llm'`.
+You should see `Switched to branch 'dev_UI_llm'`. If the clone asks about SSH keys and you haven't set any
+up, use the web address instead: `git clone https://github.com/shalin-rahman/NetPackSys.git`.
 
-**Step 3. Make sure this window can find Java and Maven.** A window opened before you installed them won't
-see them. Either open a new window, or run this line to reload the PATH:
+### Step 3. Check that this window can find Java and Maven
+
+A window you opened before installing the tools won't see them. Close it and open a new one, or run this line
+to reload the PATH in the same window:
 
 ```powershell
 $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User');
@@ -58,59 +83,94 @@ java -version
 mvn -v
 ```
 
-Both should print a version (Java 21 or newer, Maven 3.9). If Java isn't found, `.\scripts\setup-java.ps1`
-looks for a JDK in the usual places and sets it up for this window. Give it `-JdkPath <folder>` if your JDK is
-somewhere else.
+Both should print a version: Java 21 or newer, and Maven 3.9. Look at the "Java version" line in the `mvn -v`
+output too. If it shows an older Java than `java -version`, set `JAVA_HOME` to your new JDK folder.
+If Java isn't found at all, `.\scripts\setup-java.ps1` looks for a JDK in the usual places and sets it up for
+this window. If your JDK is somewhere else, add `-JdkPath <folder>`.
 
-**Step 4. Build and test the core.** From the repo root:
+### Step 4. Build and test the core
+
+From the repo root (the `NetPackSys` folder):
 
 ```powershell
 mvn -q test
 ```
 
-The first run downloads the dependencies, so it takes a few minutes. It's fine when it ends with no
-`FAILURE` or `ERROR` lines. Some warnings are normal and are not failures: an SLF4J "NOP logger" warning
-and a SQLite native-access warning.
+The first run downloads everything the project needs, so give it a few minutes. It worked if it finishes
+without any `FAILURE` or `ERROR` lines. You may see two warnings, one about an "SLF4J NOP logger" and one
+about SQLite "native access". Both are normal.
 
-**Step 5. Install the core so the viewer can use it.**
+### Step 5. Install the core so the viewer can use it
 
 ```powershell
 mvn -q install -DskipTests
 ```
 
-Don't skip this step. Without it, the viewer build fails with "artifact not found".
+This copies the core into Maven's local folder, where the viewer looks for it. Don't skip it. Without it, the
+viewer build in the next step fails with "artifact not found". Run it again whenever you change the core.
 
-**Step 6. Build and test the viewer.**
+### Step 6. Build and test the viewer
 
 ```powershell
 cd ui-fx
 mvn -q test
 ```
 
-As in step 4, this has worked if there are no `FAILURE` lines.
+Just like in step 4, it worked if you see no `FAILURE` lines. You may also see JaCoCo errors that mention JDK
+classes. Those are normal too.
 
-**Step 7. Start the viewer.** Still in `ui-fx`:
+### Step 7. Start the viewer
+
+Still in `ui-fx`:
 
 ```powershell
 mvn javafx:run
 ```
 
-The NetPackSys window opens. The first start takes longer because JavaFX gets downloaded.
+The NetPackSys window opens. The first start is slower because JavaFX is downloaded. To stop the viewer,
+close its window, or press Ctrl+C in the terminal.
 
-**Step 8. Try it without any network setup.** In the viewer:
+### Step 8. Try it with no network setup
 
-1. Pick **File → Load demo scenario → portScan22**. The table fills up, and the title says "(synthetic data)".
+In the viewer:
+
+1. Choose **File → Load demo scenario → portScan22**. The table fills with packets, and the window title
+   says "(synthetic data)".
 2. Open the **Security** tab. You should see a port-scan alert.
-3. Or press **Ctrl+N** (New Capture), keep **Simulation Mode**, and start. You get a short fake capture.
+3. Open **Statistics** for a summary of the traffic.
+4. Press **Ctrl+N** (New Capture), leave **Simulation Mode** selected and start. After a short fake capture,
+   the table shows the new packets.
 
-If you got this far, the branch works. Steps 9 and 10 are optional.
+If all of that works, the branch is running correctly. The steps below are optional.
 
-**Step 9 (optional). Turn on the Ask tab.** This needs an LLM key. Follow
-[section 5](#5-setting-up-the-llm-ask-tab-and-evaluations), then restart the viewer, load a demo scenario,
-open **Ask**, type a question such as "Which host sent the most packets?", and press **Send**.
+### Step 9 (optional). Try the command-line app
 
-**Step 10 (optional). Capture real traffic.** This needs Npcap and admin rights. See
-[section 4](#4-capturing-real-traffic).
+From the repo root (run `cd ..` if you're still in `ui-fx`):
+
+```powershell
+mvn -q package -DskipTests
+java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
+```
+
+When it asks for an interface, type `sim`. Press Enter to accept the suggested answers for the other
+questions. When it's done, it writes `packet_analysis_log.txt` in the current folder. You can open that file
+in the viewer with **File → Open Log** (Ctrl+O).
+
+### Step 10 (optional). Turn on the Ask tab
+
+This needs an LLM key. Follow [section 5](#5-setting-up-the-llm-ask-tab-and-evaluations), then restart the
+viewer and load a demo scenario. Open **Ask**, type a question such as "Which host sent the most packets?" and
+press **Send**.
+
+### Step 11 (optional). Capture real traffic
+
+This needs Npcap and admin rights. See [section 4](#4-capturing-real-traffic).
+
+### Starting over
+
+If the build acts strangely after you switch branches or pull new changes, run `mvn clean test` at the repo
+root, then `mvn -q install -DskipTests`, then `mvn clean test` in `ui-fx`. This removes old build output
+and builds everything fresh.
 
 ## 3. Everyday commands
 
@@ -267,7 +327,8 @@ Results go to `eval/grounded-answer/results/`. See [eval/grounded-answer/README.
 **The LLM-layer tasks** (`core.llm.*`, `core.eval.*`) are built one small task at a time from the specs in
 `specs/`:
 
-1. Open the task list in [specs/README.md](specs/README.md) and read the Handoff of the last finished task.
+1. Open the task list in [specs/README.md](specs/README.md) and read the Handoff (the hand-over
+   notes) of the last finished task.
 2. Its "next task" rule tells you which task comes next. You don't need to choose.
 3. Start a fresh session for each task, and read only the files that the task's spec lists under Context.
 4. Write the spec's tests first and watch them fail, then write the code until they pass.
