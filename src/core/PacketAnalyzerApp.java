@@ -2,8 +2,13 @@ package core;
 
 import core.capture.CaptureFailedException;
 import core.capture.CaptureService;
+import core.capture.GeneratorOptions;
+import core.capture.GeneratorReport;
 import core.capture.PcapCaptureService;
 import core.capture.SimulatedCaptureService;
+import core.capture.SocketTrafficActions;
+import core.capture.TrafficActions;
+import core.capture.TrafficGenerator;
 import core.formatter.TabRowPacketFormatter;
 import core.output.ConsoleOutputAccumulator;
 import core.output.FileOutputWriter;
@@ -13,6 +18,7 @@ import core.parser.LinkParser;
 import core.parser.NetworkParser;
 import core.parser.TransportParser;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
@@ -24,9 +30,17 @@ public final class PacketAnalyzerApp {
     private final StructuredBatchExecutor executor;
     private final ConsoleOutputAccumulator consoleAccumulator;
     private final FileOutputWriter fileWriter;
+    private final GeneratorOptions generatorOptions;
+    private final TrafficActions trafficActions;
+    private volatile GeneratorReport lastGeneratorReport = GeneratorReport.NONE;
 
     public PacketAnalyzerApp(Config cfg) throws org.pcap4j.core.PcapNativeException {
-        this(cfg, captureFor(cfg));
+        this(cfg, GeneratorOptions.disabled());
+    }
+
+    /** T21: {@code generator} sends test traffic during a live capture; ignored in Simulation Mode. */
+    public PacketAnalyzerApp(Config cfg, GeneratorOptions generator) throws org.pcap4j.core.PcapNativeException {
+        this(cfg, captureFor(cfg), generator, new SocketTrafficActions(generator));
     }
 
     private static CaptureService captureFor(Config cfg) throws org.pcap4j.core.PcapNativeException {
@@ -40,8 +54,15 @@ public final class PacketAnalyzerApp {
 
     /** Test seam (T16): runs {@code capture} instead of opening an interface. */
     PacketAnalyzerApp(Config cfg, CaptureService capture) {
+        this(cfg, capture, GeneratorOptions.disabled(), null);
+    }
+
+    /** Test seam (T21): {@code actions} stands in for the real sockets. */
+    PacketAnalyzerApp(Config cfg, CaptureService capture, GeneratorOptions generator, TrafficActions actions) {
         this.cfg = cfg;
         this.capture = capture;
+        this.generatorOptions = generator;
+        this.trafficActions = actions;
         this.consoleAccumulator = new ConsoleOutputAccumulator();
         this.fileWriter = openLogOrCloseCapture(cfg.outFile(), capture);
 
@@ -85,6 +106,7 @@ public final class PacketAnalyzerApp {
         // T16: a capture failure is kept here and rethrown after the finally block, so the executor drains,
         // the partial log is flushed and closed, and the final report prints first.
         Throwable captureFailure = null;
+        TrafficGenerator generator = createGenerator();
 
         try (CaptureService cap = capture) {
             Future<Void> captureFuture = captureExecutor.submit(() -> {
@@ -99,6 +121,16 @@ public final class PacketAnalyzerApp {
                 }, cfg.durationSec());
                 return null;
             });
+
+            if (generator != null) {
+                // Give the adapter a moment to open, so the first generated packets are captured.
+                try {
+                    Thread.sleep(GENERATOR_START_DELAY_MS);
+                    generator.start();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
 
             while (!captureFuture.isDone()) {
                // ...
@@ -129,6 +161,9 @@ public final class PacketAnalyzerApp {
             }
 
         } finally {
+            if (generator != null) {
+                lastGeneratorReport = generator.stopAndReport();
+            }
             captureExecutor.shutdownNow();
             executor.shutdownAndAwait();
             
@@ -146,11 +181,52 @@ public final class PacketAnalyzerApp {
             if (skipped > 0) {
                 System.out.printf(" Skipped %d packet(s) that could not be decoded; they are not in the log.%n", skipped);
             }
+            if (generator != null) {
+                printGeneratorSummary(lastGeneratorReport);
+            }
         }
         if (captureFailure != null) {
             throw new CaptureFailedException(processor.getFilteredPacketCount(), captureFailure);
         }
         return processor.getFilteredPacketCount();
+    }
+
+    /** T21: what the traffic generator did in the last {@link #run()}; all zeros when it did not run. */
+    public GeneratorReport lastGeneratorReport() {
+        return lastGeneratorReport;
+    }
+
+    private static final long GENERATOR_START_DELAY_MS = 300;
+
+    /** Null in Simulation Mode or when the generator is off. */
+    private TrafficGenerator createGenerator() {
+        if (generatorOptions == null || !generatorOptions.enabled() || "sim".equalsIgnoreCase(cfg.iface())) {
+            return null;
+        }
+        GeneratorOptions opts = generatorOptions;
+        if (opts.localAddress() == null) {
+            System.out.println(" Generated traffic may not leave through " + cfg.usedNetwork());
+        }
+        if (opts.probe() != null && opts.probe().host().equals(opts.localAddress())) {
+            // Windows keeps traffic to its own address off the wire, so the capture would not see the probe.
+            System.out.println(" " + opts.probe().host().getHostAddress()
+                    + " is this adapter's own address; skipping the probe.");
+            opts = opts.withoutProbe();
+        }
+        return new TrafficGenerator(opts, trafficActions, Clock.systemUTC());
+    }
+
+    private void printGeneratorSummary(GeneratorReport r) {
+        System.out.printf(" Generated traffic: %d DNS, %d HTTP, %d HTTPS (%d failed)%n", r.dns(), r.http(), r.https(),
+                r.failed());
+        if (r.sent() == 0 && r.failed() > 0) {
+            System.out.println(" No generated request got through: check the network connection or firewall"
+                    + " (or set " + GeneratorOptions.DNS_ENV + " to your router).");
+        }
+        if (generatorOptions.probe() != null && r.probed() > 0) {
+            System.out.printf(" Probed %d ports on %s: %d open%n", r.probed(),
+                    generatorOptions.probe().host().getHostAddress(), r.openPorts());
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package presenter;
 
 import core.capture.CaptureFailedException;
+import core.capture.GeneratorReport;
 import core.llm.LlmException;
 import org.pcap4j.core.PcapNativeException;
 import org.junit.jupiter.api.Test;
@@ -162,6 +163,58 @@ class UserMessagesTest {
     void captureResult_nonZeroPackets_isSuccess() {
         UserMessage msg = UserMessages.captureResult(42, 10, "ALL", "out.txt");
         assertEquals(Level.SUCCESS, msg.level());
+    }
+
+    // ---- T21: generator and probe summary
+
+    @Test
+    void captureResult_withGeneratedTraffic_appendsCount() {
+        UserMessage msg = UserMessages.captureResult(42, 10, "ALL", "out.txt",
+                new GeneratorReport(4, 4, 4, 0, 0, 0), null);
+        assertEquals(Level.SUCCESS, msg.level());
+        assertEquals("Captured 42 packets to out.txt. · generated 12 requests", msg.what());
+        assertEquals("", msg.hint());
+    }
+
+    @Test
+    void captureResult_allGeneratedFailed_addsNetworkHint() {
+        UserMessage msg = UserMessages.captureResult(5, 10, "ALL", "out.txt",
+                new GeneratorReport(0, 0, 0, 4, 0, 0), null);
+        assertTrue(msg.what().endsWith(" · generated 0 requests, 4 failed"), msg.what());
+        assertEquals("No generated request got through — check the network connection or firewall"
+                + " (or set NPS_GEN_DNS to your router).", msg.hint());
+    }
+
+    @Test
+    void captureResult_zeroPacketsAllGeneratedFailed_hintNamesTheNetwork() {
+        UserMessage msg = UserMessages.captureResult(0, 10, "ALL", "out.txt",
+                new GeneratorReport(0, 0, 0, 4, 0, 0), null);
+        assertEquals(Level.WARNING, msg.level());
+        assertTrue(msg.what().contains("4 failed"));
+        assertTrue(msg.hint().startsWith("No generated request got through"));
+    }
+
+    @Test
+    void captureResult_someFailed_listsFailures() {
+        UserMessage msg = UserMessages.captureResult(42, 10, "ALL", "out.txt",
+                new GeneratorReport(3, 3, 3, 2, 0, 0), null);
+        assertTrue(msg.what().endsWith(" · generated 9 requests, 2 failed"), msg.what());
+        assertEquals("", msg.hint());
+    }
+
+    @Test
+    void captureResult_withProbe_appendsProbeSummary() {
+        UserMessage msg = UserMessages.captureResult(42, 10, "ALL", "out.txt",
+                new GeneratorReport(4, 4, 4, 0, 62, 3), "192.168.1.1");
+        assertTrue(msg.what().endsWith(" · generated 12 requests · probed 62 ports on 192.168.1.1 (3 open)"),
+                msg.what());
+    }
+
+    @Test
+    void captureResult_generatorIdleOrAbsent_unchanged() {
+        String plain = UserMessages.captureResult(42, 10, "ALL", "out.txt").what();
+        assertEquals(plain, UserMessages.captureResult(42, 10, "ALL", "out.txt", null, null).what());
+        assertEquals(plain, UserMessages.captureResult(42, 10, "ALL", "out.txt", GeneratorReport.NONE, null).what());
     }
 
     @Test

@@ -1,6 +1,8 @@
 package presenter;
 
 import core.capture.CaptureFailedException;
+import core.capture.GeneratorOptions;
+import core.capture.GeneratorReport;
 import core.llm.LlmException;
 
 import java.io.FileNotFoundException;
@@ -246,6 +248,34 @@ public final class UserMessages {
         }
         return new UserMessage(Level.SUCCESS, "Capture complete",
                 "Captured " + formatCount(packets) + " packets to " + outFile + ".", "", "");
+    }
+
+    /**
+     * T21: {@link #captureResult(long, int, String, String)} plus what the traffic generator did. {@code report}
+     * null or all zeros adds nothing; {@code probeHost} is null when no probe ran.
+     */
+    public static UserMessage captureResult(long packets, int durationSec, String protocolsCsv, String outFile,
+                                            GeneratorReport report, String probeHost) {
+        UserMessage base = captureResult(packets, durationSec, protocolsCsv, outFile);
+        if (report == null) {
+            return base;
+        }
+        StringBuilder what = new StringBuilder(base.what());
+        if (report.sent() + report.failed() > 0) {
+            what.append(" · generated ").append(formatCount(report.sent())).append(" requests");
+            if (report.failed() > 0) {
+                what.append(", ").append(formatCount(report.failed())).append(" failed");
+            }
+        }
+        if (probeHost != null && report.probed() > 0) {
+            what.append(" · probed ").append(report.probed()).append(" ports on ").append(probeHost)
+                    .append(" (").append(report.openPorts()).append(" open)");
+        }
+        String hint = report.sent() == 0 && report.failed() > 0
+                ? "No generated request got through — check the network connection or firewall"
+                        + " (or set " + GeneratorOptions.DNS_ENV + " to your router)."
+                : base.hint();
+        return new UserMessage(base.level(), base.title(), what.toString(), hint, base.details());
     }
 
     public static String fileSize(long bytes) {

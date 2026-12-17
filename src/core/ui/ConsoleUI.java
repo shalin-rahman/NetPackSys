@@ -2,11 +2,14 @@ package core.ui;
 
 import core.capture.AdapterRanking;
 import core.capture.AdapterRanking.AdapterInfo;
+import core.capture.ProbeTarget;
 import org.pcap4j.core.PcapNetworkInterface;
 
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Scanner;
 
 public final class ConsoleUI implements AutoCloseable {
@@ -65,7 +68,68 @@ public final class ConsoleUI implements AutoCloseable {
             protocolsCSV = DEFAULT_PROTOCOLS;
         }
 
-        return new UserSelection(initialSelection, durationSec, protocolsCSV);
+        TrafficChoice traffic = asksForTraffic(initialSelection, !activeDevs.isEmpty())
+                ? askTraffic() : new TrafficChoice(false, null);
+
+        return new UserSelection(initialSelection, durationSec, protocolsCSV, traffic.generate(), traffic.probe());
+    }
+
+    /** T21: the generator answers; {@code probe} is null unless a valid host was given and confirmed. */
+    record TrafficChoice(boolean generate, ProbeTarget probe) {
+    }
+
+    /** Simulation Mode sends no real traffic, so the generator is only offered for a live adapter. */
+    static boolean asksForTraffic(String interfaceChoice, boolean anyActive) {
+        return anyActive && !"sim".equalsIgnoreCase(interfaceChoice.strip());
+    }
+
+    TrafficChoice askTraffic() {
+        out.print("-> Generate test traffic during the capture (DNS/HTTP/HTTPS to example.com)? [y/N]: ");
+        Answer generate = yesNo(readLine());
+        if (generate == Answer.UNRECOGNISED) {
+            err.println(" Not recognised; not generating traffic.");
+        }
+        if (generate != Answer.YES) {
+            return new TrafficChoice(false, null);
+        }
+
+        out.print("-> Also probe ports on a private host you own? [y/N]: ");
+        Answer probe = yesNo(readLine());
+        if (probe == Answer.UNRECOGNISED) {
+            err.println(" Not recognised; skipping the probe.");
+        }
+        if (probe != Answer.YES) {
+            return new TrafficChoice(true, null);
+        }
+
+        out.print("-> Host to probe (e.g. 192.168.1.1): ");
+        Optional<ProbeTarget> target = ProbeTarget.parse(readLine(), null);
+        if (target.isEmpty()) {
+            err.println(" " + ProbeTarget.PRIVATE_ONLY + "; skipping the probe.");
+            return new TrafficChoice(true, null);
+        }
+
+        String host = target.get().host().getHostAddress();
+        out.printf("-> Connect to %d ports on %s? Only probe hosts you own. [y/N]: ", ProbeTarget.PORTS.size(), host);
+        if (yesNo(readLine()) != Answer.YES) {
+            out.println(" Probe skipped.");
+            return new TrafficChoice(true, null);
+        }
+        return new TrafficChoice(true, target.get());
+    }
+
+    private enum Answer { YES, NO, UNRECOGNISED }
+
+    /** Blank (also end of input) counts as No. */
+    private static Answer yesNo(String input) {
+        String a = input.toLowerCase(Locale.ROOT);
+        if (a.equals("y") || a.equals("yes")) {
+            return Answer.YES;
+        }
+        if (a.isEmpty() || a.equals("n") || a.equals("no")) {
+            return Answer.NO;
+        }
+        return Answer.UNRECOGNISED;
     }
 
     private int parseDuration(String input) {

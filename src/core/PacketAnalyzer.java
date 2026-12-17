@@ -2,6 +2,8 @@ package core;
 
 import core.capture.AdapterRanking;
 import core.capture.AdapterRanking.AdapterInfo;
+import core.capture.GeneratorOptions;
+import core.capture.ProbeTarget;
 import core.ui.ConsoleUI;
 import core.ui.UserSelection;
 import org.pcap4j.core.PcapNativeException;
@@ -20,6 +22,8 @@ public class PacketAnalyzer {
         String initialSelection = "sim";
         int durationSec = 10;
         String protocolsCSV = "ALL";
+        boolean generateTraffic = false;
+        ProbeTarget probe = null;
 
         List<PcapNetworkInterface> allDevs = Collections.emptyList();
         List<PcapNetworkInterface> activeDevs = Collections.emptyList();
@@ -47,6 +51,8 @@ public class PacketAnalyzer {
                 initialSelection = Optional.ofNullable(selection.interfaceSelection()).orElse("sim");
                 durationSec = selection.durationSec() > 0 ? selection.durationSec() : 10;
                 protocolsCSV = Optional.ofNullable(selection.protocolsCsv()).filter(s -> !s.isEmpty()).orElse("ALL");
+                generateTraffic = selection.generateTraffic();
+                probe = selection.probe();
             }
 
         } catch (Exception e) {
@@ -111,7 +117,10 @@ public class PacketAnalyzer {
 
                 try {
                     Config cfg = new Config(ifaceName, currentUsedNetwork, durationSec, protocols, OUTPUT_FILE);
-                    long processedPackets = new PacketAnalyzerApp(cfg).run();
+                    GeneratorOptions generator = generateTraffic
+                            ? GeneratorOptions.live(protocols, adapterIpv4(selectedDev), probe)
+                            : GeneratorOptions.disabled();
+                    long processedPackets = new PacketAnalyzerApp(cfg, generator).run();
 
                     if (processedPackets > 0) {
                         System.out.printf(" Capture successful with %d packets on %s.\n", processedPackets, currentUsedNetwork);
@@ -168,6 +177,12 @@ public class PacketAnalyzer {
         order.add(chosen);
         liveNumbers.stream().filter(n -> !n.equals(chosen)).forEach(order::add);
         return order;
+    }
+
+    /** T21: the adapter's first IPv4 address, so generated traffic leaves through it; null when it has none. */
+    private static java.net.InetAddress adapterIpv4(PcapNetworkInterface dev) {
+        return GeneratorOptions.firstIpv4(dev.getAddresses().stream()
+                .map(org.pcap4j.core.PcapAddress::getAddress).toList());
     }
 
     private static String displayName(PcapNetworkInterface dev) {

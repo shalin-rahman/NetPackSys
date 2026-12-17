@@ -1,5 +1,5 @@
 # T21 — Capture traffic generator (live capture)
-Status: TODO | Depends: T20 | RQ: 1,2 | Size: L
+Status: IN_PROGRESS | Depends: T20 | RQ: 1,2 | Size: L
 
 ## Goal
 While a live capture runs, NetPackSys can itself send a small, rate-limited mix of DNS lookups, plain HTTP GETs
@@ -169,4 +169,13 @@ Rejected probe hosts: 8.8.8.8, 127.0.0.1, 192.168.1.20 (own address), router.loc
   `ui-fx/presenter/UserMessages.java` (`captureResult`), `specs/_context/log-format.md`.
 
 ## Handoff
-(empty)
+2026-12-17 — code complete, IN_PROGRESS until the 3 manual checks pass. Tests 1–14 green: root 348/0 fail (new: ProbeTargetTest 27,
+TrafficGeneratorTest 15, SocketTrafficActionsTest 7, +9 ConsoleUITest, +4 PacketAnalyzerAppTest); ui-fx verify 202/0 fail, 90% gate met.
+Decisions: Config unchanged; generator passed via new `PacketAnalyzerApp(Config, GeneratorOptions)` (+ test seam with TrafficActions).
+`GeneratorOptions.live(protocols, local, probe)` reads NPS_GEN_DNS (IPv4 literal only); `firstIpv4(...)`, `withoutProbe()` added.
+CLI asks the probe host before the adapter is final, so `ProbeTarget.parse(host, null)` there; PacketAnalyzerApp drops a probe of the
+adapter's own address with one line. `TrafficGenerator` has package seams `tick()`, `Sleeper`, `requestStop()`, `awaitProbe()`.
+`GeneratorReport.NONE` added; UI passes the probe host separately to the new `UserMessages.captureResult(..., report, probeHost)`.
+Failure path (CaptureFailedException) still shows only the T16 message, without the generator summary.
+Manual (user, Admin+Npcap): run the 3 "Done when" manual checks in CLI and New Capture; also check the dialog's tick/disable/error/confirm flow.
+Follow-up: ui-fx/pom.xml uses -source/-target 21 → "location of system modules" WARNING (existed before T21); switch it to <release>21</release>.

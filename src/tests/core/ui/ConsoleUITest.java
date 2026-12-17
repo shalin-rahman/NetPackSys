@@ -75,4 +75,97 @@ class ConsoleUITest {
         run("5\nALL\n");
         assertFalse(outBytes.toString(StandardCharsets.UTF_8).contains("**"));
     }
+
+    // ---- T21: traffic generator and port probe prompts
+
+    private ConsoleUI.TrafficChoice ask(String input) {
+        try (ConsoleUI ui = new ConsoleUI(
+                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
+                new PrintStream(outBytes, true, StandardCharsets.UTF_8),
+                new PrintStream(errBytes, true, StandardCharsets.UTF_8))) {
+            return ui.askTraffic();
+        }
+    }
+
+    private String out() {
+        return outBytes.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void trafficYesEnablesWithoutProbe() {
+        ConsoleUI.TrafficChoice c = ask("y\nn\n");
+        assertTrue(c.generate());
+        assertNull(c.probe());
+        assertTrue(out().contains("Generate test traffic during the capture (DNS/HTTP/HTTPS to example.com)? [y/N]:"));
+        assertTrue(out().contains("Also probe ports on a private host you own? [y/N]:"));
+        assertFalse(out().contains("Host to probe"));
+    }
+
+    @Test
+    void trafficYesWordIsAccepted() {
+        assertTrue(ask("YES\n\n").generate());
+    }
+
+    @Test
+    void trafficBlankOrNoOrEndOfInputDisables() {
+        for (String input : new String[]{"\n", "n\n", "no\n", ""}) {
+            ConsoleUI.TrafficChoice c = ask(input);
+            assertFalse(c.generate(), input);
+            assertNull(c.probe(), input);
+        }
+        assertFalse(out().contains("Also probe"), "probe is only asked after a yes");
+        assertFalse(err().contains("Not recognised"));
+    }
+
+    @Test
+    void trafficUnrecognisedDisablesWithMessage() {
+        assertFalse(ask("maybe\n").generate());
+        assertTrue(err().contains("Not recognised; not generating traffic."));
+    }
+
+    @Test
+    void probeValidHostConfirmedIsSet() {
+        ConsoleUI.TrafficChoice c = ask("y\ny\n192.168.1.1\ny\n");
+        assertTrue(c.generate());
+        assertNotNull(c.probe());
+        assertEquals("192.168.1.1", c.probe().host().getHostAddress());
+        assertTrue(out().contains("Host to probe (e.g. 192.168.1.1):"));
+        assertTrue(out().contains("Connect to 62 ports on 192.168.1.1? Only probe hosts you own. [y/N]:"));
+    }
+
+    @Test
+    void probeInvalidHostIsSkippedWithMessage() {
+        ConsoleUI.TrafficChoice c = ask("y\ny\n8.8.8.8\n");
+        assertTrue(c.generate());
+        assertNull(c.probe());
+        assertTrue(err().contains("Only private addresses (10.x, 172.16-31.x, 192.168.x, 169.254.x) can be probed;"
+                + " skipping the probe."));
+        assertFalse(out().contains("Connect to 62 ports"));
+    }
+
+    @Test
+    void probeNotConfirmedIsSkipped() {
+        for (String confirm : new String[]{"n\n", "\n", ""}) {
+            ConsoleUI.TrafficChoice c = ask("y\ny\n10.0.0.1\n" + confirm);
+            assertTrue(c.generate(), confirm);
+            assertNull(c.probe(), confirm);
+        }
+    }
+
+    @Test
+    void neverAskedForSimulation() {
+        run("30\nALL\n");
+        assertFalse(out().contains("Generate test traffic"));
+        assertFalse(ConsoleUI.asksForTraffic("sim", true));
+        assertFalse(ConsoleUI.asksForTraffic(" SIM ", true));
+        assertFalse(ConsoleUI.asksForTraffic("1", false));
+        assertTrue(ConsoleUI.asksForTraffic("1", true));
+    }
+
+    @Test
+    void selectionCarriesTrafficChoice() {
+        UserSelection s = run("30\nALL\n");
+        assertFalse(s.generateTraffic());
+        assertNull(s.probe());
+    }
 }

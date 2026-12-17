@@ -2,6 +2,8 @@ import core.Config;
 import core.PacketAnalyzerApp;
 import core.capture.AdapterRanking;
 import core.capture.AdapterRanking.AdapterInfo;
+import core.capture.GeneratorOptions;
+import core.capture.GeneratorReport;
 import core.evidence.PacketEvidence;
 import core.evidence.SqliteEvidenceStore;
 import core.llm.LlmClient;
@@ -54,6 +56,7 @@ import org.pcap4j.core.PcapNativeException;
 import org.pcap4j.core.PcapNetworkInterface;
 import org.pcap4j.core.Pcaps;
 import presenter.AskPresenter;
+import presenter.CaptureOptionsPresenter;
 import presenter.EvidenceSession;
 import presenter.LlmSettingsPresenter;
 import presenter.LogPresenter;
@@ -199,7 +202,10 @@ public class PacketLogViewer extends Application {
     private volatile boolean captureInProgress = false;
     private volatile int remainingCaptureSeconds = 0;
 
-    private record CaptureRequest(Config config, PcapNetworkInterface nif) {
+    /** T21: remembered for the session; the probe never is. */
+    private boolean generateTrafficChoice = false;
+
+    private record CaptureRequest(Config config, PcapNetworkInterface nif, GeneratorOptions generator, String probeHost) {
     }
 
     @Override
@@ -1419,27 +1425,81 @@ public class PacketLogViewer extends Application {
         dialogGridPane.add(new Label("Output File:"), 0, 4);
         dialogGridPane.add(outputFileTextField, 1, 4);
 
+        // T21: test traffic and the opt-in port probe; the rules live in CaptureOptionsPresenter.
+        CheckBox trafficCheckBox = new CheckBox(CaptureOptionsPresenter.TRAFFIC_LABEL);
+        trafficCheckBox.setSelected(generateTrafficChoice);
+        CheckBox probeCheckBox = new CheckBox(CaptureOptionsPresenter.PROBE_LABEL);
+        TextField probeHostField = new TextField();
+        probeHostField.setPromptText(CaptureOptionsPresenter.HOST_PROMPT);
+        probeHostField.setPrefColumnCount(14);
+        Label probeErrorLabel = new Label();
+        probeErrorLabel.getStyleClass().add("inline-error");
+        probeErrorLabel.setVisible(false);
+        dialogGridPane.add(new Label("Test traffic:"), 0, 5);
+        dialogGridPane.add(trafficCheckBox, 1, 5);
+        dialogGridPane.add(new HBox(10, probeCheckBox, probeHostField), 1, 6);
+        dialogGridPane.add(probeErrorLabel, 1, 7);
+
         if (npcapUnavailable) {
             Label hint = new Label("Live interfaces unavailable (Npcap missing or not Administrator).");
             hint.getStyleClass().add("hint-label");
-            dialogGridPane.add(hint, 1, 5);
+            dialogGridPane.add(hint, 1, 8);
         } else {
             Label adminHint = new Label("Administrator privileges are required for live capture.");
             adminHint.getStyleClass().add("hint-label");
-            dialogGridPane.add(adminHint, 1, 5);
+            dialogGridPane.add(adminHint, 1, 8);
         }
 
         captureDialog.getDialogPane().setContent(dialogGridPane);
 
+        java.util.function.Supplier<CaptureOptionsPresenter> captureOptions = () -> {
+            Object selected = networkInterfaceComboBox.getValue();
+            boolean simulation = !(selected instanceof PcapNetworkInterface);
+            return new CaptureOptionsPresenter(simulation, trafficCheckBox.isSelected(), probeCheckBox.isSelected(),
+                    probeHostField.getText(), simulation ? null : adapterIpv4((PcapNetworkInterface) selected));
+        };
+
         Button startButton = (Button) captureDialog.getDialogPane().lookupButton(startButtonType);
-        Runnable validate = () -> startButton.setDisable(!isValidDuration(durationTextField.getText()));
+        Tooltip simulationTooltip = new Tooltip(CaptureOptionsPresenter.SIMULATION_TOOLTIP);
+        Runnable validate = () -> {
+            CaptureOptionsPresenter options = captureOptions.get();
+            trafficCheckBox.setDisable(!options.trafficControlEnabled());
+            trafficCheckBox.setTooltip(options.trafficControlEnabled() ? null : simulationTooltip);
+            probeCheckBox.setDisable(!options.probeControlsEnabled());
+            probeHostField.setDisable(!options.probeControlsEnabled());
+            String hostError = options.hostError();
+            probeErrorLabel.setText(hostError);
+            probeErrorLabel.setVisible(!hostError.isEmpty());
+            startButton.setDisable(!options.startEnabled(isValidDuration(durationTextField.getText())));
+        };
         durationTextField.textProperty().addListener((obs, old, text) -> {
             boolean valid = isValidDuration(text);
             durationErrorLabel.setVisible(!valid);
             durationErrorLabel.setText(valid ? "" : "Duration must be a whole number ≥ 1 second.");
-            startButton.setDisable(!valid);
+            validate.run();
         });
+        networkInterfaceComboBox.valueProperty().addListener((obs, old, value) -> validate.run());
+        trafficCheckBox.selectedProperty().addListener((obs, old, value) -> validate.run());
+        probeCheckBox.selectedProperty().addListener((obs, old, value) -> validate.run());
+        probeHostField.textProperty().addListener((obs, old, value) -> validate.run());
         validate.run();
+
+        // Every probe is confirmed on Start; Cancel keeps the dialog open.
+        startButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            CaptureOptionsPresenter options = captureOptions.get();
+            if (!options.needsConfirmation()) {
+                return;
+            }
+            ButtonType probeButtonType = new ButtonType("Probe", ButtonBar.ButtonData.OK_DONE);
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, options.confirmationText(),
+                    probeButtonType, ButtonType.CANCEL);
+            confirm.initOwner(captureDialog.getDialogPane().getScene().getWindow());
+            confirm.setTitle("Probe ports?");
+            confirm.setHeaderText("Probe ports on " + options.probeHost() + "?");
+            if (confirm.showAndWait().filter(probeButtonType::equals).isEmpty()) {
+                event.consume();
+            }
+        });
 
         captureDialog.setResultConverter(dialogButton -> {
             if (dialogButton != startButtonType) {
@@ -1471,9 +1531,13 @@ public class PacketLogViewer extends Application {
                 outputFileText = "packet_analysis_log.txt";
             }
 
+            CaptureOptionsPresenter options = captureOptions.get();
+            if (options.trafficControlEnabled()) {
+                generateTrafficChoice = trafficCheckBox.isSelected();
+            }
             return new CaptureRequest(
                     new Config(interfaceName, networkDescription, captureDurationSeconds, protocolSet, outputFileText),
-                    nif);
+                    nif, options.options(protocolSet), options.probeHost());
         });
 
         captureDialog.showAndWait().ifPresent(this::handleCaptureRequest);
@@ -1515,10 +1579,16 @@ public class PacketLogViewer extends Application {
                 Config c = request.config();
                 request = new CaptureRequest(
                         new Config(c.iface(), c.usedNetwork(), c.durationSec(), c.protocols(), chosen.getAbsolutePath()),
-                        request.nif());
+                        request.nif(), request.generator(), request.probeHost());
             }
         }
-        executePacketCapture(request.config(), request.nif());
+        executePacketCapture(request.config(), request.nif(), request.generator(), request.probeHost());
+    }
+
+    /** T21: the adapter's first IPv4 address, so generated traffic leaves through it; null when it has none. */
+    private static java.net.InetAddress adapterIpv4(PcapNetworkInterface nif) {
+        return GeneratorOptions.firstIpv4(nif.getAddresses().stream()
+                .map(org.pcap4j.core.PcapAddress::getAddress).toList());
     }
 
     private static String lastModifiedText(File file) {
@@ -1527,7 +1597,8 @@ public class PacketLogViewer extends Application {
                 .format(Instant.ofEpochMilli(file.lastModified()));
     }
 
-    private void executePacketCapture(Config configuration, PcapNetworkInterface nif) {
+    private void executePacketCapture(Config configuration, PcapNetworkInterface nif, GeneratorOptions generator,
+                                      String probeHost) {
         if (nif != null) {
             try {
                 preflightCheck(nif);
@@ -1577,10 +1648,16 @@ public class PacketLogViewer extends Application {
         ticker.setCycleCount(totalSeconds);
         ticker.play();
 
+        GeneratorReport[] generatorReport = {GeneratorReport.NONE};
         Task<Long> captureTask = new Task<>() {
             @Override
             protected Long call() throws Exception {
-                return new PacketAnalyzerApp(configuration).run();
+                PacketAnalyzerApp app = new PacketAnalyzerApp(configuration, generator);
+                try {
+                    return app.run();
+                } finally {
+                    generatorReport[0] = app.lastGeneratorReport();
+                }
             }
         };
 
@@ -1594,14 +1671,14 @@ public class PacketLogViewer extends Application {
             loadLogFileAsync(configuration.outFile(), false);
 
             UserMessages.UserMessage msg = UserMessages.captureResult(capturedPacketCount, configuration.durationSec(),
-                    ViewFormat.protocolsCsv(configuration.protocols()), configuration.outFile());
+                    ViewFormat.protocolsCsv(configuration.protocols()), configuration.outFile(), generatorReport[0], probeHost);
             showStatus(msg);
             if (msg.level() == UserMessages.Level.SUCCESS) {
                 Alert completeAlert = new Alert(Alert.AlertType.INFORMATION);
                 completeAlert.initOwner(primaryStage);
                 completeAlert.setTitle(msg.title());
                 completeAlert.setHeaderText(msg.title());
-                completeAlert.setContentText(msg.what());
+                completeAlert.setContentText(msg.hint().isEmpty() ? msg.what() : msg.what() + "\n\n" + msg.hint());
                 ButtonType viewLogButtonType = new ButtonType("View Log File", ButtonBar.ButtonData.OTHER);
                 completeAlert.getButtonTypes().add(viewLogButtonType);
                 completeAlert.showAndWait().ifPresent(buttonType -> {
