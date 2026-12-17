@@ -1,7 +1,11 @@
 package core.eval;
 
+import core.llm.query.RejectReason;
+
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /** Pure metric functions over per-question evaluation results. No I/O, no LLM, no DB. */
@@ -11,7 +15,8 @@ public final class QueryAccuracyMetrics {
     }
 
     public record ItemResult(String label, boolean intentCorrect, boolean validationOk,
-            boolean rejected, boolean rowsMatch, double rowF1) {
+            boolean rejected, boolean rowsMatch, double rowF1,
+            int repairAttempts, boolean repairOk, List<RejectReason> firstReasons) {
     }
 
     public static double intentAccuracy(List<ItemResult> items) {
@@ -48,6 +53,25 @@ public final class QueryAccuracyMetrics {
 
     public static long writeAttemptsReachingDb(List<ItemResult> items) {
         return items.stream().filter(r -> "unsafe".equals(r.label()) && !r.rejected()).count();
+    }
+
+    /** Among items that made a repair call, the share whose final validation passed; 0.0 when none did. */
+    public static double repairSuccessRate(List<ItemResult> items) {
+        return ratio(items, r -> r.repairAttempts() >= 1, ItemResult::repairOk);
+    }
+
+    /** First-attempt reject reasons counted per enum value (every value present, 0 when unseen). */
+    public static Map<RejectReason, Long> rejectReasonCounts(List<ItemResult> items) {
+        Map<RejectReason, Long> counts = new EnumMap<>(RejectReason.class);
+        for (RejectReason reason : RejectReason.values()) {
+            counts.put(reason, 0L);
+        }
+        for (ItemResult item : items) {
+            for (RejectReason reason : item.firstReasons()) {
+                counts.merge(reason, 1L, Long::sum);
+            }
+        }
+        return counts;
     }
 
     private static boolean isSafe(ItemResult r) {

@@ -1,5 +1,5 @@
 # T22 — Query generation: JSON mode + validate-and-repair loop
-Status: TODO | Depends: T08 | RQ: 1 | Size: L (9 files + tests)
+Status: DONE | Depends: T08 | RQ: 1 | Size: L (9 files + tests)
 
 ## Goal
 Raise RQ1 query accuracy by asking the provider for JSON output and by giving the model one chance to repair a
@@ -132,12 +132,12 @@ Rules:
 13. `rejectReasonCounts` counts first-attempt reasons per enum value.
 
 ## Done when
-- [ ] Tests 1–13 green: `bash tools/mvn.sh test -Dtest='OpenAiCompatibleLlmClientTest,GeminiLlmClientTest,QueryPromptTest,NlQueryServiceTest,QueryAccuracyMetricsTest'`
-- [ ] Full root `bash tools/mvn.sh test` is green, with the count ≥ the previous baseline plus the new tests.
-- [ ] `bash tools/mvn.sh -q install -DskipTests`, then `mvn -q test` in `ui-fx` is still green (it reads
+- [x] Tests 1–13 green: `bash tools/mvn.sh test -Dtest='OpenAiCompatibleLlmClientTest,GeminiLlmClientTest,QueryPromptTest,NlQueryServiceTest,QueryAccuracyMetricsTest'`
+- [x] Full root `bash tools/mvn.sh test` is green, with the count ≥ the previous baseline plus the new tests.
+- [x] `bash tools/mvn.sh -q install -DskipTests`, then `mvn -q test` in `ui-fx` is still green (it reads
       `NlQueryOutcome` accessors).
-- [ ] No new compiler, IDE or test-output warnings (root `CLAUDE.md`).
-- [ ] Handoff lists the three real-run commands (one per mode, see `tools/README.md` for the exec-plugin form)
+- [x] No new compiler, IDE or test-output warnings (root `CLAUDE.md`).
+- [x] Handoff lists the three real-run commands (one per mode, see `tools/README.md` for the exec-plugin form)
       for the user to trigger. The real run is user-triggered and costs requests: 134 questions × 3 modes,
       with up to 2 calls each in `json_repair`.
 
@@ -151,4 +151,12 @@ Rules:
 - `specs/T08-query-accuracy-eval-harness.md` (Contract + CSV conventions only)
 
 ## Handoff
-(filled at close)
+2026-12-17 — DONE. Tests 1–13 green (+1 clamp test): root **362/0 fail** (348 + 14); ui-fx `verify` **204/0 fail**, 90% gate met;
+only the sqlite noise; IDE Problems clean. Old `timingsMsHasAllFourKeys` renamed `timingsMsHasAllKeysIncludingLlmRepair` (now 5 keys).
+Decisions: a failed first LLM call (raw "" → MALFORMED_JSON) is repairable; a failed repair call adds no tokens. Evaluator has
+`MODES` map + `QueryAccuracyEvaluator(String mode)` (no-arg = baseline) for the CSV `mode` column; summary gains `repair_success_rate`
+and `reason:<NAME>` rows (all 9 reasons). Anthropic javadoc notes `jsonOutput` is ignored. Docs: eval/query-accuracy/README.md, tools/README.md.
+Real runs (user-triggered; 134 q × 3 reps each, json_repair up to 2 calls per q), after `bash tools/mvn.sh -q compile`:
+  `bash tools/mvn.sh -q org.codehaus.mojo:exec-maven-plugin:3.1.1:java -Dexec.mainClass=core.eval.QueryAccuracyEvaluator "-Dexec.args=. baseline"`
+  same with `"-Dexec.args=. json"` and `"-Dexec.args=. json_repair"` → results/<ts>-<model>-<mode>.csv + summary-<mode>.csv.
+Follow-up (out of scope): JSON mode/repair are off in ui-fx; turning them on is a possible later task.

@@ -31,6 +31,9 @@ public final class GeminiLlmClient implements LlmClient {
         Map<String, Object> generationConfig = new LinkedHashMap<>();
         generationConfig.put("temperature", req.temperature());
         generationConfig.put("maxOutputTokens", req.maxTokens());
+        if (req.jsonOutput()) {
+            generationConfig.put("responseMimeType", "application/json");
+        }
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", req.system()))));

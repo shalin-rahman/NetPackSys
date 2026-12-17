@@ -65,4 +65,17 @@ public class QueryPromptTest {
                 java.util.regex.Pattern.compile("\"field\":\"(dst_ip|src_ip)\",\"op\":\"=\"").matcher(prompt).find();
         assertTrue(hasAddressContactedExample, "expected a worked example filtering dst_ip or src_ip with op '='");
     }
+
+    @Test
+    public void repairPromptHasQuestionReasonsAndTrimmedPreviousOutput() {
+        String previous = "{\"intent\":\"COUNT\"," + "x".repeat(3000) + "}";
+        String prompt = QueryPrompt.repairPrompt("how many packets?", previous,
+                java.util.List.of(RejectReason.UNKNOWN_FIELD, RejectReason.LIMIT_MISSING));
+
+        assertTrue(prompt.contains("how many packets?"), prompt);
+        assertTrue(prompt.contains("UNKNOWN_FIELD") && prompt.contains("LIMIT_MISSING"), prompt);
+        assertTrue(prompt.contains("unknown field") && prompt.contains("limit"), prompt);
+        assertTrue(prompt.contains(previous.substring(0, 2000)), "first 2000 chars kept");
+        assertFalse(prompt.contains(previous.substring(0, 2001)), "trimmed to 2000 chars");
+    }
 }

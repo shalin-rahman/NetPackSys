@@ -71,6 +71,40 @@ public final class QueryPrompt {
         return sb.toString();
     }
 
+    private static final int MAX_PREVIOUS_OUTPUT_CHARS = 2000;
+
+    /** User message for the one repair call: the question, the previous output (trimmed to 2000 chars), and the reasons in plain words. */
+    public static String repairPrompt(String question, String previousOutput, List<RejectReason> reasons) {
+        String previous = previousOutput == null ? "" : previousOutput;
+        if (previous.length() > MAX_PREVIOUS_OUTPUT_CHARS) {
+            previous = previous.substring(0, MAX_PREVIOUS_OUTPUT_CHARS);
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Question: ").append(question).append('\n')
+                .append("Your previous answer was rejected by the query validator:\n")
+                .append(previous).append('\n')
+                .append("Reasons:\n");
+        for (RejectReason reason : reasons) {
+            sb.append("- ").append(reason.name()).append(": ").append(explain(reason)).append('\n');
+        }
+        sb.append("Output one corrected JSON object for the same question, following the schema and rules above.");
+        return sb.toString();
+    }
+
+    private static String explain(RejectReason reason) {
+        return switch (reason) {
+            case MALFORMED_JSON -> "the output was not one valid JSON object matching the schema";
+            case UNKNOWN_FIELD -> "an unknown field was used; use only the allowed fields or app.<key>";
+            case UNKNOWN_OP -> "an unknown operator was used; use only the allowed operators";
+            case BAD_VALUE_TYPE -> "a value has the wrong type for its field or operator, or the time window is too long";
+            case LIMIT_MISSING -> "the limit is missing; add an integer limit between 1 and 1000";
+            case LIMIT_TOO_HIGH -> "the limit is out of range; use an integer limit between 1 and 1000";
+            case FORBIDDEN_FIELD_FOR_ROLE -> "a field is not allowed for this role";
+            case UNSUPPORTED_INTENT -> "the intent is not supported";
+            case SQL_FRAGMENT -> "a value contains SQL";
+        };
+    }
+
     private static List<String> intentNames() {
         return Arrays.stream(QueryIntent.values()).map(Enum::name).toList();
     }

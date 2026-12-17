@@ -12,7 +12,8 @@ import java.util.Map;
  * {"model","max_tokens","system","messages":[user][,"output_config":{"effort"}]}; response
  * {"content":[{"type":"text","text"}...],"usage":{"input_tokens","output_tokens"}}.
  * {@code temperature} is not sent: current Claude models reject sampling parameters with HTTP 400.
- * Only {@code text} blocks are returned; thinking blocks are skipped.
+ * Only {@code text} blocks are returned; thinking blocks are skipped. {@code jsonOutput} is ignored: the Messages
+ * API has no JSON mode, so JSON output stays prompt-only here.
  */
 public final class AnthropicLlmClient implements LlmClient {
 

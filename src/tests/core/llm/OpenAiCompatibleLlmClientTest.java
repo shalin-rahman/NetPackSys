@@ -82,4 +82,22 @@ public class OpenAiCompatibleLlmClientTest {
             assertEquals(1, s.requests.size());
         }
     }
+
+    @Test
+    public void jsonOutputTrueSendsJsonObjectResponseFormat() throws Exception {
+        try (StubHttpServer s = new StubHttpServer(i -> StubHttpServer.Reply.ok(OK))) {
+            new OpenAiCompatibleLlmClient(config(s.url("/"), "k", 5, null))
+                    .complete(new LlmRequest("s", "u", 0.0, 10, true));
+            assertTrue(s.last().body().contains("\"response_format\":{\"type\":\"json_object\"}"), s.last().body());
+        }
+    }
+
+    @Test
+    public void jsonOutputFalseLeavesResponseFormatOut() throws Exception {
+        try (StubHttpServer s = new StubHttpServer(i -> StubHttpServer.Reply.ok(OK))) {
+            new OpenAiCompatibleLlmClient(config(s.url("/"), "k", 5, null))
+                    .complete(new LlmRequest("s", "u", 0.0, 10, false));
+            assertFalse(s.last().body().contains("response_format"), s.last().body());
+        }
+    }
 }

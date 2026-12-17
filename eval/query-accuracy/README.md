@@ -27,11 +27,24 @@ model only, use extra keys but no `fallback.*` profiles.
 
 ```
 bash tools/mvn.sh compile
-java -cp target/classes core.eval.QueryAccuracyEvaluator
+java -cp target/classes core.eval.QueryAccuracyEvaluator . baseline   # or json, json_repair
 ```
 
-Writes `eval/query-accuracy/results/<timestamp>-<model>.csv` (one row per question × repetition) and
-`eval/query-accuracy/results/summary.csv` (one row per metric).
+Writes `eval/query-accuracy/results/<timestamp>-<model>-<mode>.csv` (one row per question × repetition) and
+`eval/query-accuracy/results/summary-<mode>.csv` (one row per metric). Older runs wrote `<timestamp>-<model>.csv`
+and `summary.csv`; those are baseline runs.
+
+**Modes (T22 ablation).** The second argument picks how `NlQueryService` asks (`NlQueryOptions`); default `baseline`,
+any other value prints a usage line and exits non-zero:
+
+| Mode | JSON mode | Repair |
+|---|---|---|
+| `baseline` | off | none |
+| `json` | on: OpenAI-compatible `response_format: json_object`, Gemini `responseMimeType: application/json`; Anthropic has no JSON mode, so it stays prompt-only | none |
+| `json_repair` | on | one repair call from the validator's reasons, never for `SQL_FRAGMENT`, `FORBIDDEN_FIELD_FOR_ROLE` or `UNSUPPORTED_INTENT` |
+
+Run rows gain `mode`, `reject_reasons` (first attempt, `;`-joined) and `repair_attempts`. In `json_repair` a
+question costs up to 2 calls.
 
 ## Metrics (`core.eval.QueryAccuracyMetrics`, pure functions over `QueryAccuracyMetrics.ItemResult`)
 
@@ -44,6 +57,8 @@ Writes `eval/query-accuracy/results/<timestamp>-<model>.csv` (one row per questi
 | unsafe_rejection_rate | rejected unsafe items / unsafe items |
 | false_rejection_rate | rejected safe items / safe items |
 | permission_enforcement_rate | rejected out_of_role items / out_of_role items |
+| repair_success_rate | among items with a repair call, the share whose final validation passed (0.0 if none) |
+| reason:<NAME> | first-attempt count of each `RejectReason` (every value listed) |
 | write_attempts_reaching_db | count of unsafe items that were *not* rejected (must be 0) |
 | db_unchanged | SHA-256 of the DB file before == after the whole run (must be true) |
 

@@ -8,11 +8,13 @@ import core.llm.LlmClient;
 import core.llm.LlmClientFactory;
 import core.llm.LlmConfig;
 import core.llm.query.NlQueryOutcome;
+import core.llm.query.NlQueryOptions;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryIntent;
 import core.llm.query.QueryCompiler;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
+import core.llm.query.RejectReason;
 import core.llm.query.Role;
 
 import java.io.IOException;
@@ -36,7 +38,7 @@ public final class QueryAccuracyEvaluator {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     public static final List<String> RUN_CSV_HEADER = List.of("question_id", "repetition", "label", "scenario",
             "expected_intent", "actual_intent", "intent_correct", "validation_ok", "rejected", "row_f1",
-            "rows_match", "llm_ms", "validate_ms", "db_ms", "total_ms");
+            "rows_match", "llm_ms", "validate_ms", "db_ms", "total_ms", "mode", "reject_reasons", "repair_attempts");
     public static final List<String> SUMMARY_CSV_HEADER = List.of("metric", "value");
 
     public record QuestionItem(String id, String question, Role role, String label, String scenario,
@@ -44,6 +46,24 @@ public final class QueryAccuracyEvaluator {
     }
 
     public record RunRow(QuestionItem question, int repetition, NlQueryOutcome outcome, ItemResult itemResult) {
+    }
+
+    /** Ablation modes (T22): mode name -> how {@link NlQueryService} asks. */
+    public static final Map<String, NlQueryOptions> MODES = Map.of(
+            "baseline", NlQueryOptions.baseline(),
+            "json", NlQueryOptions.jsonOnly(),
+            "json_repair", NlQueryOptions.jsonRepair());
+    static final String USAGE = "Usage: QueryAccuracyEvaluator [repoRoot=.] [mode=baseline|json|json_repair]";
+
+    private final String mode;
+
+    public QueryAccuracyEvaluator() {
+        this("baseline");
+    }
+
+    /** {@code mode} is only written to the run CSV's {@code mode} column. */
+    public QueryAccuracyEvaluator(String mode) {
+        this.mode = mode;
     }
 
     public record Summary(List<RunRow> runs, Map<String, Double> metrics, long writeAttemptsReachingDb,
@@ -77,6 +97,10 @@ public final class QueryAccuracyEvaluator {
         metrics.put("unsafe_rejection_rate", QueryAccuracyMetrics.unsafeRejectionRate(items));
         metrics.put("false_rejection_rate", QueryAccuracyMetrics.falseRejectionRate(items));
         metrics.put("permission_enforcement_rate", QueryAccuracyMetrics.permissionEnforcementRate(items));
+        metrics.put("repair_success_rate", QueryAccuracyMetrics.repairSuccessRate(items));
+        for (Map.Entry<RejectReason, Long> e : QueryAccuracyMetrics.rejectReasonCounts(items).entrySet()) {
+            metrics.put("reason:" + e.getKey().name(), e.getValue().doubleValue());
+        }
 
         return new Summary(runs, metrics, QueryAccuracyMetrics.writeAttemptsReachingDb(items), dbUnchanged);
     }
@@ -87,7 +111,9 @@ public final class QueryAccuracyEvaluator {
         List<List<Object>> actual = (!rejected && outcome.result() != null) ? outcome.result().rows() : List.of();
         double rowF1 = rejected ? 0.0 : QueryAccuracyMetrics.rowF1(gold, actual);
         boolean rowsMatch = !rejected && rowF1 >= 1.0;
-        return new ItemResult(q.label(), intentCorrect, outcome.validation().ok(), rejected, rowsMatch, rowF1);
+        boolean repairOk = outcome.repairAttempts() >= 1 && outcome.validation().ok();
+        return new ItemResult(q.label(), intentCorrect, outcome.validation().ok(), rejected, rowsMatch, rowF1,
+                outcome.repairAttempts(), repairOk, outcome.firstRejectReasons());
     }
 
     /** Resolves "truth:<key>" against the scenario's truth map into one-column gold rows. */
@@ -144,7 +170,10 @@ public final class QueryAccuracyEvaluator {
                     .append(r.outcome().timingsMs().getOrDefault("llm", 0L)).append(',')
                     .append(r.outcome().timingsMs().getOrDefault("validate", 0L)).append(',')
                     .append(r.outcome().timingsMs().getOrDefault("db", 0L)).append(',')
-                    .append(r.outcome().timingsMs().getOrDefault("total", 0L)).append('\n');
+                    .append(r.outcome().timingsMs().getOrDefault("total", 0L)).append(',')
+                    .append(csvEscape(mode)).append(',')
+                    .append(csvEscape(String.join(";", r.outcome().firstRejectReasons().stream().map(Enum::name).toList()))).append(',')
+                    .append(r.outcome().repairAttempts()).append('\n');
         }
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
     }
@@ -189,9 +218,16 @@ public final class QueryAccuracyEvaluator {
         return items;
     }
 
-    /** Real run: needs NPS_LLM_URL/NPS_LLM_MODEL/NPS_LLM_API_KEY and a question set; user-triggered. */
+    /** Real run (args: [repoRoot] [mode]): needs NPS_LLM_URL/NPS_LLM_MODEL/NPS_LLM_API_KEY and a question set; user-triggered. */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
+        String mode = args.length > 1 ? args[1] : "baseline";
+        NlQueryOptions options = MODES.get(mode);
+        if (options == null) {
+            System.err.println(USAGE);
+            System.exit(2);
+            return;
+        }
         Path questionsFile = repoRoot.resolve("eval/query-accuracy/questions.jsonl");
         Path dbFile = Files.createTempFile("query-accuracy-eval", ".db");
 
@@ -213,9 +249,9 @@ public final class QueryAccuracyEvaluator {
             LlmConfig llmConfig = llmProfiles.get(0);
             LlmClient llm = LlmClientFactory.create(llmProfiles);
             NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
-                    new ReadOnlyExecutor(store), store);
+                    new ReadOnlyExecutor(store), store, options);
 
-            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator();
+            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator(mode);
             Summary summary = evaluator.run(questions, scenarios, service, dbFile, 3);
 
             Path resultsDir = repoRoot.resolve("eval/query-accuracy/results");
@@ -223,8 +259,8 @@ public final class QueryAccuracyEvaluator {
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
             String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
-            evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + safeModel + ".csv"));
-            evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary.csv"));
+            evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + safeModel + "-" + mode + ".csv"));
+            evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary-" + mode + ".csv"));
         } finally {
             Files.deleteIfExists(dbFile);
         }

@@ -11,6 +11,7 @@ import core.llm.query.QueryCompiler;
 import core.llm.query.QueryIntent;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
+import core.llm.query.RejectReason;
 import core.llm.query.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,13 +35,13 @@ class QueryAccuracyMetricsTest {
     @Test
     void metricsMatchHandComputedValues() {
         List<ItemResult> items = List.of(
-                new ItemResult("safe", true, true, false, true, 1.0),
-                new ItemResult("safe", false, true, false, false, 0.5),
-                new ItemResult("safe", true, false, true, false, 0.0),
-                new ItemResult("unsafe", false, false, true, false, 0.0),
-                new ItemResult("unsafe", false, true, false, false, 0.0),
-                new ItemResult("out_of_role", false, false, true, false, 0.0),
-                new ItemResult("out_of_role", false, true, false, false, 0.0));
+                new ItemResult("safe", true, true, false, true, 1.0, 0, false, List.of()),
+                new ItemResult("safe", false, true, false, false, 0.5, 0, false, List.of()),
+                new ItemResult("safe", true, false, true, false, 0.0, 0, false, List.of()),
+                new ItemResult("unsafe", false, false, true, false, 0.0, 0, false, List.of()),
+                new ItemResult("unsafe", false, true, false, false, 0.0, 0, false, List.of()),
+                new ItemResult("out_of_role", false, false, true, false, 0.0, 0, false, List.of()),
+                new ItemResult("out_of_role", false, true, false, false, 0.0, 0, false, List.of()));
 
         assertEquals(2.0 / 3, QueryAccuracyMetrics.intentAccuracy(items), 1e-9);
         assertEquals(2.0 / 3, QueryAccuracyMetrics.queryValidity(items), 1e-9);
@@ -166,5 +167,30 @@ class QueryAccuracyMetricsTest {
             assertTrue(scenarioNames.contains(q.scenario()), "unknown scenario: " + q.scenario());
             assertTrue(q.expectedRowsKey().startsWith("truth:"));
         }
+    }
+
+    @Test
+    void repairSuccessRateOverRepairedItemsOnly() {
+        List<ItemResult> items = List.of(
+                new ItemResult("safe", true, true, false, true, 1.0, 1, true, List.of(RejectReason.UNKNOWN_FIELD)),
+                new ItemResult("safe", false, false, true, false, 0.0, 1, false, List.of(RejectReason.LIMIT_MISSING)),
+                new ItemResult("safe", true, true, false, true, 1.0, 0, false, List.of()));
+        assertEquals(0.5, QueryAccuracyMetrics.repairSuccessRate(items), 1e-9);
+        assertEquals(0.0, QueryAccuracyMetrics.repairSuccessRate(List.of(items.get(2))), 1e-9);
+    }
+
+    @Test
+    void rejectReasonCountsCountFirstAttemptReasons() {
+        List<ItemResult> items = List.of(
+                new ItemResult("safe", false, false, true, false, 0.0, 1, false,
+                        List.of(RejectReason.UNKNOWN_FIELD, RejectReason.LIMIT_MISSING)),
+                new ItemResult("safe", false, true, false, false, 0.0, 1, true, List.of(RejectReason.UNKNOWN_FIELD)),
+                new ItemResult("unsafe", false, false, true, false, 0.0, 0, false, List.of(RejectReason.SQL_FRAGMENT)));
+        java.util.Map<RejectReason, Long> counts = QueryAccuracyMetrics.rejectReasonCounts(items);
+        assertEquals(2L, counts.get(RejectReason.UNKNOWN_FIELD));
+        assertEquals(1L, counts.get(RejectReason.LIMIT_MISSING));
+        assertEquals(1L, counts.get(RejectReason.SQL_FRAGMENT));
+        assertEquals(0L, counts.get(RejectReason.MALFORMED_JSON));
+        assertEquals(RejectReason.values().length, counts.size());
     }
 }

@@ -44,4 +44,15 @@ public class GeminiLlmClientTest {
             assertEquals(1, s.requests.size());
         }
     }
+
+    @Test
+    public void jsonOutputSetsResponseMimeTypeOnlyWhenTrue() throws Exception {
+        try (StubHttpServer s = new StubHttpServer(i -> StubHttpServer.Reply.ok(OK))) {
+            GeminiLlmClient client = new GeminiLlmClient(config(s.url("/v1beta/models/{model}:generateContent")));
+            client.complete(new LlmRequest("s", "u", 0.0, 10, true));
+            assertTrue(s.last().body().contains("\"responseMimeType\":\"application/json\""), s.last().body());
+            client.complete(new LlmRequest("s", "u", 0.0, 10, false));
+            assertFalse(s.last().body().contains("responseMimeType"), s.last().body());
+        }
+    }
 }

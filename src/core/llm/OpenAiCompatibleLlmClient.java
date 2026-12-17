@@ -33,6 +33,9 @@ public final class OpenAiCompatibleLlmClient implements LlmClient {
         if (config.reasoningEffort() != null) {
             body.put("reasoning_effort", config.reasoningEffort());
         }
+        if (req.jsonOutput()) {
+            body.put("response_format", Map.of("type", "json_object"));
+        }
 
         Map<String, String> headers = config.apiKey() == null
                 ? Map.of() : Map.of("Authorization", "Bearer " + config.apiKey());
