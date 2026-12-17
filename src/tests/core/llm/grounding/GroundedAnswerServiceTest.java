@@ -2,6 +2,7 @@ package core.llm.grounding;
 
 import core.evidence.PacketEvidence;
 import core.evidence.SqliteEvidenceStore;
+import core.eval.GroundedAnswerEvaluator;
 import core.llm.LlmRequest;
 import core.llm.LlmResponse;
 import core.llm.ScriptedLlmClient;
@@ -14,6 +15,7 @@ import core.llm.query.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -138,6 +140,119 @@ public class GroundedAnswerServiceTest {
             assertEquals(Set.of("query", "bundle", "llm_explain", "verify", "total"), outcome.timingsMs().keySet());
             assertEquals(25, outcome.inputTokens());
             assertEquals(45, outcome.outputTokens());
+        }
+    }
+
+    private static final String A_B_ANSWER_JSON =
+            "{\"claims\":[{\"text\":\"Host 10.0.0.5 connected on port 22\",\"kind\":\"FACT\",\"evidence\":[]}," +
+                    "{\"text\":\"Likely an SSH login\",\"kind\":\"INTERPRETATION\",\"evidence\":[]}]," +
+                    "\"insufficient_evidence\":[]}";
+    private static final String C_ANSWER_JSON =
+            "{\"claims\":[{\"text\":\"Host 10.0.0.5 connected on port 22\",\"kind\":\"FACT\",\"evidence\":[\"E1\"]}," +
+                    "{\"text\":\"Likely an SSH login\",\"kind\":\"INTERPRETATION\",\"evidence\":[\"E1\"]}]," +
+                    "\"insufficient_evidence\":[]}";
+
+    private static String answerFor(Condition condition) {
+        return condition == Condition.C_GROUNDED ? C_ANSWER_JSON : A_B_ANSWER_JSON;
+    }
+
+    @Test
+    public void everyConditionParsesAndContentVerifiesButOnlyCCitationVerifies(@TempDir Path dir) throws Exception {
+        Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, anchor, "10.0.0.5", 22)));
+
+            for (Condition condition : Condition.values()) {
+                ScriptedLlmClient llm = new ScriptedLlmClient();
+                llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+                llm.enqueue(new LlmResponse(answerFor(condition), 15, 25, 8, "fake-model"));
+
+                ExplanationOutcome outcome = serviceFor(store, llm)
+                        .explain("who connected on port 22?", Role.ANALYST, "cap1", condition);
+
+                assertNotNull(outcome.answer(), condition.name());
+                assertFalse(outcome.answer().parseError(), condition.name());
+                assertEquals(2, outcome.contentVerified().size(), condition.name());
+                assertEquals(ClaimLabel.SUPPORTED, outcome.contentVerified().get(0).label(), condition.name());
+                assertEquals(ClaimLabel.UNCHECKABLE, outcome.contentVerified().get(1).label(), condition.name());
+                assertEquals(2, outcome.verified().size(), condition.name());
+                ClaimLabel expectedCited = condition == Condition.C_GROUNDED ? ClaimLabel.SUPPORTED : ClaimLabel.UNSUPPORTED;
+                assertEquals(expectedCited, outcome.verified().get(0).label(), condition.name());
+            }
+        }
+    }
+
+    @Test
+    public void conditionANonJsonOutputIsParseErrorWithEmptyLists(@TempDir Path dir) throws Exception {
+        Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, anchor, "10.0.0.5", 22)));
+
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            llm.enqueue(new LlmResponse("Host 10.0.0.5 connected on port 22.", 5, 10, 3, "fake-model"));
+
+            ExplanationOutcome outcome = serviceFor(store, llm)
+                    .explain("who connected on port 22?", Role.ANALYST, "cap1", Condition.A_UNGROUNDED);
+
+            assertTrue(outcome.answer().parseError());
+            assertTrue(outcome.verified().isEmpty());
+            assertTrue(outcome.contentVerified().isEmpty());
+        }
+    }
+
+    private static GroundedAnswerEvaluator.Summary runOneCase(SqliteEvidenceStore store)
+            throws Exception {
+        store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+        ScriptedLlmClient llm = new ScriptedLlmClient();
+        for (Condition condition : Condition.values()) {
+            llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            llm.enqueue(new LlmResponse(answerFor(condition), 15, 25, 8, "fake-model"));
+        }
+        GroundedAnswerEvaluator.CaseItem item = new GroundedAnswerEvaluator.CaseItem(
+                "c1", "cap1", "who connected on port 22?", Role.ANALYST, List.of(), true);
+        return new GroundedAnswerEvaluator()
+                .run(List.of(item), Map.of(), serviceFor(store, llm), 1);
+    }
+
+    @Test
+    public void evaluatorReportsContentMetricsForEveryCondition(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            GroundedAnswerEvaluator.Summary summary = runOneCase(store);
+            Map<Condition, Map<String, Double>> metrics = summary.metricsByCondition();
+
+            assertEquals(Set.of(Condition.A_UNGROUNDED, Condition.B_RAW_CONTEXT, Condition.C_GROUNDED),
+                    metrics.keySet());
+            for (Map<String, Double> m : metrics.values()) {
+                assertEquals(1.0, m.get("content_supported_pct"));
+                assertTrue(m.containsKey("traceability_rate"));
+                assertEquals(0.0, m.get("parse_error_rate"));
+            }
+            assertEquals(0.0, metrics.get(Condition.A_UNGROUNDED).get("traceability_rate"));
+            assertEquals(1.0, metrics.get(Condition.C_GROUNDED).get("traceability_rate"));
+            assertEquals(1.0, metrics.get(Condition.C_GROUNDED).get("supported_claim_pct"));
+            assertFalse(metrics.get(Condition.A_UNGROUNDED).containsKey("supported_claim_pct"));
+        }
+    }
+
+    @Test
+    public void runCsvEndsWithContentColumnsAndHasOneRowPerRun(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            GroundedAnswerEvaluator.Summary summary = runOneCase(store);
+            Path csv = dir.resolve("runs.csv");
+            new GroundedAnswerEvaluator().writeRunCsv(summary, csv);
+
+            List<String> lines = Files.readAllLines(csv);
+            assertTrue(lines.get(0).endsWith(
+                    ",total_ms,content_supported,content_unsupported,content_contradicted,parse_error"));
+            assertEquals(4, lines.size());
+            String aRow = lines.stream().filter(l -> l.contains(",A_UNGROUNDED,")).findFirst().orElseThrow();
+            assertTrue(aRow.endsWith(",1,0,0,false"), aRow);
+            // Citation-based columns are counted for A too: its uncited FACT is unsupported (MISSING_CITATION).
+            String[] a = aRow.split(",");
+            assertEquals("1", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("fact_claims")]);
+            assertEquals("0", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("supported")]);
+            assertEquals("1", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("unsupported")]);
         }
     }
 }

@@ -1,5 +1,8 @@
 # T11 — Grounded answer pipeline (conditions A/B/C)
 Status: DONE | Depends: T04, T09, T10 | RQ: 2 | Size: M
+> **Superseded in part by T23 (2026-12-17):** A/B no longer return free text. `answer` is parsed and `verified` is
+> filled for every condition, and `ExplanationOutcome` gained `contentVerified`. The "C only" comments below
+> describe T11 as built.
 
 ## Goal
 One service call: question → evidence (via the query-accuracy pipeline) → explanation under a chosen condition → verified claims.

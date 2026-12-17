@@ -121,7 +121,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | DONE |
 | T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | IN_PROGRESS |
 | T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | DONE |
-| T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | TODO |
+| T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | DONE |
 | T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | TODO |
 | T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | TODO |
 
@@ -251,8 +251,12 @@ about 154/156 C rows never reached the explanation step, and only C was scored a
 - **T22 (RQ1):** asks for provider JSON mode (plain `json_object`, no strict schema; user decision) and makes one
   repair call from the `RejectReason`s. It is never made for `SQL_FRAGMENT`, `FORBIDDEN_FIELD_FOR_ROLE` or
   `UNSUPPORTED_INTENT`. Measured as `baseline` / `json` / `json_repair`.
-- **T23:** gives A/B/C the same JSON answer and scores every condition with a citation-free content check against
-  the same bundle (user decision).
+- **T23 (DONE 2026-12-17):** gives A/B/C the same JSON answer and scores every condition with a citation-free
+  content check against the same bundle (user decision). Every condition gets the same 800-token budget, and
+  `verify` also runs on all of them. A/B's citation columns are therefore "unsupported" by construction: compare
+  on the `content_*` metrics. The scoring limits are listed in `eval/grounded-answer/README.md` → *Current scope
+  and limitations*: per-atom matching with no row check, four atom types only, model-chosen FACT/INTERPRETATION,
+  all-or-nothing parsing, and a 50-item bundle cap. T18's write-up must report them. No real run since T23.
 - **T24:** adds `oracle` evidence from a hand-written `gold_query` per case.
 - **T25:** adds condition D, one verify-then-revise round.
 

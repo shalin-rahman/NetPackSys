@@ -32,6 +32,11 @@ public final class GroundedAnswerMetrics {
         return ratio(checkable, c -> true, c -> c.label() == ClaimLabel.SUPPORTED);
     }
 
+    /** SUPPORTED / all FACT claims (UNCHECKABLE stays in the denominator), so it shares one base with the other rates. */
+    public static double supportedFactPct(List<ClaimResult> claims) {
+        return ratio(factClaims(claims), c -> true, c -> c.label() == ClaimLabel.SUPPORTED);
+    }
+
     public static double unsupportedClaimPct(List<ClaimResult> claims) {
         return ratio(factClaims(claims), c -> true, c -> c.label() == ClaimLabel.UNSUPPORTED);
     }

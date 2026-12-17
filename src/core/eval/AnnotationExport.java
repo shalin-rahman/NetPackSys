@@ -20,9 +20,9 @@ import java.util.Set;
 
 /**
  * Picks a fixed-seed random sample of (case, condition) answers and splits each into claims for
- * manual annotation: condition C's structured {@code GroundedAnswer} claims are used as-is, A/B's
- * free text is split into sentences. Only the first repetition of each sampled (case, condition)
- * pair is used, since annotation judges answer quality, not the repeated-run variance.
+ * manual annotation: every condition's parsed {@code GroundedAnswer} claims are used as-is; an answer
+ * that failed to parse falls back to its raw text split into sentences. Only the first repetition of each
+ * sampled (case, condition) pair is used, since annotation judges answer quality, not the repeated-run variance.
  */
 public final class AnnotationExport {
 
@@ -63,11 +63,9 @@ public final class AnnotationExport {
     }
 
     private static List<String> splitClaims(RunRow r) {
-        if (r.condition() == Condition.C_GROUNDED) {
-            GroundedAnswer answer = r.outcome().answer();
-            if (answer != null && !answer.parseError() && !answer.claims().isEmpty()) {
-                return answer.claims().stream().map(Claim::text).toList();
-            }
+        GroundedAnswer answer = r.outcome().answer();
+        if (answer != null && !answer.parseError() && !answer.claims().isEmpty()) {
+            return answer.claims().stream().map(Claim::text).toList();
         }
         String text = r.outcome().rawLlmOutput();
         if (text == null || text.isBlank()) {

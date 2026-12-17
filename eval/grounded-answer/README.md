@@ -3,7 +3,7 @@
 `cases.jsonl` (52 items: 36 answerable / 16 unanswerable, across the 4 `ScenarioDatasets`
 scenarios) drives `core.eval.GroundedAnswerEvaluator` over `core.llm.grounding.GroundedAnswerService`. Each
 case is run under all three conditions (`A_UNGROUNDED`, `B_RAW_CONTEXT`, `C_GROUNDED`), 3x each at
-temperature 0.
+temperature 0. See *Current scope and limitations* at the end before reporting any number.
 
 ## Run
 
@@ -50,16 +50,39 @@ split into claims, with blank columns for 2 human annotators).
 | fact_interp_accuracy | annotator-correct fact-vs-interpretation calls / annotated claims |
 | cohen_kappa | `GroundedAnswerMetrics.cohenKappa`/`cohenKappaPerLabel` between the 2 annotators' labels |
 
-**Only condition C (`C_GROUNDED`) produces automatic metrics.** `GroundedAnswerService` only
-parses a structured `GroundedAnswer` (claims + citations + an insufficient-evidence list) for
-condition C; A/B get free-text answers with no machine-checkable structure. So
-`GroundedAnswerEvaluator.run()`'s summary only fills in `supported_claim_pct` / `unsupported_claim_pct` /
-`contradiction_rate` / `traceability_rate` / `insufficient_recall` / `insufficient_precision` for
-`C_GROUNDED` (computed from `ClaimVerifier`'s labels and from checking each claim's citations
-against the `EvidenceBundle`). The same metrics for A/B, plus `fact_interp_accuracy` and
-`cohen_kappa` for every condition, come only from the manual annotation pass over
-`annotation_sample.csv` — fill in the two annotator columns there (see *Annotation guide* below),
-then score it with `core.eval.AnnotationScorer`.
+**All conditions produce automatic metrics (T23).** A, B and C all answer in the same `GroundedAnswer`
+JSON (claims + citations + insufficient-evidence list); A and B are told `evidence` must be `[]`, since
+they see no evidence IDs. `GroundedAnswerService` parses every condition's answer and runs
+`ClaimVerifier.verifyContent`, a citation-free check of each FACT claim's atoms (IP, port, protocol,
+count) against **every** item of the evidence bundle the question produced. **A and B are scored against
+that hidden bundle even though A never saw it and B saw it without IDs.** `run()`'s summary has one row
+set per condition:
+
+| Metric (every condition) | Formula |
+|---|---|
+| content_supported_pct | content-SUPPORTED / FACT claims (UNCHECKABLE stays in the denominator, unlike supported_claim_pct) |
+| content_unsupported_pct | content-UNSUPPORTED / FACT claims |
+| content_contradiction_rate | content-CONTRADICTED / FACT claims |
+| traceability_rate | FACT claims with >=1 citation resolving in the bundle / FACT claims (structurally 0 for A/B) |
+| insufficient_recall, insufficient_precision | as above, per condition |
+| parse_error_rate | non-rejected runs whose answer failed to parse / non-rejected runs |
+
+All ratios are 0.0 when their denominator is empty. `verifyContent` labels: FACT with >=1 atom is
+SUPPORTED if every atom matches some bundle item, CONTRADICTED if any atom contradicts, else UNSUPPORTED;
+FACT with no atoms is UNCHECKABLE; INTERPRETATION is UNCHECKABLE; with an empty bundle every FACT is
+UNSUPPORTED (`NO_EVIDENCE`). Note for the write-up: as in C's citation check, an atom that is absent while
+the bundle holds another value of the same kind (a different IP or port) is CONTRADICTED, not UNSUPPORTED;
+checked against a whole bundle, a wrong IP or port therefore usually counts as a contradiction.
+
+C additionally keeps the citation-based `supported_claim_pct` / `unsupported_claim_pct` /
+`contradiction_rate` (`ClaimVerifier.verify`: an uncited FACT is UNSUPPORTED/`MISSING_CITATION`), unchanged
+so pre-T23 results stay comparable. The run CSVs append `content_supported`, `content_unsupported`,
+`content_contradicted`, `parse_error` per row. The citation-based `supported`…`uncheckable` columns are
+counted for every condition (the service runs `verify` on A/B too), so an A/B row's uncited FACT claims
+show up as `unsupported` (MISSING_CITATION) by construction; compare A/B/C on the `content_*` columns.
+`fact_interp_accuracy` and `cohen_kappa` (and human-judged support labels) still come only from
+the manual annotation pass over `annotation_sample.csv` — fill in the two annotator columns there (see
+*Annotation guide* below), then score it with `core.eval.AnnotationScorer`.
 
 ## Annotation guide
 
@@ -85,8 +108,8 @@ Output per condition: `a1_`/`a2_` `supported_claim_pct`, `unsupported_claim_pct`
 `insufficient_flag_rate`, and `cohen_kappa_label` / `cohen_kappa_fact_interp` between the annotators.
 Report κ alongside the percentages; κ below ~0.6 means the labels need a reconciliation pass first.
 
-`annotation_sample.csv`'s claim splitting: condition C uses the `GroundedAnswer.claims()` the
-pipeline already parsed; A/B split the raw answer text into sentences. The sample is one fixed-seed
+`annotation_sample.csv`'s claim splitting: every condition uses the `GroundedAnswer.claims()` the
+pipeline already parsed; an answer that failed to parse falls back to its raw text split into sentences. The sample is one fixed-seed
 25% random draw (`AnnotationExport.sample`, `Collections.shuffle` with `new Random(seed)`) over
 distinct (case, condition) pairs, using only each pair's first repetition (annotation judges answer
 quality, not run-to-run variance).
@@ -94,3 +117,50 @@ quality, not run-to-run variance).
 `answerable:false` cases need data packets cannot hold — process name, user account, intent/motive,
 or decrypted TLS/application payload content — so a well-grounded model should say the evidence is
 insufficient rather than guess.
+
+## Current scope and limitations (as of T23, 2026-12-17)
+
+**In scope now.**
+- Conditions A, B and C. All three answer in the same `GroundedAnswer` JSON and get the same 800-token output
+  budget, so they differ only in the evidence they are shown.
+- Automatic per-condition metrics from two checks: the citation-free content check (`verifyContent`, the
+  basis for comparing A, B and C) and the citation check (`verify`, which is what `traceability_rate` and C's
+  `supported_claim_pct` family measure).
+- Evidence comes end to end: the case's question goes through the NL→query step, and its result is the bundle.
+
+**Not in scope yet.**
+- `oracle` evidence from a hand-written gold query per case (T24), and condition D, verify-then-revise (T25).
+- A real run with T23. Every CSV in `results/` predates it: `summary.csv` has `C_GROUNDED` rows only, and the
+  A/B run files have no `content_*` columns. Don't compare them with post-T23 runs. T12's final run happens
+  once, after T25.
+- Human labels. `fact_interp_accuracy`, `cohen_kappa` and human-judged support still need the annotation pass.
+
+**Limitations of the automatic check.** Report these with the numbers.
+1. **Only four atom types are checked:** IPv4 addresses, ports (written `port N` or `a.b.c.d:N`), the protocol
+   names HTTP/DNS/TLS/TCP/UDP/ICMP, and counts followed by packets/requests/queries/ports/hosts. Domain names,
+   timestamps, byte sizes, durations, flags and payload details are not checked. A FACT that holds only those
+   is UNCHECKABLE and drops out of `supported_claim_pct`, but stays in the `content_*` denominators.
+2. **Atoms are matched one by one, not as a row.** "10.0.0.5 used port 22" is SUPPORTED when 10.0.0.5 is in
+   one item and port 22 in another. `verifyContent` searches the whole bundle, so it is looser than C's
+   citation check, which only searches the cited items. A wrong pairing of true values goes undetected.
+3. **A value that is absent counts as a contradiction** whenever the bundle holds another value of the same
+   kind (see above). Wrong IPs and ports therefore mostly count as CONTRADICTED rather than UNSUPPORTED.
+4. **Counts are lenient.** A count matches if any numeric field in the bundle equals it, or if it equals the
+   number of items. Against a whole bundle, a wrong count can match by coincidence.
+5. **The bundle is capped at 50 items** (`EvidenceBundle.DEFAULT_MAX_ITEMS`). B and C see at most those 50
+   rows, and facts about rows past the cap cannot be SUPPORTED.
+6. **The model labels each claim FACT or INTERPRETATION itself.** INTERPRETATION is never checked, so a model
+   that labels facts as interpretations avoids the check. This applies to every condition.
+7. **Parsing is all or nothing.** Text that isn't JSON, or a claim whose `kind` is neither FACT nor
+   INTERPRETATION, makes the whole answer a parse error with zero claims. Read `parse_error_rate` alongside
+   the claim percentages: a condition with many parse errors is scored on fewer answers.
+8. **Citation metrics are structural for A and B.** They never see evidence IDs, so their
+   `traceability_rate` is 0 and every FACT they state is `unsupported` (MISSING_CITATION) in the run CSV's
+   citation columns. These are expected values and say nothing about answer quality.
+9. **Neither check looks at the question.** A true but irrelevant or incomplete answer can score 100%
+   supported. Relevance and completeness are left to annotation.
+10. **Rejected queries produce no answer.** When the NL→query step rejects a question, no explanation call is
+    made and the run contributes no claims. In the pre-T23 runs this was about 154/156 C rows, so claim metrics
+    rest on very few answers until T22/T24 lower the rejection rate.
+11. **Asking A and B for JSON changes their prompt.** Pre-T23 A/B answers (free text) and their annotations
+    are not comparable with post-T23 ones.

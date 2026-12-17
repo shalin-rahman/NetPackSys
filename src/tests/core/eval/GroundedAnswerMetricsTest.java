@@ -52,6 +52,9 @@ class GroundedAnswerMetricsTest {
         assertEquals(1.0 / 5, GroundedAnswerMetrics.unsupportedClaimPct(claims), 1e-9);
         assertEquals(1.0 / 5, GroundedAnswerMetrics.contradictionRate(claims), 1e-9);
         assertEquals(4.0 / 5, GroundedAnswerMetrics.traceabilityRate(claims), 1e-9);
+        // T23: the content-check rate keeps UNCHECKABLE FACTs in the denominator, like the other rates.
+        assertEquals(2.0 / 5, GroundedAnswerMetrics.supportedFactPct(claims), 1e-9);
+        assertEquals(0.0, GroundedAnswerMetrics.supportedFactPct(List.of()), 1e-9);
 
         List<CaseResult> cases = List.of(
                 new CaseResult(false, true),   // unanswerable, flagged -> correct

@@ -37,7 +37,7 @@ public final class GroundedAnswerService {
 
         if (outcome.result() == null) {
             Map<String, Long> timings = timings(queryMs, 0, 0, 0, totalStart);
-            return new ExplanationOutcome(condition, outcome, null, "", null, List.of(),
+            return new ExplanationOutcome(condition, outcome, null, "", null, List.of(), List.of(),
                     timings, outcome.inputTokens(), outcome.outputTokens());
         }
 
@@ -61,17 +61,14 @@ public final class GroundedAnswerService {
         long llmMs = elapsedMs(llmStart);
 
         long verifyStart = System.nanoTime();
-        GroundedAnswer answer = null;
-        List<VerifiedClaim> verified = List.of();
-        if (condition == Condition.C_GROUNDED) {
-            answer = GroundedAnswer.fromJson(rawLlmOutput);
-            verified = verifier.verify(answer, bundle);
-        }
+        GroundedAnswer answer = GroundedAnswer.fromJson(rawLlmOutput);
+        List<VerifiedClaim> verified = verifier.verify(answer, bundle);
+        List<VerifiedClaim> contentVerified = verifier.verifyContent(answer, bundle);
         long verifyMs = elapsedMs(verifyStart);
 
         Map<String, Long> timings = timings(queryMs, bundleMs, llmMs, verifyMs, totalStart);
 
-        return new ExplanationOutcome(condition, outcome, bundle, rawLlmOutput, answer, verified,
+        return new ExplanationOutcome(condition, outcome, bundle, rawLlmOutput, answer, verified, contentVerified,
                 timings, outcome.inputTokens() + explainInputTokens, outcome.outputTokens() + explainOutputTokens);
     }
 

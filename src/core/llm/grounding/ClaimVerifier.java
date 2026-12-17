@@ -47,6 +47,28 @@ public final class ClaimVerifier {
             return new VerifiedClaim(claim, ClaimLabel.UNCHECKABLE, List.of());
         }
 
+        return checkAtoms(claim, cited);
+    }
+
+    /**
+     * Citation-free: each FACT claim's atoms are checked against every bundle item; INTERPRETATION -> UNCHECKABLE.
+     * Citations in the claim are ignored, so answers that never saw evidence IDs (conditions A/B) can be scored.
+     */
+    public List<VerifiedClaim> verifyContent(GroundedAnswer answer, EvidenceBundle bundle) {
+        List<VerifiedClaim> results = new ArrayList<>();
+        for (Claim claim : answer.claims()) {
+            if (claim.kind() == Claim.Kind.INTERPRETATION) {
+                results.add(new VerifiedClaim(claim, ClaimLabel.UNCHECKABLE, List.of()));
+            } else if (bundle.items().isEmpty()) {
+                results.add(new VerifiedClaim(claim, ClaimLabel.UNSUPPORTED, List.of("NO_EVIDENCE")));
+            } else {
+                results.add(checkAtoms(claim, bundle.items()));
+            }
+        }
+        return results;
+    }
+
+    private VerifiedClaim checkAtoms(Claim claim, List<EvidenceItem> cited) {
         List<String> contradicted = new ArrayList<>();
         List<String> unsupported = new ArrayList<>();
         int atomCount = 0;

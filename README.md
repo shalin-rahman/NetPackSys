@@ -176,9 +176,18 @@ public ExplanationOutcome explain(String question, Role role, String captureId, 
 ```
 `GroundedAnswerService` composes `NlQueryService` (to get evidence), `PromptBuilder` (to build a
 prompt grounded in that evidence, under one of three experimental conditions A/B/C used by the
-evaluation harness) and `ClaimVerifier` (to check each sentence the LLM produced against the
-evidence bundle and label it supported/unsupported) before returning an `ExplanationOutcome`.
+evaluation harness) and `ClaimVerifier` before returning an `ExplanationOutcome`. Every condition answers
+as JSON claims, each labelled FACT or INTERPRETATION. `ClaimVerifier` checks each FACT claim's IPs, ports,
+protocols and counts against the evidence twice:
+- `verify` searches only the evidence items the claim cites;
+- `verifyContent` ignores citations and searches the whole bundle, so ungrounded answers can be scored the
+  same way.
+
+Each claim gets one label: supported, unsupported, contradicted or uncheckable.
 The LLM is never trusted on its own; its output is treated as a hypothesis to verify, not a fact.
+The check only matches those four kinds of values one at a time: it does not check whether two of them
+appear in the same row, and it does not judge relevance. Domain names, timestamps and sizes are not checked
+at all. See `eval/grounded-answer/README.md` → *Current scope and limitations*.
 
 ## Repository — the evidence and alert stores
 
@@ -338,7 +347,9 @@ otherwise.
 The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics views, demo
 scenarios, animated visuals, evidence replay, LLM settings, capture-failure reporting) is tracked in
 specs `T13`–`T13i` and `T16`. All of it is implemented and checked in the running app. The LLM query-accuracy and grounded-answer
-evaluation work is tracked in `T08`-`T12`. See
+evaluation work is tracked in `T08`-`T12` and `T22`-`T25`. As of 2026-12-17, T22 and T23 are done. T23 scores
+conditions A, B and C with the same automatic check. T24 (oracle evidence), T25 (condition D) and T12's final
+real run are still open, so no post-T23 grounded-answer numbers exist yet. See
 [specs/README.md](specs/README.md) for the full, current task index and status, and
 [ui-fx/README.md](ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
 summary and known limitations.

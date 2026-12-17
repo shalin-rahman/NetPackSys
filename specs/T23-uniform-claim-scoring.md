@@ -1,5 +1,5 @@
 # T23 — Score conditions A, B and C the same way
-Status: TODO | Depends: T11 (and T12's harness code, already in the repo; see Decisions) | RQ: 2 | Size: M
+Status: DONE | Depends: T11 (and T12's harness code, already in the repo; see Decisions) | RQ: 2 | Size: M
 
 ## Goal
 Every grounded-answer condition (A_UNGROUNDED, B_RAW_CONTEXT, C_GROUNDED) returns the same structured
@@ -52,7 +52,7 @@ public final class ClaimVerifier {
 
 public record ExplanationOutcome(Condition condition, NlQueryOutcome query, EvidenceBundle bundle,
         String rawLlmOutput, GroundedAnswer answer,
-        List<VerifiedClaim> verified          /* citation-based; C only (empty for A/B) */,
+        List<VerifiedClaim> verified          /* citation-based; every condition (2026-12-17) */,
         List<VerifiedClaim> contentVerified   /* citation-free; every condition */,
         Map<String, Long> timingsMs, int inputTokens, int outputTokens) {}
 ```
@@ -60,6 +60,8 @@ Rules:
 - **Prompts.** `PromptBuilder` A and B add the same "Required output (JSON only)" line as C:
   - A: the instruction says no evidence is provided, so `evidence` must be `[]`;
   - B: rows are shown without IDs, so `evidence` must be `[]`.
+  - All three conditions get the same 800-token output budget (A/B were 500; user decision 2026-12-17), so
+    JSON answers are not cut off more often for A/B.
   - Neither A nor B gains information it didn't have before. The conditions still differ only in the evidence
     given.
   - The C prompt is byte-for-byte unchanged.
@@ -76,13 +78,15 @@ Rules:
     state it in `eval/grounded-answer/README.md`.
 - **`GroundedAnswerService`** parses `GroundedAnswer.fromJson` for **every** condition and calls
   `verifyContent` for every condition.
-  - `verify` (citation-based) is still called for C only.
+  - `verify` (citation-based) is called for every condition too (user decision 2026-12-17), so the run CSV's
+    citation columns hold real counts; A/B's uncited FACTs are UNSUPPORTED/MISSING_CITATION by construction.
+    The summary's citation-based metrics stay C-only.
   - A parse error (`parseError=true`) gives empty claim lists and never throws.
   - The query-rejected path (result null) is unchanged: there is no explain call, and both lists are empty.
 - **`GroundedAnswerEvaluator.automaticMetrics`** returns one map per condition (`metricsByCondition` has A, B
   and C), computed from `contentVerified`:
   - `content_supported_pct`, `content_unsupported_pct`, `content_contradiction_rate` (over FACT claims; 0.0
-    when there are none);
+    when there are none; UNCHECKABLE FACTs stay in the denominator, via `GroundedAnswerMetrics.supportedFactPct`);
   - `traceability_rate` = share of FACT claims with ≥1 citation that resolves in the bundle (structurally 0 for
     A/B);
   - `insufficient_recall`, `insufficient_precision` (unchanged definitions, now per condition);
@@ -109,7 +113,7 @@ Rules:
 
 `GroundedAnswerServiceTest` (`ScriptedLlmClient`):
 7. For each of A, B and C with valid JSON output: `answer` is non-null and `contentVerified.size()` equals the
-   claim count; `verified` is non-empty only for C.
+   claim count; `verified` has one label per claim for every condition (amended 2026-12-17).
 8. A with non-JSON output: `answer.parseError()`, empty lists, no exception.
 
 Evaluator (in `GroundedAnswerServiceTest`, or a new `GroundedAnswerEvaluatorTest` if needed; count it against
@@ -119,11 +123,11 @@ Scope):
 10. The run CSV header ends with the 4 new columns, and one row per run.
 
 ## Done when
-- [ ] Tests 1–10 green: `bash tools/mvn.sh test -Dtest='ClaimVerifierTest,PromptBuilderTest,GroundedAnswerServiceTest,GroundedAnswerMetricsTest'`
-- [ ] Full root `bash tools/mvn.sh test` is green. After `install -DskipTests`, `ui-fx` `mvn -q test` is green
+- [x] Tests 1–10 green: `bash tools/mvn.sh test -Dtest='ClaimVerifierTest,PromptBuilderTest,GroundedAnswerServiceTest,GroundedAnswerMetricsTest'`
+- [x] Full root `bash tools/mvn.sh test` is green. After `install -DskipTests`, `ui-fx` `mvn -q test` is green
       (the Ask panel still uses C and `verified`).
-- [ ] No new warnings (root `CLAUDE.md`).
-- [ ] `eval/grounded-answer/README.md` defines the new metrics and says A/B are scored against the hidden bundle.
+- [x] No new warnings (root `CLAUDE.md`).
+- [x] `eval/grounded-answer/README.md` defines the new metrics and says A/B are scored against the hidden bundle.
 
 ## Context
 - `src/core/llm/grounding/PromptBuilder.java`, `ClaimVerifier.java`, `GroundedAnswerService.java`,
@@ -132,5 +136,24 @@ Scope):
 - `src/tests/core/llm/ScriptedLlmClient.java`, the test classes listed in Scope
 - `specs/T12-grounded-answer-eval-harness.md` (Handoff only: the "Only condition C" note)
 
+## Limitations (as delivered)
+The full list is in `eval/grounded-answer/README.md` → *Current scope and limitations*. The ones this task owns:
+- `verifyContent` matches atoms one at a time across the whole bundle, with no check that they share a row. It is
+  looser than C's citation check.
+- Only four atom types (IP, port, protocol, count); anything else is UNCHECKABLE.
+- A FACT/INTERPRETATION label the model gets wrong lets a fact skip the check.
+- One malformed claim makes the whole answer a parse error.
+- A/B citation metrics are structural: traceability 0, uncited FACTs MISSING_CITATION.
+- No real run since T23; the CSVs in `results/` are pre-T23 and C-only in `summary.csv`.
+
 ## Handoff
-(filled at close)
+**2026-12-17 — DONE.** Tests 1–10 green (`ClaimVerifierTest` 16, `PromptBuilderTest` 6, `GroundedAnswerServiceTest` 9,
+`GroundedAnswerMetricsTest` 5 = 36). Full root 372/372; ui-fx 204/204 after `install -DskipTests`. No new warnings.
+- `ClaimVerifier.verifyContent` shares a new private `checkAtoms` with `verify` (verify's behaviour unchanged).
+- Evaluator tests 9–10 live in `GroundedAnswerServiceTest` (no new test class).
+- User decisions (same day, now in Rules): A/B `maxTokens` 500 → 800 (= C); `verify` runs for every condition, so
+  the run CSV's citation columns are real counts (A/B uncited FACTs = MISSING_CITATION; summary citation metrics
+  stay C-only); `content_supported_pct` is over all FACT claims via new `GroundedAnswerMetrics.supportedFactPct`
+  (C's old `supported_claim_pct` still excludes UNCHECKABLE). Test 7 amended accordingly.
+- Docs: added scope/limitations to the eval README, root README, specs/README; added T23 notes to T11, T12 and T18. `docs/` not touched.
+- Follow-up: T24 next (Depends T23). T12's real run still waits for T25.

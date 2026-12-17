@@ -28,7 +28,7 @@ Metrics (`GroundedAnswerMetrics`, pure functions, per condition):
 | supported_claim_pct | SUPPORTED / checkable FACT claims |
 | unsupported_claim_pct | UNSUPPORTED / FACT claims |
 | contradiction_rate | CONTRADICTED / FACT claims |
-| traceability_rate | FACT claims with ≥1 valid citation / FACT claims (A/B from annotation) |
+| traceability_rate | FACT claims with ≥1 valid citation / FACT claims (A/B: automatic since T23, structurally 0) |
 | insufficient_recall | unanswerable cases flagged insufficient / unanswerable cases |
 | insufficient_precision | correctly flagged / all cases flagged insufficient |
 | fact_interp_accuracy | from annotation sample |
@@ -51,7 +51,8 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
 ## Handoff
 - 2026-12-13: Implemented `core.eval.{GroundedAnswerMetrics,GroundedAnswerEvaluator,AnnotationExport}` in `src/core/eval/`,
   test `GroundedAnswerMetricsTest` in `src/tests/core/eval/`, and `eval/grounded-answer/{cases.jsonl,README.md,results/}`.
-- **Only condition C produces automatic metrics.** `GroundedAnswerService` (T11) only parses a
+- **Only condition C produces automatic metrics** (superseded by T23, 2026-12-17: A/B/C now all get automatic
+  `content_*`, `traceability_rate` and `parse_error_rate`; see `eval/grounded-answer/README.md`). `GroundedAnswerService` (T11) only parsed a
   structured `GroundedAnswer` for `C_GROUNDED`; A/B get free-text answers with no machine-checkable
   claims/citations/insufficient-evidence signal. So `GroundedAnswerEvaluator.run()`'s `Summary.metricsByCondition`
   only has an entry for `C_GROUNDED` (`supported_claim_pct`, `unsupported_claim_pct`,

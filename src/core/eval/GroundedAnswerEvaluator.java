@@ -43,7 +43,8 @@ public final class GroundedAnswerEvaluator {
     public static final List<String> RUN_CSV_HEADER = List.of("case_id", "scenario", "condition", "repetition",
             "role", "answerable", "rejected", "fact_claims", "supported", "unsupported", "contradicted",
             "uncheckable", "traceable", "insufficient_evidence_flagged", "input_tokens", "output_tokens",
-            "query_ms", "bundle_ms", "llm_explain_ms", "verify_ms", "total_ms");
+            "query_ms", "bundle_ms", "llm_explain_ms", "verify_ms", "total_ms",
+            "content_supported", "content_unsupported", "content_contradicted", "parse_error");
     public static final List<String> SUMMARY_CSV_HEADER = List.of("condition", "metric", "value");
 
     public record CaseItem(String id, String scenario, String question, Role role,
@@ -71,23 +72,27 @@ public final class GroundedAnswerEvaluator {
         }
 
         Map<Condition, Map<String, Double>> metricsByCondition = new LinkedHashMap<>();
-        metricsByCondition.put(Condition.C_GROUNDED, automaticMetrics(runs));
+        for (Condition condition : Condition.values()) {
+            metricsByCondition.put(condition, automaticMetrics(runs, condition));
+        }
         return new Summary(runs, metricsByCondition);
     }
 
     /**
-     * Metrics computable without manual annotation: only condition C produces structured
-     * {@code GroundedAnswer} claims (with citations checked against the bundle) and an
-     * insufficient-evidence signal. A/B's raw text answers need the annotation sample (see
-     * {@link AnnotationExport}) before supported/unsupported/contradiction/traceability/insufficient
-     * metrics exist for them.
+     * Metrics computable without manual annotation, for one condition. Every condition answers in the same
+     * {@code GroundedAnswer} format, so the content_* metrics come from the citation-free
+     * {@code contentVerified} labels (A/B are checked against the bundle they never saw). C also keeps the
+     * citation-based supported/unsupported/contradiction metrics from {@code verified}, comparable with pre-T23 runs.
      */
-    private Map<String, Double> automaticMetrics(List<RunRow> runs) {
-        List<GroundedAnswerMetrics.ClaimResult> claims = new ArrayList<>();
+    private Map<String, Double> automaticMetrics(List<RunRow> runs, Condition condition) {
+        List<GroundedAnswerMetrics.ClaimResult> contentClaims = new ArrayList<>();
+        List<GroundedAnswerMetrics.ClaimResult> citedClaims = new ArrayList<>();
         List<GroundedAnswerMetrics.CaseResult> cases = new ArrayList<>();
+        int answered = 0;
+        int parseErrors = 0;
 
         for (RunRow r : runs) {
-            if (r.condition() != Condition.C_GROUNDED) {
+            if (r.condition() != condition) {
                 continue;
             }
             ExplanationOutcome o = r.outcome();
@@ -98,26 +103,45 @@ public final class GroundedAnswerEvaluator {
             if (rejected || o.answer() == null) {
                 continue;
             }
-            Set<String> validIds = o.bundle() == null ? Set.of()
-                    : o.bundle().items().stream().map(EvidenceItem::id).collect(Collectors.toSet());
+            answered++;
+            if (o.answer().parseError()) {
+                parseErrors++;
+            }
+            Set<String> validIds = validIds(o);
             List<Claim> answerClaims = o.answer().claims();
-            List<VerifiedClaim> verified = o.verified();
             for (int i = 0; i < answerClaims.size(); i++) {
                 Claim claim = answerClaims.get(i);
-                ClaimLabel label = i < verified.size() ? verified.get(i).label() : ClaimLabel.UNCHECKABLE;
                 boolean hasValidCitation = claim.evidence().stream().anyMatch(validIds::contains);
-                claims.add(new GroundedAnswerMetrics.ClaimResult(claim.kind(), label, hasValidCitation));
+                contentClaims.add(new GroundedAnswerMetrics.ClaimResult(claim.kind(),
+                        labelAt(o.contentVerified(), i), hasValidCitation));
+                citedClaims.add(new GroundedAnswerMetrics.ClaimResult(claim.kind(),
+                        labelAt(o.verified(), i), hasValidCitation));
             }
         }
 
         Map<String, Double> m = new LinkedHashMap<>();
-        m.put("supported_claim_pct", GroundedAnswerMetrics.supportedClaimPct(claims));
-        m.put("unsupported_claim_pct", GroundedAnswerMetrics.unsupportedClaimPct(claims));
-        m.put("contradiction_rate", GroundedAnswerMetrics.contradictionRate(claims));
-        m.put("traceability_rate", GroundedAnswerMetrics.traceabilityRate(claims));
+        m.put("content_supported_pct", GroundedAnswerMetrics.supportedFactPct(contentClaims));
+        m.put("content_unsupported_pct", GroundedAnswerMetrics.unsupportedClaimPct(contentClaims));
+        m.put("content_contradiction_rate", GroundedAnswerMetrics.contradictionRate(contentClaims));
+        m.put("traceability_rate", GroundedAnswerMetrics.traceabilityRate(contentClaims));
         m.put("insufficient_recall", GroundedAnswerMetrics.insufficientRecall(cases));
         m.put("insufficient_precision", GroundedAnswerMetrics.insufficientPrecision(cases));
+        m.put("parse_error_rate", answered == 0 ? 0.0 : (double) parseErrors / answered);
+        if (condition == Condition.C_GROUNDED) {
+            m.put("supported_claim_pct", GroundedAnswerMetrics.supportedClaimPct(citedClaims));
+            m.put("unsupported_claim_pct", GroundedAnswerMetrics.unsupportedClaimPct(citedClaims));
+            m.put("contradiction_rate", GroundedAnswerMetrics.contradictionRate(citedClaims));
+        }
         return m;
+    }
+
+    private static Set<String> validIds(ExplanationOutcome o) {
+        return o.bundle() == null ? Set.of()
+                : o.bundle().items().stream().map(EvidenceItem::id).collect(Collectors.toSet());
+    }
+
+    private static ClaimLabel labelAt(List<VerifiedClaim> labels, int i) {
+        return i < labels.size() ? labels.get(i).label() : ClaimLabel.UNCHECKABLE;
     }
 
     public void writeRunCsv(Summary summary, Path csvFile) throws IOException {
@@ -126,25 +150,31 @@ public final class GroundedAnswerEvaluator {
             ExplanationOutcome o = r.outcome();
             boolean rejected = o.query().result() == null;
             long factClaims = 0, supported = 0, unsupported = 0, contradicted = 0, uncheckable = 0, traceable = 0;
+            long contentSupported = 0, contentUnsupported = 0, contentContradicted = 0;
             boolean flagged = false;
+            boolean parseError = false;
             if (!rejected && o.answer() != null) {
                 flagged = !o.answer().insufficientEvidence().isEmpty();
-                Set<String> validIds = o.bundle() == null ? Set.of()
-                        : o.bundle().items().stream().map(EvidenceItem::id).collect(Collectors.toSet());
+                parseError = o.answer().parseError();
+                Set<String> validIds = validIds(o);
                 List<Claim> answerClaims = o.answer().claims();
-                List<VerifiedClaim> verified = o.verified();
                 for (int i = 0; i < answerClaims.size(); i++) {
                     Claim claim = answerClaims.get(i);
                     if (claim.kind() != Claim.Kind.FACT) {
                         continue;
                     }
                     factClaims++;
-                    ClaimLabel label = i < verified.size() ? verified.get(i).label() : ClaimLabel.UNCHECKABLE;
-                    switch (label) {
+                    switch (labelAt(o.verified(), i)) {
                         case SUPPORTED -> supported++;
                         case UNSUPPORTED -> unsupported++;
                         case CONTRADICTED -> contradicted++;
                         case UNCHECKABLE -> uncheckable++;
+                    }
+                    switch (labelAt(o.contentVerified(), i)) {
+                        case SUPPORTED -> contentSupported++;
+                        case UNSUPPORTED -> contentUnsupported++;
+                        case CONTRADICTED -> contentContradicted++;
+                        case UNCHECKABLE -> { }
                     }
                     if (claim.evidence().stream().anyMatch(validIds::contains)) {
                         traceable++;
@@ -171,7 +201,11 @@ public final class GroundedAnswerEvaluator {
                     .append(o.timingsMs().getOrDefault("bundle", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("llm_explain", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("verify", 0L)).append(',')
-                    .append(o.timingsMs().getOrDefault("total", 0L)).append('\n');
+                    .append(o.timingsMs().getOrDefault("total", 0L)).append(',')
+                    .append(contentSupported).append(',')
+                    .append(contentUnsupported).append(',')
+                    .append(contentContradicted).append(',')
+                    .append(parseError).append('\n');
         }
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
     }
