@@ -155,6 +155,7 @@
                                 <exclude>PacketLogViewer*</exclude>
                                 <exclude>LlmSettingsDialog*</exclude>
                                 <exclude>UserManualWindow*</exclude>
+                                <exclude>NetworkMonitorWindow*</exclude>
                                 <exclude>view/**</exclude>
                             </excludes>
                             <rules>

@@ -1,0 +1,55 @@
+# NetPackSys network monitor (Tools -> Network Monitor in the viewer). T26.
+# Copy to monitor.properties (repo root, or the folder you start the viewer from; git-ignored) and edit.
+# Every key can also be set as an env var NPS_MON_<KEY> (e.g. NPS_MON_INTERVAL_SECONDS=30), which wins over this
+# file. NPS_MON_CONFIG may point at another file. A bad value falls back to its default and shows a warning.
+# Nothing here is secret. No LLM is used by the monitor or its report.
+
+# --- What to probe ---------------------------------------------------------------------------------------------
+# Local router: "auto" reads the routing table; or give its IP (e.g. 192.168.1.1).
+gateway=auto
+# External targets (IPs or host names), pinged each round.
+targets=1.1.1.1,8.8.8.8,9.9.9.9
+# Optional: your ISP's DNS server or a regional IXP / national exchange host, to see the near side of the ISP.
+regional_target=
+# TCP ports tried on each external target (tells "ICMP filtered" apart from "unreachable").
+tcp_ports=443,53
+
+# --- Round timing (CPU/network cost is tiny: a few small packets per second for ~10 s each round) ---------------
+interval_seconds=60
+pings_per_round=5
+timeout_ms=1000
+
+# --- DNS and HTTPS checks ------------------------------------------------------------------------------------
+dns_names=example.com,cloudflare.com
+# "system" = the resolver your OS/router hands out (usually the ISP's).
+dns_resolvers=1.1.1.1,8.8.8.8,system
+https_url=https://www.cloudflare.com/cdn-cgi/trace
+
+# --- Anomaly thresholds ----------------------------------------------------------------------------------------
+loss_pct=1.0
+jitter_ms=30
+# Latency spike: above factor x the target's normal RTT AND above the minimum.
+latency_spike_factor=3.0
+latency_spike_min_ms=100
+# Gateway RTT above this means a local (Wi-Fi/LAN) problem.
+lan_rtt_ms=20
+dns_timeout_ms=2000
+
+# --- Speed test (manual only: the "Run speed test" button) ----------------------------------------------------
+# Your plan's speeds; leave blank to skip the SLA check.
+subscribed_down_mbps=
+subscribed_up_mbps=
+# A test below this fraction of the subscribed speed is recorded as an SLA violation.
+speed_min_fraction=0.8
+speed_down_url=https://speed.cloudflare.com/__down?bytes=
+speed_up_url=https://speed.cloudflare.com/__up
+speed_down_bytes=25000000
+speed_up_bytes=10000000
+
+# --- Storage, reports, path snapshots -----------------------------------------------------------------------
+retention_days=30
+db=~/.netpacksys/monitor.db
+reports_dir=~/.netpacksys/reports
+# At most one traceroute snapshot per target in this many minutes.
+trace_cooldown_minutes=15
+trace_max_hops=20

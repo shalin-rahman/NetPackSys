@@ -178,6 +178,9 @@ public class PacketLogViewer extends Application {
     private TabPane mainTabPane;
     private Stage primaryStage;
     private UserManualWindow userManualWindow;
+    /** T26: created on first use of Tools → Network Monitor; closed in {@link #stop()}. */
+    private core.monitor.NetworkMonitor networkMonitor;
+    private NetworkMonitorWindow networkMonitorWindow;
 
     private AskPane askPane;
     private StatsPane statsPane;
@@ -366,7 +369,9 @@ public class PacketLogViewer extends Application {
                 onLlmSettingsSaved();
             }
         });
-        Menu toolsMenu = new Menu("Tools", null, llmSettingsItem);
+        MenuItem networkMonitorItem = new MenuItem("Network Monitor…");
+        networkMonitorItem.setOnAction(e -> showNetworkMonitor());
+        Menu toolsMenu = new Menu("Tools", null, llmSettingsItem, networkMonitorItem);
 
         MenuItem aboutItem = new MenuItem("About");
         aboutItem.setOnAction(e -> showAboutDialog());
@@ -1926,10 +1931,23 @@ public class PacketLogViewer extends Application {
         about.showAndWait();
     }
 
+    /** T26: Tools → Network Monitor. The monitor lives as long as the viewer, not the window. */
+    private void showNetworkMonitor() {
+        if (networkMonitorWindow == null) {
+            networkMonitor = core.monitor.NetworkMonitor.create();
+            networkMonitorWindow = new NetworkMonitorWindow(
+                    new presenter.NetworkMonitorPresenter(networkMonitor, java.time.Clock.systemDefaultZone()));
+        }
+        networkMonitorWindow.show(primaryStage);
+    }
+
     @Override
     public void stop() {
         if (evidenceSession != null) {
             evidenceSession.close();
+        }
+        if (networkMonitor != null) {
+            networkMonitor.close();
         }
     }
 

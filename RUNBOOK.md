@@ -385,3 +385,32 @@ them whole.
 - [ui-fx/README.md](ui-fx/README.md): the viewer's features, known limits and roadmap.
 - [specs/README.md](specs/README.md): the LLM-layer task list, the session rules and the global rules.
 - [CLAUDE.md](CLAUDE.md): the short version of this guide for Claude Code sessions.
+
+## 10. Network monitor and ISP evidence report (Tools menu)
+
+A lightweight monitor that tells local (Wi-Fi/LAN) faults apart from ISP faults and writes a Markdown evidence
+report for your ISP. It needs no Administrator rights, no Npcap and no LLM (task T26).
+
+1. Optional: `copy monitor.properties.example monitor.properties` (repo root; git-ignored). Set
+   `subscribed_down_mbps` / `subscribed_up_mbps` to your plan, and optionally `regional_target` (your ISP's DNS
+   server or a national IXP host). The defaults work without any file.
+2. Start the viewer (`mvn javafx:run` in `ui-fx`), then open **Tools → Network Monitor…** and press **Start**.
+   - Every 60 s it pings the gateway and 1.1.1.1 / 8.8.8.8 / 9.9.9.9, makes a TCP connect, does DNS lookups
+     (1.1.1.1, 8.8.8.8 and your system resolver) and one HTTPS request.
+   - Closing the window keeps monitoring; exiting the viewer stops it.
+3. The verdict line shows where an open problem is:
+   - **Local network**: the gateway is lost, slow or jittery.
+   - **ISP (WAN)**: the gateway is healthy but external targets fail.
+   - **DNS**: only a resolver fails.
+
+   When an ISP event starts, a traceroute plus 10 pings per hop is saved (at most once per target every 15 min).
+4. **Run speed test** (manual only) downloads 25 MB and uploads 10 MB from speed.cloudflare.com, and measures latency
+   under load.
+5. **Generate ISP report** (last 24 h / 7 d / 30 d) writes `~/.netpacksys/reports/isp-report-<from>_to_<to>.md`. It
+   holds:
+   - an SLA summary: downtime, availability, loss, average/p95/peak latency, and speed against your plan;
+   - an exact-timestamp timeline;
+   - hop-by-hop path tables;
+   - gateway health during each ISP event, the proof that the local network was fine.
+
+Data lives in `~/.netpacksys/monitor.db` (SQLite). Rows older than `retention_days` (30) are deleted automatically.

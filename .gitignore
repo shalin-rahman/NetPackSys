@@ -51,3 +51,6 @@ packet_analysis_live_log.txt
 
 ### IntelliJ project folder
 .idea/
+
+### Local network monitor config (see monitor.properties.example) ###
+monitor.properties

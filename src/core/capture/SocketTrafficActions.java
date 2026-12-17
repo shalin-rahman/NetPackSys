@@ -140,7 +140,7 @@ public final class SocketTrafficActions implements TrafficActions {
     }
 
     /** A standard recursive query for the A record of {@code name}: header, one question, no other sections. */
-    static byte[] buildDnsQuery(int id, String name) throws IOException {
+    public static byte[] buildDnsQuery(int id, String name) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(id >> 8);
         out.write(id);

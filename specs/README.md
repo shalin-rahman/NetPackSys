@@ -15,7 +15,7 @@ One file = one task = one Claude Code session. A task is **done** only when its
    **Next-task ordering** — the next task is the first match, in order:
    1. The lowest-ID task on the critical path (T00→T01→T05→T06→T07→T08→T09→T10→T11→T12) that is
       `TODO` or `IN_PROGRESS` and whose `Depends` are all `DONE`.
-   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, T20, T20b, T20c, T21, T22, T23, T24, T25, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
+   2. Else, the lowest-ID side-branch task (T02, T03, T04, T04e, T04f, T06c, T08c, T13b, T13, T13c, T13d, T13e, T13f, T13g, T13h, T13i, T13j, T14, T14b, T15, T16, T17, T18, T04h, T19, T20, T20b, T20c, T21, T22, T23, T24, T25, T26, any `T0Xb`–`T0Xg`; the UI chain runs T13b → T13 → T13c → T13d → T13f → T13g, enforced by Depends) that is `TODO` and
       whose `Depends` are all `DONE`.
    3. Else (nothing ready — a dependency is blocked), say so instead of guessing.
 1. **Fresh session per task.** Start with `/clear`, then:
@@ -124,6 +124,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | DONE |
 | T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | DONE |
 | T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | DONE |
+| T26 | Network health monitor + ISP evidence report (ui-fx Tools menu, no LLM) | T21 | – | L | IN_PROGRESS |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -268,6 +269,11 @@ about 154/156 C rows never reached the explanation step, and only C was scored a
 - **T25 (DONE 2026-12-17):** adds condition D, one verify-then-revise round (only when `verify` flags a FACT claim).
   The summary gains `revision_rate` and `DELTA_C_TO_D` rows (D minus C per evidence mode), the RQ2 headline. T12's
   real run is next (user-triggered); its Handoff has the plan.
+
+T26 was added 2026-12-17 by a direct user request: a lightweight network monitor that splits LAN faults from ISP faults and
+writes an ISP evidence report. It is a side branch, unrelated to the RQs, with no LLM anywhere (user decision). The user
+also chose: entry point is ui-fx Tools → Network Monitor only (no CLI), SQLite storage, manual-only speed test, one
+spec in one session. All of the code lives in the new `src/core/monitor/` package; existing files got additive edits only.
 
 T23–T25 build on T12's harness code. So T12's Depends gained T25: its real run and annotation happen once, with
 A/B/C/D × both evidence modes, and the next-task rule skips T12 until then. T18 now depends on T12 (so on T25)
