@@ -19,12 +19,12 @@
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>21.0.2</version>
+            <version>21.0.13</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-graphics</artifactId>
-            <version>21.0.2</version>
+            <version>21.0.13</version>
         </dependency>
         
         <!-- Testing dependencies -->
@@ -84,8 +84,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
                 <configuration>
-                    <source>21</source>
-                    <target>21</target>
+                    <release>21</release>
                     <excludes>
                         <exclude>tests/**</exclude>
                     </excludes>
@@ -152,4 +151,29 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- JDK 23+ warns at startup that JavaFX 21 loads native code and uses sun.misc.Unsafe. Grant both
+             explicitly for javafx:run (also used by run_admin.ps1). Older JDKs reject the Unsafe flag, hence the profile. -->
+        <profile>
+            <id>jdk23-javafx-access</id>
+            <activation>
+                <jdk>[23,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.openjfx</groupId>
+                        <artifactId>javafx-maven-plugin</artifactId>
+                        <configuration>
+                            <options>
+                                <option>--enable-native-access=javafx.graphics,ALL-UNNAMED</option>
+                                <option>--sun-misc-unsafe-memory-access=allow</option>
+                            </options>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

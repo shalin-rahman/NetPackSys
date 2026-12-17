@@ -179,3 +179,15 @@ adapter's own address with one line. `TrafficGenerator` has package seams `tick(
 Failure path (CaptureFailedException) still shows only the T16 message, without the generator summary.
 Manual (user, Admin+Npcap): run the 3 "Done when" manual checks in CLI and New Capture; also check the dialog's tick/disable/error/confirm flow.
 Follow-up: ui-fx/pom.xml uses -source/-target 21 → "location of system modules" WARNING (existed before T21); switch it to <release>21</release>.
+2026-12-17 — both open items fixed (still IN_PROGRESS for the manual checks). ui-fx/pom.xml now uses `<release>21</release>`;
+the "location of system modules" WARNING is gone. Failure path: new `UserMessages.withGeneratorSummary(msg, report, probeHost)`
+(shares `generatorSummary` with `captureResult`) wraps the T16 message in `captureTask.setOnFailed`; T16 hint kept. +2 UserMessagesTest.
+Root 348/0 fail; ui-fx verify 204/0 fail, 90% gate met. Remaining ui-fx WARNING is the javafx-controls effective-model one (pre-existing).
+2026-12-17 — javafx-controls/-graphics 21.0.2 → 21.0.13 (21.0.2's parent pom has duplicate profile activations, the source of the
+"6 problems ... effective model" WARNING); toolchain.md updated. ui-fx verify 204/0 fail, 90% gate met, no [WARNING]/[ERROR] lines.
+Launch checked (`mvn javafx:run`): viewer opens on 21.0.13 and loads packet_analysis_log.txt. Its console JavaFX native-access/Unsafe
+WARNINGs (JDK 25 on JavaFX 21) are identical on 21.0.2, so pre-existing; still to check: run_admin.ps1 as Admin.
+2026-12-17 — ui-fx/pom.xml: profile `jdk23-javafx-access` (JDK 23+) gives javafx:run `--enable-native-access=javafx.graphics,ALL-UNNAMED`
+and `--sun-misc-unsafe-memory-access=allow`; the JavaFX startup WARNINGs are gone. Checked: `mvn javafx:run` and run_admin.ps1 (elevated)
+both open the viewer; verify 204/0 fail. PacketLogViewer.java:470 now uses CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN (the deprecated
+CONSTRAINED_RESIZE_POLICY's documented replacement); clean compile with -Xlint deprecation is warning-free; table layout unchanged.

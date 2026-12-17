@@ -30,7 +30,7 @@ Expected test noise (not failures): SLF4J "NOP logger" warning (pcap4j), sqlite 
 
 | Dependency | Version | Used for | Docs |
 |---|---|---|---|
-| `org.openjfx:javafx-controls`, `javafx-graphics` | 21.0.2 | viewer UI | https://openjfx.io/javadoc/21/ |
+| `org.openjfx:javafx-controls`, `javafx-graphics` | 21.0.13 | viewer UI | https://openjfx.io/javadoc/21/ |
 | `javafx-maven-plugin` | 0.0.8 | `mvn javafx:run` (main `PacketLogViewer`) | https://github.com/openjfx/javafx-maven-plugin |
 | `org.mockito:mockito-core`, `mockito-junit-jupiter` (test) | 5.11.0 | presenter tests | https://javadoc.io/doc/org.mockito/mockito-core/latest/ |
 | `jacoco-maven-plugin` | 0.8.11 | `verify`: ≥ 90% LINE coverage per PACKAGE; excludes `PacketLogViewer*`, `LlmSettingsDialog*`, `UserManualWindow*`, `view/**` | https://www.jacoco.org/jacoco/trunk/doc/maven.html |

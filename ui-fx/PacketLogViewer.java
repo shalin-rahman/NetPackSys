@@ -467,7 +467,7 @@ public class PacketLogViewer extends Application {
 
     private TableView<PacketRecord> createPacketTableView() {
         TableView<PacketRecord> table = new TableView<>();
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<PacketRecord, String> frameNumberColumn = new TableColumn<>("No.");
         frameNumberColumn.setCellValueFactory(data -> new SimpleStringProperty(String.valueOf(data.getValue().frameNo())));
@@ -1697,7 +1697,8 @@ public class PacketLogViewer extends Application {
             captureInProgress = false;
             setBusy(false, null);
             Throwable failure = captureTask.getException();
-            UserMessages.UserMessage msg = UserMessages.fromException(UserMessages.Operation.CAPTURE, failure);
+            UserMessages.UserMessage msg = UserMessages.withGeneratorSummary(
+                    UserMessages.fromException(UserMessages.Operation.CAPTURE, failure), generatorReport[0], probeHost);
             if (UserMessages.captureWasRunning(failure)) {
                 // T16: whatever was written before the failure is real and already flushed; load it and warn.
                 loadLogFileAsync(configuration.outFile(), false);

@@ -260,7 +260,28 @@ public final class UserMessages {
         if (report == null) {
             return base;
         }
-        StringBuilder what = new StringBuilder(base.what());
+        String what = base.what() + generatorSummary(report, probeHost);
+        String hint = report.sent() == 0 && report.failed() > 0
+                ? "No generated request got through — check the network connection or firewall"
+                        + " (or set " + GeneratorOptions.DNS_ENV + " to your router)."
+                : base.hint();
+        return new UserMessage(base.level(), base.title(), what, hint, base.details());
+    }
+
+    /**
+     * T21: {@code msg} (e.g. a T16 capture failure) with the traffic generator summary appended to its {@code what},
+     * the same text {@link #captureResult(long, int, String, String, GeneratorReport, String)} adds.
+     */
+    public static UserMessage withGeneratorSummary(UserMessage msg, GeneratorReport report, String probeHost) {
+        if (report == null) {
+            return msg;
+        }
+        return new UserMessage(msg.level(), msg.title(), msg.what() + generatorSummary(report, probeHost),
+                msg.hint(), msg.details());
+    }
+
+    private static String generatorSummary(GeneratorReport report, String probeHost) {
+        StringBuilder what = new StringBuilder();
         if (report.sent() + report.failed() > 0) {
             what.append(" · generated ").append(formatCount(report.sent())).append(" requests");
             if (report.failed() > 0) {
@@ -271,11 +292,7 @@ public final class UserMessages {
             what.append(" · probed ").append(report.probed()).append(" ports on ").append(probeHost)
                     .append(" (").append(report.openPorts()).append(" open)");
         }
-        String hint = report.sent() == 0 && report.failed() > 0
-                ? "No generated request got through — check the network connection or firewall"
-                        + " (or set " + GeneratorOptions.DNS_ENV + " to your router)."
-                : base.hint();
-        return new UserMessage(base.level(), base.title(), what.toString(), hint, base.details());
+        return what.toString();
     }
 
     public static String fileSize(long bytes) {

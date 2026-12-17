@@ -186,6 +186,28 @@ class UserMessagesTest {
     }
 
     @Test
+    void withGeneratorSummary_captureFailure_appendsSummaryAndKeepsT16Message() {
+        UserMessage failure = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(5, new IOException()));
+        UserMessage msg = UserMessages.withGeneratorSummary(failure,
+                new GeneratorReport(2, 1, 1, 1, 30, 2), "192.168.1.1");
+        assertEquals(failure.level(), msg.level());
+        assertEquals(failure.title(), msg.title());
+        assertEquals(failure.what() + " · generated 4 requests, 1 failed · probed 30 ports on 192.168.1.1 (2 open)",
+                msg.what());
+        assertEquals(failure.hint(), msg.hint());
+        assertEquals(failure.details(), msg.details());
+    }
+
+    @Test
+    void withGeneratorSummary_noReportOrNothingGenerated_isUnchanged() {
+        UserMessage failure = UserMessages.fromException(Operation.CAPTURE,
+                new CaptureFailedException(5, new IOException()));
+        assertEquals(failure, UserMessages.withGeneratorSummary(failure, null, null));
+        assertEquals(failure, UserMessages.withGeneratorSummary(failure, GeneratorReport.NONE, "192.168.1.1"));
+    }
+
+    @Test
     void captureResult_zeroPacketsAllGeneratedFailed_hintNamesTheNetwork() {
         UserMessage msg = UserMessages.captureResult(0, 10, "ALL", "out.txt",
                 new GeneratorReport(0, 0, 0, 4, 0, 0), null);
