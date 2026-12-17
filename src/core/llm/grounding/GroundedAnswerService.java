@@ -39,9 +39,9 @@ public final class GroundedAnswerService {
         long queryMs = elapsedMs(queryStart);
 
         if (outcome.result() == null) {
-            Map<String, Long> timings = timings(queryMs, 0, 0, 0, totalStart);
+            Map<String, Long> timings = timings(queryMs, 0, 0, 0, 0, totalStart);
             return new ExplanationOutcome(condition, outcome, null, "", null, List.of(), List.of(),
-                    timings, outcome.inputTokens(), outcome.outputTokens());
+                    timings, outcome.inputTokens(), outcome.outputTokens(), null, List.of(), false);
         }
         return explainResult(question, captureId, condition, outcome, queryMs, totalStart);
     }
@@ -69,37 +69,78 @@ public final class GroundedAnswerService {
         long bundleMs = elapsedMs(bundleStart);
 
         long llmStart = System.nanoTime();
-        LlmRequest request = promptBuilder.build(condition, bundle);
-        String rawLlmOutput = "";
-        int explainInputTokens = 0;
-        int explainOutputTokens = 0;
-        try {
-            LlmResponse response = llm.complete(request);
-            rawLlmOutput = response.text() == null ? "" : response.text();
-            explainInputTokens = response.inputTokens();
-            explainOutputTokens = response.outputTokens();
-        } catch (LlmException e) {
-            rawLlmOutput = "";
-        }
+        Call first = call(promptBuilder.build(condition, bundle));
         long llmMs = elapsedMs(llmStart);
 
         long verifyStart = System.nanoTime();
+        String rawLlmOutput = first.text();
         GroundedAnswer answer = GroundedAnswer.fromJson(rawLlmOutput);
         List<VerifiedClaim> verified = verifier.verify(answer, bundle);
         List<VerifiedClaim> contentVerified = verifier.verifyContent(answer, bundle);
         long verifyMs = elapsedMs(verifyStart);
 
-        Map<String, Long> timings = timings(queryMs, bundleMs, llmMs, verifyMs, totalStart);
+        GroundedAnswer initialAnswer = answer;
+        List<VerifiedClaim> initialVerified = verified;
+        int inputTokens = outcome.inputTokens() + first.inputTokens();
+        int outputTokens = outcome.outputTokens() + first.outputTokens();
+        long reviseMs = 0;
+        boolean revised = false;
+
+        List<VerifiedClaim> flagged = condition == Condition.D_REVISED ? flagged(verified) : List.of();
+        if (!flagged.isEmpty()) {
+            long reviseStart = System.nanoTime();
+            Call revision = call(promptBuilder.buildRevision(bundle, answer, flagged));
+            reviseMs = elapsedMs(reviseStart);
+            inputTokens += revision.inputTokens();
+            outputTokens += revision.outputTokens();
+
+            GroundedAnswer revisedAnswer = GroundedAnswer.fromJson(revision.text());
+            if (!revisedAnswer.parseError()) {
+                long reverifyStart = System.nanoTime();
+                rawLlmOutput = revision.text();
+                answer = revisedAnswer;
+                verified = verifier.verify(answer, bundle);
+                contentVerified = verifier.verifyContent(answer, bundle);
+                verifyMs += elapsedMs(reverifyStart);
+                revised = true;
+            }
+        }
+
+        Map<String, Long> timings = timings(queryMs, bundleMs, llmMs, reviseMs, verifyMs, totalStart);
 
         return new ExplanationOutcome(condition, outcome, bundle, rawLlmOutput, answer, verified, contentVerified,
-                timings, outcome.inputTokens() + explainInputTokens, outcome.outputTokens() + explainOutputTokens);
+                timings, inputTokens, outputTokens, initialAnswer, initialVerified, revised);
     }
 
-    private static Map<String, Long> timings(long queryMs, long bundleMs, long llmMs, long verifyMs, long totalStart) {
+    /** FACT claims the citation-based check labelled UNSUPPORTED or CONTRADICTED: what D sends back for revision. */
+    private static List<VerifiedClaim> flagged(List<VerifiedClaim> verified) {
+        return verified.stream()
+                .filter(v -> v.claim().kind() == Claim.Kind.FACT)
+                .filter(v -> v.label() == ClaimLabel.UNSUPPORTED || v.label() == ClaimLabel.CONTRADICTED)
+                .toList();
+    }
+
+    /** One LLM call; a failed call gives empty text (which parses as a parse error) and 0 tokens. */
+    private Call call(LlmRequest request) {
+        try {
+            LlmResponse response = llm.complete(request);
+            return new Call(response.text() == null ? "" : response.text(),
+                    response.inputTokens(), response.outputTokens());
+        } catch (LlmException e) {
+            return new Call("", 0, 0);
+        }
+    }
+
+    private record Call(String text, int inputTokens, int outputTokens) {
+    }
+
+    private static Map<String, Long> timings(long queryMs, long bundleMs, long llmMs, long reviseMs, long verifyMs,
+            long totalStart) {
         Map<String, Long> timings = new LinkedHashMap<>();
         timings.put("query", queryMs);
         timings.put("bundle", bundleMs);
         timings.put("llm_explain", llmMs);
+        timings.put("llm_revise", reviseMs);
         timings.put("verify", verifyMs);
         timings.put("total", elapsedMs(totalStart));
         return timings;

@@ -126,25 +126,25 @@ class GroundedAnswerMetricsTest {
         return llm;
     }
 
-    // 3. Dry run with ScriptedLlmClient over 3 cases x 3 conditions writes 9 result rows + summary.
+    // 3. Dry run with ScriptedLlmClient over 3 cases x 4 conditions writes 12 result rows + summary (T25 adds D).
     @Test
-    void dryRunWritesNineResultRowsAndSummary(@TempDir Path tempDir) throws Exception {
+    void dryRunWritesTwelveResultRowsAndSummary(@TempDir Path tempDir) throws Exception {
         Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(tempDir.resolve("evidence.db"))) {
             store.insertAll(List.of(row("cap1", 1, anchor, "10.0.0.5", 22)));
 
-            ScriptedLlmClient llm = scriptFor(9);
+            ScriptedLlmClient llm = scriptFor(12);
             GroundedAnswerService service = serviceFor(store, llm);
 
             GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator();
             Summary summary = evaluator.run(threeCases(), Map.of(), service, 1);
-            assertEquals(9, summary.runs().size());
+            assertEquals(12, summary.runs().size());
 
             Path csv = tempDir.resolve("runs.csv");
             evaluator.writeRunCsv(summary, csv);
             List<String> lines = Files.readAllLines(csv, StandardCharsets.UTF_8);
             assertEquals(String.join(",", GroundedAnswerEvaluator.RUN_CSV_HEADER), lines.get(0));
-            assertEquals(10, lines.size());
+            assertEquals(13, lines.size());
 
             Path summaryCsv = tempDir.resolve("summary.csv");
             evaluator.writeSummaryCsv(summary, summaryCsv);
@@ -161,7 +161,7 @@ class GroundedAnswerMetricsTest {
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(tempDir.resolve("evidence.db"))) {
             store.insertAll(List.of(row("cap1", 1, anchor, "10.0.0.5", 22)));
 
-            ScriptedLlmClient llm = scriptFor(9);
+            ScriptedLlmClient llm = scriptFor(12);
             GroundedAnswerService service = serviceFor(store, llm);
 
             GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator();

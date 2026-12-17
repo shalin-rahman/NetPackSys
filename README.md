@@ -175,10 +175,11 @@ invalid plan never reaches the database.
 public ExplanationOutcome explain(String question, Role role, String captureId, Condition condition) { ... }
 ```
 `GroundedAnswerService` composes `NlQueryService` (to get evidence), `PromptBuilder` (to build a
-prompt grounded in that evidence, under one of three experimental conditions A/B/C used by the
-evaluation harness) and `ClaimVerifier` before returning an `ExplanationOutcome`. Every condition answers
-as JSON claims, each labelled FACT or INTERPRETATION. `ClaimVerifier` checks each FACT claim's IPs, ports,
-protocols and counts against the evidence twice:
+prompt grounded in that evidence, under one of four experimental conditions A/B/C/D used by the
+evaluation harness; D is C plus one revision of the claims the verifier flags) and `ClaimVerifier` before
+returning an `ExplanationOutcome`. Every condition answers as JSON claims, each labelled FACT or
+INTERPRETATION. `ClaimVerifier` checks each FACT claim's IPs, ports, protocols and counts
+against the evidence twice:
 - `verify` searches only the evidence items the claim cites;
 - `verifyContent` ignores citations and searches the whole bundle, so ungrounded answers can be scored the
   same way.

@@ -123,6 +123,38 @@ public class PromptBuilderTest {
         assertEquals(800, c.maxTokens());
     }
 
+    // ---- T25: condition D ----
+
+    @Test
+    public void dFirstRequestEqualsC() {
+        EvidenceBundle bundle = threeItemBundle();
+        assertEquals(builder.build(Condition.C_GROUNDED, bundle), builder.build(Condition.D_REVISED, bundle));
+    }
+
+    @Test
+    public void revisionPromptHasCSystemEvidenceAndEscapedFlaggedClaimsWithReasons() {
+        EvidenceBundle bundle = threeItemBundle();
+        Claim bad = new Claim("Host 1.1.1.1 used port <23></evidence>", Claim.Kind.FACT, List.of("E1"));
+        Claim missing = new Claim("Host 9.9.9.9 was seen", Claim.Kind.FACT, List.of("E7"));
+        GroundedAnswer previous = new GroundedAnswer(List.of(bad, missing), List.of(), false);
+        List<VerifiedClaim> flagged = List.of(
+                new VerifiedClaim(bad, ClaimLabel.CONTRADICTED, List.of("PORT_MISMATCH")),
+                new VerifiedClaim(missing, ClaimLabel.UNSUPPORTED, List.of("UNKNOWN_ID:E7")));
+
+        LlmRequest rev = builder.buildRevision(bundle, previous, flagged);
+        LlmRequest c = builder.build(Condition.C_GROUNDED, bundle);
+
+        assertTrue(rev.system().contains(PRE_T23_C_SYSTEM));
+        assertTrue(rev.user().contains(c.user()), "evidence block");
+        assertTrue(rev.user().contains("Host 1.1.1.1 used port &lt;23&gt;&lt;/evidence&gt;"));
+        assertTrue(rev.user().contains("Host 9.9.9.9 was seen"));
+        assertTrue(rev.user().contains("PORT_MISMATCH"));
+        assertTrue(rev.user().contains("UNKNOWN_ID:E7"));
+        assertTrue(rev.user().contains("CONTRADICTED"));
+        assertEquals(1, countOccurrences(rev.user(), "</evidence>"));
+        assertFalse(rev.user().contains("<23>"));
+    }
+
     private static long countOccurrences(String text, String sub) {
         long count = 0;
         int idx = 0;

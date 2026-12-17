@@ -2,7 +2,7 @@
 
 `cases.jsonl` (52 items: 36 answerable / 16 unanswerable, across the 4 `ScenarioDatasets`
 scenarios) drives `core.eval.GroundedAnswerEvaluator` over `core.llm.grounding.GroundedAnswerService`. Each
-case is run under all three conditions (`A_UNGROUNDED`, `B_RAW_CONTEXT`, `C_GROUNDED`), 3x each at
+case is run under all four conditions (`A_UNGROUNDED`, `B_RAW_CONTEXT`, `C_GROUNDED`, `D_REVISED`), 3x each at
 temperature 0. See *Current scope and limitations* at the end before reporting any number.
 
 ## Run
@@ -36,7 +36,7 @@ Args: `[repoRoot] [repeats=3] [caseLimit=all] [evidence=end_to_end|oracle]`; a b
 
 Writes `eval/grounded-answer/results/<timestamp>-<model>-<evidence_mode>-<condition>.csv` (one row per case x
 repetition, per condition), `eval/grounded-answer/results/summary-<evidence_mode>.csv` (one row per condition x
-metric, plus an `ALL,<mode>,skipped_cases,N` row), and `eval/grounded-answer/results/annotation_sample.csv` (a
+metric, plus `DELTA_C_TO_D` rows and an `ALL,<mode>,skipped_cases,N` row), and `eval/grounded-answer/results/annotation_sample.csv` (a
 fixed-seed 25% sample of (case, condition) answers, split into claims, with blank columns for 2 human annotators).
 Every file has an `evidence_mode` column. `annotation_sample.csv` is overwritten by each run, so rename it
 before the next run if you want to keep it.
@@ -96,15 +96,34 @@ UNSUPPORTED (`NO_EVIDENCE`). Note for the write-up: as in C's citation check, an
 the bundle holds another value of the same kind (a different IP or port) is CONTRADICTED, not UNSUPPORTED;
 checked against a whole bundle, a wrong IP or port therefore usually counts as a contradiction.
 
-C additionally keeps the citation-based `supported_claim_pct` / `unsupported_claim_pct` /
+C (and D, T25) additionally keep the citation-based `supported_claim_pct` / `unsupported_claim_pct` /
 `contradiction_rate` (`ClaimVerifier.verify`: an uncited FACT is UNSUPPORTED/`MISSING_CITATION`), unchanged
 so pre-T23 results stay comparable. The run CSVs append `content_supported`, `content_unsupported`,
 `content_contradicted`, `parse_error` per row. The citation-based `supported`…`uncheckable` columns are
 counted for every condition (the service runs `verify` on A/B too), so an A/B row's uncited FACT claims
-show up as `unsupported` (MISSING_CITATION) by construction; compare A/B/C on the `content_*` columns.
+show up as `unsupported` (MISSING_CITATION) by construction; compare A/B/C/D on the `content_*` columns.
 `fact_interp_accuracy` and `cohen_kappa` (and human-judged support labels) still come only from
 the manual annotation pass over `annotation_sample.csv` — fill in the two annotator columns there (see
 *Annotation guide* below), then score it with `core.eval.AnnotationScorer`.
+
+### Condition D: verify, then revise (T25)
+`D_REVISED` is C plus at most one correction round. The first request is the same as C's. If `verify` labels
+any FACT claim UNSUPPORTED or CONTRADICTED, those claims go back to the model with their labels and reason
+codes (`PromptBuilder.buildRevision`: C's system prompt and evidence block, plus the previous answer and the
+flagged claims as escaped data). A revision that parses replaces the answer and is verified again. If it
+fails or does not parse, D keeps the first answer. Nothing flagged means no second call, and D's answer
+equals the first one. There is never a second revision, and A, B and C are never revised.
+- Summary: D gets the same metrics as C plus `revision_rate` (share of D runs whose revision parsed). The
+  `DELTA_C_TO_D` rows give `delta_supported_claim_pct`, `delta_content_supported_pct`,
+  `delta_traceability_rate` and `delta_contradiction_rate` (D minus C, per evidence mode). This is the
+  headline RQ2 result.
+- Run CSVs append `revised`, `initial_supported`, `initial_unsupported`, `initial_contradicted`: D's first
+  answer's citation labels (other conditions: equal to the final ones). Timings gain `llm_revise` (0 with no
+  call); tokens are summed over all calls. `annotation_sample.csv` samples D like any other condition.
+- Request budget: D adds up to one call per case per repetition, so a full pass needs up to ~9 requests per
+  case per repetition end-to-end, and ~5 in oracle mode.
+- Caveat: C and D are separate calls at temperature 0, so D's first answer can differ from C's in the same
+  run. Use `initial_*` to see what the revision changed within D.
 
 ## Annotation guide
 
@@ -143,8 +162,8 @@ insufficient rather than guess.
 ## Current scope and limitations (as of T24, 2026-12-17)
 
 **In scope now.**
-- Conditions A, B and C. All three answer in the same `GroundedAnswer` JSON and get the same 800-token output
-  budget, so they differ only in the evidence they are shown.
+- Conditions A, B, C and D. All four answer in the same `GroundedAnswer` JSON and get the same 800-token output
+  budget; A–C differ only in the evidence they are shown, and D is C plus one verification-driven revision.
 - Automatic per-condition metrics from two checks: the citation-free content check (`verifyContent`, the
   basis for comparing A, B and C) and the citation check (`verify`, which is what `traceability_rate` and C's
   `supported_claim_pct` family measure).

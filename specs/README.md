@@ -123,7 +123,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | DONE |
 | T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | DONE |
 | T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | DONE |
-| T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | TODO |
+| T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).
@@ -257,8 +257,10 @@ about 154/156 C rows never reached the explanation step, and only C was scored a
   on the `content_*` metrics. The scoring limits are listed in `eval/grounded-answer/README.md` → *Current scope
   and limitations*: per-atom matching with no row check, four atom types only, model-chosen FACT/INTERPRETATION,
   all-or-nothing parsing, and a 50-item bundle cap. T18's write-up must report them. No real run since T23.
-- **T24:** adds `oracle` evidence from a hand-written `gold_query` per case.
-- **T25:** adds condition D, one verify-then-revise round.
+- **T24 (DONE 2026-12-17):** adds `oracle` evidence from a hand-written `gold_query` per case.
+- **T25 (DONE 2026-12-17):** adds condition D, one verify-then-revise round (only when `verify` flags a FACT claim).
+  The summary gains `revision_rate` and `DELTA_C_TO_D` rows (D minus C per evidence mode), the RQ2 headline. T12's
+  real run is next (user-triggered); its Handoff has the plan.
 
 T23–T25 build on T12's harness code. So T12's Depends gained T25: its real run and annotation happen once, with
 A/B/C/D × both evidence modes, and the next-task rule skips T12 until then. T18 now depends on T12 (so on T25)

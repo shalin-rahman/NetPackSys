@@ -400,3 +400,8 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   adds condition D (verify, then revise). They change the harness this task's numbers come from, so Depends gained
   T25: run once, after T25, for both evidence modes × A/B/C/D, then annotate the regenerated
   `annotation_sample.csv`. Until then the next-task rule skips T12. Status stays IN_PROGRESS.
+- 2026-12-17 (T25 DONE): **final real-run plan** (user-triggered; T22–T25 are all in). `bash tools/mvn.sh compile`, then
+  `java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all end_to_end` and `... . 3 all oracle` (smoke first
+  with `. 1 4 <mode>`). Each covers A/B/C/D; budget is up to ~9 requests/case/rep end-to-end and ~5 oracle (D adds one
+  revision call only when `verify` flags a FACT). Report `summary-<mode>.csv` incl. the `DELTA_C_TO_D` rows (RQ2
+  headline). Then rename and annotate `annotation_sample.csv` (overwritten per run) and score with `AnnotationScorer`.

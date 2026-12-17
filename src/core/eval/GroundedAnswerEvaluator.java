@@ -40,7 +40,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Drives {@link GroundedAnswerService} over a scenario/case set across conditions A/B/C and reports grounded answer metrics. */
+/** Drives {@link GroundedAnswerService} over a scenario/case set across conditions A/B/C/D and reports grounded answer metrics. */
 public final class GroundedAnswerEvaluator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -50,7 +50,8 @@ public final class GroundedAnswerEvaluator {
             "repetition", "role", "answerable", "rejected", "fact_claims", "supported", "unsupported", "contradicted",
             "uncheckable", "traceable", "insufficient_evidence_flagged", "input_tokens", "output_tokens",
             "query_ms", "bundle_ms", "llm_explain_ms", "verify_ms", "total_ms",
-            "content_supported", "content_unsupported", "content_contradicted", "parse_error");
+            "content_supported", "content_unsupported", "content_contradicted", "parse_error",
+            "revised", "initial_supported", "initial_unsupported", "initial_contradicted");
     public static final List<String> SUMMARY_CSV_HEADER = List.of("condition", "evidence_mode", "metric", "value");
 
     /** Where each case's evidence comes from: the model's own query, or the case's hand-written gold query (T24). */
@@ -128,7 +129,8 @@ public final class GroundedAnswerEvaluator {
      * Metrics computable without manual annotation, for one condition. Every condition answers in the same
      * {@code GroundedAnswer} format, so the content_* metrics come from the citation-free
      * {@code contentVerified} labels (A/B are checked against the bundle they never saw). C also keeps the
-     * citation-based supported/unsupported/contradiction metrics from {@code verified}, comparable with pre-T23 runs.
+     * citation-based supported/unsupported/contradiction metrics from {@code verified}, comparable with pre-T23 runs;
+     * D (T25) gets the same metrics as C, plus {@code revision_rate}.
      */
     private Map<String, Double> automaticMetrics(List<RunRow> runs, Condition condition) {
         List<GroundedAnswerMetrics.ClaimResult> contentClaims = new ArrayList<>();
@@ -136,12 +138,18 @@ public final class GroundedAnswerEvaluator {
         List<GroundedAnswerMetrics.CaseResult> cases = new ArrayList<>();
         int answered = 0;
         int parseErrors = 0;
+        int conditionRuns = 0;
+        int revisedRuns = 0;
 
         for (RunRow r : runs) {
             if (r.condition() != condition) {
                 continue;
             }
             ExplanationOutcome o = r.outcome();
+            conditionRuns++;
+            if (o.revised()) {
+                revisedRuns++;
+            }
             boolean rejected = o.query().result() == null;
             boolean flagged = !rejected && o.answer() != null && !o.answer().insufficientEvidence().isEmpty();
             cases.add(new GroundedAnswerMetrics.CaseResult(r.caseItem().answerable(), flagged));
@@ -173,12 +181,29 @@ public final class GroundedAnswerEvaluator {
         m.put("insufficient_recall", GroundedAnswerMetrics.insufficientRecall(cases));
         m.put("insufficient_precision", GroundedAnswerMetrics.insufficientPrecision(cases));
         m.put("parse_error_rate", answered == 0 ? 0.0 : (double) parseErrors / answered);
-        if (condition == Condition.C_GROUNDED) {
+        if (condition == Condition.C_GROUNDED || condition == Condition.D_REVISED) {
             m.put("supported_claim_pct", GroundedAnswerMetrics.supportedClaimPct(citedClaims));
             m.put("unsupported_claim_pct", GroundedAnswerMetrics.unsupportedClaimPct(citedClaims));
             m.put("contradiction_rate", GroundedAnswerMetrics.contradictionRate(citedClaims));
         }
+        if (condition == Condition.D_REVISED) {
+            m.put("revision_rate", conditionRuns == 0 ? 0.0 : (double) revisedRuns / conditionRuns);
+        }
         return m;
+    }
+
+    /** RQ2's C→D effect of one verification-driven revision (T25): each D metric minus C's, for the summary's mode. */
+    public static Map<String, Double> deltaCToD(Summary summary) {
+        Map<String, Double> c = summary.metricsByCondition().getOrDefault(Condition.C_GROUNDED, Map.of());
+        Map<String, Double> d = summary.metricsByCondition().getOrDefault(Condition.D_REVISED, Map.of());
+        Map<String, Double> delta = new LinkedHashMap<>();
+        for (String metric : List.of("supported_claim_pct", "content_supported_pct", "traceability_rate",
+                "contradiction_rate")) {
+            if (c.containsKey(metric) && d.containsKey(metric)) {
+                delta.put("delta_" + metric, d.get(metric) - c.get(metric));
+            }
+        }
+        return delta;
     }
 
     private static Set<String> validIds(ExplanationOutcome o) {
@@ -227,6 +252,21 @@ public final class GroundedAnswerEvaluator {
                     }
                 }
             }
+            long initialSupported = 0, initialUnsupported = 0, initialContradicted = 0;
+            if (!rejected && o.initialAnswer() != null) {
+                List<Claim> initialClaims = o.initialAnswer().claims();
+                for (int i = 0; i < initialClaims.size(); i++) {
+                    if (initialClaims.get(i).kind() != Claim.Kind.FACT) {
+                        continue;
+                    }
+                    switch (labelAt(o.initialVerified(), i)) {
+                        case SUPPORTED -> initialSupported++;
+                        case UNSUPPORTED -> initialUnsupported++;
+                        case CONTRADICTED -> initialContradicted++;
+                        case UNCHECKABLE -> { }
+                    }
+                }
+            }
             sb.append(csvEscape(r.caseItem().id())).append(',')
                     .append(csvEscape(r.caseItem().scenario())).append(',')
                     .append(r.condition()).append(',')
@@ -252,7 +292,11 @@ public final class GroundedAnswerEvaluator {
                     .append(contentSupported).append(',')
                     .append(contentUnsupported).append(',')
                     .append(contentContradicted).append(',')
-                    .append(parseError).append('\n');
+                    .append(parseError).append(',')
+                    .append(o.revised()).append(',')
+                    .append(initialSupported).append(',')
+                    .append(initialUnsupported).append(',')
+                    .append(initialContradicted).append('\n');
         }
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
     }
@@ -266,6 +310,10 @@ public final class GroundedAnswerEvaluator {
                         .append(csvEscape(metric.getKey())).append(',')
                         .append(metric.getValue()).append('\n');
             }
+        }
+        for (Map.Entry<String, Double> delta : deltaCToD(summary).entrySet()) {
+            sb.append("DELTA_C_TO_D,").append(summary.evidenceMode()).append(',')
+                    .append(delta.getKey()).append(',').append(delta.getValue()).append('\n');
         }
         sb.append("ALL,").append(summary.evidenceMode()).append(",skipped_cases,").append(summary.skippedCases())
                 .append('\n');
@@ -308,9 +356,10 @@ public final class GroundedAnswerEvaluator {
     /**
      * Real run: needs the LLM config (llm.properties / NPS_LLM_*) and cases.jsonl; user-triggered.
      * Args: [repoRoot] [repeats, default 3] [caseLimit, default all] [evidence=end_to_end|oracle, default end_to_end].
-     * An end_to_end run makes up to 2 LLM calls each (oracle: 1, the explanation), so caseLimit cases x 3 conditions
-     * x repeats needs ~(caseLimit*6) x repeats requests; lower repeats or caseLimit to fit a free tier's daily
-     * request cap, or for a quick smoke run before a full pass.
+     * An end_to_end run makes up to 2 LLM calls each (oracle: 1, the explanation), and D up to 1 more (the revision),
+     * so caseLimit cases x 4 conditions x repeats needs up to ~(caseLimit*9) x repeats requests end_to_end and
+     * ~(caseLimit*5) x repeats oracle; lower repeats or caseLimit to fit a free tier's daily request cap, or for a
+     * quick smoke run before a full pass.
      */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");

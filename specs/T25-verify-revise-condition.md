@@ -1,5 +1,5 @@
 # T25 — Condition D: verify, then revise
-Status: TODO | Depends: T23, T24 | RQ: 2 | Size: M
+Status: DONE | Depends: T23, T24 | RQ: 2 | Size: M
 
 ## Goal
 Add a fourth grounded-answer condition, `D_REVISED`. It is C plus one correction round: claims the verifier
@@ -105,11 +105,11 @@ Evaluator:
 10. The run CSV has one row per (case, condition incl. D, rep), and the 4 new columns.
 
 ## Done when
-- [ ] Tests 1–10 green: `bash tools/mvn.sh test -Dtest='PromptBuilderTest,GroundedAnswerServiceTest'` (plus the evaluator test class)
-- [ ] Full root `bash tools/mvn.sh test` is green; `ui-fx` `mvn -q test` is still green after install (the Ask
+- [x] Tests 1–10 green: `bash tools/mvn.sh test -Dtest='PromptBuilderTest,GroundedAnswerServiceTest'` (plus the evaluator test class)
+- [x] Full root `bash tools/mvn.sh test` is green; `ui-fx` `mvn -q test` is still green after install (the Ask
       panel ignores D).
-- [ ] No new warnings (root `CLAUDE.md`).
-- [ ] T12's Handoff is updated with its final real-run plan: both evidence modes × A/B/C/D, then manual
+- [x] No new warnings (root `CLAUDE.md`).
+- [x] T12's Handoff is updated with its final real-run plan: both evidence modes × A/B/C/D, then manual
       annotation. The run is user-triggered.
 
 ## Context
@@ -119,4 +119,14 @@ Evaluator:
 - `specs/T23-uniform-claim-scoring.md` and `specs/T24-oracle-evidence-eval.md` (Contract + Handoff only)
 
 ## Handoff
-(filled at close)
+**2026-12-17 — DONE.** Tests 1–10 green: `PromptBuilderTest` 8 (+2), `GroundedAnswerServiceTest` 22 (+8). Full root
+390/390 (was 380); ui-fx 204/204 after `install -DskipTests`; no new diagnostics.
+- D shares `explainResult` with A–C; `build(D_REVISED)` = `buildC`. A failed or unparsable revision keeps the first answer,
+  raw output and verification (`revised=false`). Its tokens still count. Re-verify time goes into `verify`.
+- Revision prompt = C system + an appended note that `<previous_answer>`/`<flagged_claims>` are data; the user part is C's
+  user text + the previous answer JSON + `- LABEL reasons: text` lines, all `<`/`>`-escaped without truncation.
+- `GroundedAnswerEvaluator.deltaCToD(Summary)` (public static) feeds the `DELTA_C_TO_D` summary rows. A delta is omitted
+  when C or D lacks the metric. `AnnotationExport` needed no code change: it already samples every condition uniformly.
+- Updated older tests for the 4th condition/`llm_revise` key, incl. `GroundedAnswerMetricsTest` dry run (9→12 rows; T12's test class).
+- Follow-up (not done): offering D in the Ask panel (Decision 3). T12's Handoff has the final real-run plan. Docs
+  updated: root README, RUNBOOK §6, eval README, T18 RQ4/RQ5 rows, specs/README T24/T25 notes.

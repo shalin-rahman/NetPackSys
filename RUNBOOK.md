@@ -253,7 +253,8 @@ java -cp target/classes core.eval.QueryAccuracyEvaluator . baseline   # or json,
 Results go to `eval/query-accuracy/results/`. See [eval/query-accuracy/README.md](eval/query-accuracy/README.md).
 
 **Grounded answers (RQ2).** This is a small trial run: the arguments are the repo root, the number of
-repetitions and how many cases to run.
+repetitions, how many cases to run and (optionally) the evidence mode, `end_to_end` or `oracle`. Each case
+runs under conditions A, B, C and D (D adds at most one revision call).
 
 ```bash
 bash tools/mvn.sh -q compile exec:java -Dexec.mainClass=core.eval.GroundedAnswerEvaluator -Dexec.args=". 1 4"
