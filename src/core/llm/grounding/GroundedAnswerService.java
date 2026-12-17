@@ -6,7 +6,10 @@ import core.llm.LlmRequest;
 import core.llm.LlmResponse;
 import core.llm.query.NlQueryOutcome;
 import core.llm.query.NlQueryService;
+import core.llm.query.QueryResult;
+import core.llm.query.QuerySpec;
 import core.llm.query.Role;
+import core.llm.query.ValidationResult;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,7 +43,27 @@ public final class GroundedAnswerService {
             return new ExplanationOutcome(condition, outcome, null, "", null, List.of(), List.of(),
                     timings, outcome.inputTokens(), outcome.outputTokens());
         }
+        return explainResult(question, captureId, condition, outcome, queryMs, totalStart);
+    }
 
+    /**
+     * Skips the NL->query step and explains the given result (oracle evidence, T24). {@code query()} of the outcome
+     * is a synthetic {@link NlQueryOutcome}: rawLlmOutput "", spec = {@code goldSpec}, validation ok,
+     * result = {@code evidence} (an empty result when null), 0 tokens. A null or empty result gives an empty bundle.
+     */
+    public ExplanationOutcome explainWithEvidence(String question, Role role, String captureId, Condition condition,
+            QuerySpec goldSpec, QueryResult evidence) {
+        long totalStart = System.nanoTime();
+        QueryResult result = evidence != null ? evidence : new QueryResult(List.of(), List.of(), List.of(), 0);
+        Map<String, Long> queryTimings = new LinkedHashMap<>();
+        queryTimings.put("total", 0L);
+        NlQueryOutcome outcome = new NlQueryOutcome(question, role, "", goldSpec,
+                new ValidationResult(true, List.of()), result, queryTimings, 0, 0, 0, List.of());
+        return explainResult(question, captureId, condition, outcome, 0, totalStart);
+    }
+
+    private ExplanationOutcome explainResult(String question, String captureId, Condition condition,
+            NlQueryOutcome outcome, long queryMs, long totalStart) {
         long bundleStart = System.nanoTime();
         EvidenceBundle bundle = EvidenceBundle.from(question, captureId, null, outcome.result());
         long bundleMs = elapsedMs(bundleStart);

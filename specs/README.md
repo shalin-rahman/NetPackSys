@@ -122,7 +122,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | IN_PROGRESS |
 | T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | DONE |
 | T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | DONE |
-| T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | TODO |
+| T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | DONE |
 | T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | TODO |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12

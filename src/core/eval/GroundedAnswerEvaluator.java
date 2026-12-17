@@ -17,6 +17,9 @@ import core.llm.grounding.PromptBuilder;
 import core.llm.grounding.VerifiedClaim;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryCompiler;
+import core.llm.query.QueryParseException;
+import core.llm.query.QueryResult;
+import core.llm.query.QuerySpec;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
 import core.llm.query.Role;
@@ -26,11 +29,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -39,33 +44,74 @@ import java.util.stream.Collectors;
 public final class GroundedAnswerEvaluator {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final QueryValidator VALIDATOR = new QueryValidator();
 
-    public static final List<String> RUN_CSV_HEADER = List.of("case_id", "scenario", "condition", "repetition",
-            "role", "answerable", "rejected", "fact_claims", "supported", "unsupported", "contradicted",
+    public static final List<String> RUN_CSV_HEADER = List.of("case_id", "scenario", "condition", "evidence_mode",
+            "repetition", "role", "answerable", "rejected", "fact_claims", "supported", "unsupported", "contradicted",
             "uncheckable", "traceable", "insufficient_evidence_flagged", "input_tokens", "output_tokens",
             "query_ms", "bundle_ms", "llm_explain_ms", "verify_ms", "total_ms",
             "content_supported", "content_unsupported", "content_contradicted", "parse_error");
-    public static final List<String> SUMMARY_CSV_HEADER = List.of("condition", "metric", "value");
+    public static final List<String> SUMMARY_CSV_HEADER = List.of("condition", "evidence_mode", "metric", "value");
 
+    /** Where each case's evidence comes from: the model's own query, or the case's hand-written gold query (T24). */
+    public enum EvidenceMode { END_TO_END, ORACLE }
+
+    /** {@code goldQueryJson} is the case's QuerySpec JSON, null when absent (unanswerable cases: empty bundle). */
     public record CaseItem(String id, String scenario, String question, Role role,
-            List<String> goldFacts, boolean answerable) {
+            List<String> goldFacts, boolean answerable, String goldQueryJson) {
+
+        public CaseItem(String id, String scenario, String question, Role role,
+                List<String> goldFacts, boolean answerable) {
+            this(id, scenario, question, role, goldFacts, answerable, null);
+        }
     }
 
     public record RunRow(CaseItem caseItem, Condition condition, int repetition, ExplanationOutcome outcome) {
     }
 
-    public record Summary(List<RunRow> runs, Map<Condition, Map<String, Double>> metricsByCondition) {
+    /** {@code skippedCases} counts cases whose gold query could not run in ORACLE mode (always 0 for END_TO_END). */
+    public record Summary(List<RunRow> runs, Map<Condition, Map<String, Double>> metricsByCondition,
+            EvidenceMode evidenceMode, int skippedCases) {
     }
 
     public Summary run(List<CaseItem> cases, Map<String, ScenarioDatasets.Scenario> scenarios,
             GroundedAnswerService service, int repeats) {
+        return run(cases, scenarios, service, repeats, EvidenceMode.END_TO_END, null, null, null);
+    }
+
+    /** In ORACLE mode {@code compiler}, {@code executor} and {@code store} run each gold query once per case. */
+    public Summary run(List<CaseItem> cases, Map<String, ScenarioDatasets.Scenario> scenarios,
+            GroundedAnswerService service, int repeats, EvidenceMode mode,
+            QueryCompiler compiler, ReadOnlyExecutor executor, SqliteEvidenceStore store) {
         List<RunRow> runs = new ArrayList<>();
+        int skipped = 0;
         for (CaseItem c : cases) {
             ScenarioDatasets.Scenario scenario = scenarios.get(c.scenario());
             String captureId = scenario != null ? scenario.id() : c.scenario();
+            QuerySpec goldSpec = null;
+            QueryResult evidence = null;
+            if (mode == EvidenceMode.ORACLE && (c.goldQueryJson() != null || c.answerable())) {
+                try {
+                    if (c.goldQueryJson() == null) {
+                        throw new QueryParseException("missing gold query");
+                    }
+                    goldSpec = QuerySpec.fromJson(c.goldQueryJson());
+                    if (!VALIDATOR.validate(goldSpec, c.role()).ok()) {
+                        throw new QueryParseException("fails validation for " + c.role());
+                    }
+                    Instant anchor = store.latestTimestamp(captureId).orElse(Instant.now());
+                    evidence = executor.run(compiler.compile(goldSpec, captureId, anchor, c.role()));
+                } catch (QueryParseException | SQLException e) {
+                    System.out.println("Skipping case " + c.id() + " in oracle mode: its gold query could not run.");
+                    skipped++;
+                    continue;
+                }
+            }
             for (Condition condition : Condition.values()) {
                 for (int rep = 0; rep < repeats; rep++) {
-                    ExplanationOutcome outcome = service.explain(c.question(), c.role(), captureId, condition);
+                    ExplanationOutcome outcome = mode == EvidenceMode.ORACLE
+                            ? service.explainWithEvidence(c.question(), c.role(), captureId, condition, goldSpec, evidence)
+                            : service.explain(c.question(), c.role(), captureId, condition);
                     runs.add(new RunRow(c, condition, rep, outcome));
                 }
             }
@@ -75,7 +121,7 @@ public final class GroundedAnswerEvaluator {
         for (Condition condition : Condition.values()) {
             metricsByCondition.put(condition, automaticMetrics(runs, condition));
         }
-        return new Summary(runs, metricsByCondition);
+        return new Summary(runs, metricsByCondition, mode, skipped);
     }
 
     /**
@@ -184,6 +230,7 @@ public final class GroundedAnswerEvaluator {
             sb.append(csvEscape(r.caseItem().id())).append(',')
                     .append(csvEscape(r.caseItem().scenario())).append(',')
                     .append(r.condition()).append(',')
+                    .append(summary.evidenceMode()).append(',')
                     .append(r.repetition()).append(',')
                     .append(r.caseItem().role()).append(',')
                     .append(r.caseItem().answerable()).append(',')
@@ -215,10 +262,13 @@ public final class GroundedAnswerEvaluator {
         for (Map.Entry<Condition, Map<String, Double>> byCondition : summary.metricsByCondition().entrySet()) {
             for (Map.Entry<String, Double> metric : byCondition.getValue().entrySet()) {
                 sb.append(byCondition.getKey()).append(',')
+                        .append(summary.evidenceMode()).append(',')
                         .append(csvEscape(metric.getKey())).append(',')
                         .append(metric.getValue()).append('\n');
             }
         }
+        sb.append("ALL,").append(summary.evidenceMode()).append(",skipped_cases,").append(summary.skippedCases())
+                .append('\n');
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
     }
 
@@ -249,21 +299,34 @@ public final class GroundedAnswerEvaluator {
                     node.path("question").asText(),
                     Role.valueOf(node.path("role").asText()),
                     goldFacts,
-                    node.path("answerable").asBoolean()));
+                    node.path("answerable").asBoolean(),
+                    node.path("gold_query").isObject() ? node.get("gold_query").toString() : null));
         }
         return items;
     }
 
     /**
      * Real run: needs the LLM config (llm.properties / NPS_LLM_*) and cases.jsonl; user-triggered.
-     * Args: [repoRoot] [repeats, default 3] [caseLimit, default all]. Each run makes up to 2 LLM calls, so
-     * caseLimit cases x 3 conditions x repeats needs ~(caseLimit*6) x repeats requests; lower repeats or
-     * caseLimit to fit a free tier's daily request cap, or for a quick smoke run before a full pass.
+     * Args: [repoRoot] [repeats, default 3] [caseLimit, default all] [evidence=end_to_end|oracle, default end_to_end].
+     * An end_to_end run makes up to 2 LLM calls each (oracle: 1, the explanation), so caseLimit cases x 3 conditions
+     * x repeats needs ~(caseLimit*6) x repeats requests; lower repeats or caseLimit to fit a free tier's daily
+     * request cap, or for a quick smoke run before a full pass.
      */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
-        int repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
-        Integer caseLimit = args.length > 2 ? Integer.parseInt(args[2]) : null;
+        int repeats;
+        Integer caseLimit;
+        EvidenceMode mode;
+        try {
+            repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
+            caseLimit = args.length > 2 && !"all".equals(args[2]) ? Integer.parseInt(args[2]) : null;
+            mode = args.length > 3 ? EvidenceMode.valueOf(args[3].toUpperCase(Locale.ROOT)) : EvidenceMode.END_TO_END;
+        } catch (IllegalArgumentException e) {
+            System.err.println("Usage: GroundedAnswerEvaluator [repoRoot] [repeats=3] [caseLimit=all]"
+                    + " [evidence=end_to_end|oracle]");
+            System.exit(2);
+            return;
+        }
         Path casesFile = repoRoot.resolve("eval/grounded-answer/cases.jsonl");
         Path dbFile = Files.createTempFile("grounded-answer-eval", ".db");
 
@@ -279,7 +342,7 @@ public final class GroundedAnswerEvaluator {
                 scenarios.put(logicalName, scenario);
                 try {
                     store.insertAll(scenario.rows());
-                } catch (java.sql.SQLException e) {
+                } catch (SQLException e) {
                     throw new UncheckedIOException(new IOException(e));
                 }
             }
@@ -293,23 +356,29 @@ public final class GroundedAnswerEvaluator {
                     new ClaimVerifier(), llm);
 
             GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator();
-            Summary summary = evaluator.run(cases, scenarios, service, repeats);
+            Summary summary = evaluator.run(cases, scenarios, service, repeats, mode,
+                    new QueryCompiler(), new ReadOnlyExecutor(store), store);
+            if (summary.skippedCases() > 0) {
+                System.out.println("Skipped cases (oracle): " + summary.skippedCases());
+            }
 
             Path resultsDir = repoRoot.resolve("eval/grounded-answer/results");
             Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
             String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
+            String modeName = mode.name().toLowerCase(Locale.ROOT);
             for (Condition condition : Condition.values()) {
                 Summary byCondition = new Summary(
                         summary.runs().stream().filter(r -> r.condition() == condition).toList(),
-                        summary.metricsByCondition());
-                evaluator.writeRunCsv(byCondition, resultsDir.resolve(ts + "-" + safeModel + "-" + condition + ".csv"));
+                        summary.metricsByCondition(), mode, summary.skippedCases());
+                evaluator.writeRunCsv(byCondition,
+                        resultsDir.resolve(ts + "-" + safeModel + "-" + modeName + "-" + condition + ".csv"));
             }
-            evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary.csv"));
+            evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary-" + modeName + ".csv"));
 
             List<AnnotationExport.Row> sample = AnnotationExport.sample(summary.runs(), seed, 0.25);
-            AnnotationExport.writeCsv(sample, resultsDir.resolve("annotation_sample.csv"));
+            AnnotationExport.writeCsv(sample, mode, resultsDir.resolve("annotation_sample.csv"));
         } finally {
             Files.deleteIfExists(dbFile);
         }

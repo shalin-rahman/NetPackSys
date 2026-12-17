@@ -29,13 +29,35 @@ model only, use extra keys but no `fallback.*` profiles.
 
 ```
 bash tools/mvn.sh compile
-java -cp target/classes core.eval.GroundedAnswerEvaluator
+java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all end_to_end
+java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all oracle
 ```
+Args: `[repoRoot] [repeats=3] [caseLimit=all] [evidence=end_to_end|oracle]`; a bad value prints a usage line.
 
-Writes `eval/grounded-answer/results/<timestamp>-<model>-<condition>.csv` (one row per case x repetition,
-per condition), `eval/grounded-answer/results/summary.csv` (one row per condition x metric), and
-`eval/grounded-answer/results/annotation_sample.csv` (a fixed-seed 25% sample of (case, condition) answers,
-split into claims, with blank columns for 2 human annotators).
+Writes `eval/grounded-answer/results/<timestamp>-<model>-<evidence_mode>-<condition>.csv` (one row per case x
+repetition, per condition), `eval/grounded-answer/results/summary-<evidence_mode>.csv` (one row per condition x
+metric, plus an `ALL,<mode>,skipped_cases,N` row), and `eval/grounded-answer/results/annotation_sample.csv` (a
+fixed-seed 25% sample of (case, condition) answers, split into claims, with blank columns for 2 human annotators).
+Every file has an `evidence_mode` column. `annotation_sample.csv` is overwritten by each run, so rename it
+before the next run if you want to keep it.
+
+### Evidence modes (T24)
+- `end_to_end` (default): the question goes through the NL→query step; its result is the bundle. A rejected
+  query means no explanation (in T12's first run, 150–154 of 156 rows per condition).
+- `oracle`: the bundle comes from the case's hand-written `gold_query` (QuerySpec JSON in `cases.jsonl`), run
+  once per case through the real `QueryCompiler` and `ReadOnlyExecutor` (anchor = the capture's latest
+  timestamp, as in `NlQueryService`). Only the explanation call is made. This measures explanation quality
+  apart from query generation (RQ1 measures that). Unanswerable cases have `"gold_query": null`: an empty
+  bundle, which tests the insufficient-evidence behaviour. A case whose gold query fails to parse, validate or
+  run is skipped with a one-line note and counted in `skipped_cases`.
+
+**How the gold queries were written.** From the scenario truth in `ScenarioDatasets` (seed 42) and the intents
+and fields in `QueryPrompt`. Each passes `QueryValidator` for the case's role (VIEWER: no `info`/`app.*`) and
+returns at least one row (`GroundedCasesGoldQueryTest`). The language has no MIN/MAX(ts) or ORDER BY, so
+window-start/end questions use a short time slice at the known edge of the window. That slice puts the
+answer's time range in the bundle, which makes those cases easier than an end-to-end query would. "Are there
+any X" questions use COUNT. Delay-outlier questions filter `total_delay_ms > 10` (background delays are ≤ 5 ms).
+The queries give the evidence an analyst would want, not the only correct query.
 
 ## Metrics (`core.eval.GroundedAnswerMetrics`, pure functions)
 
@@ -118,7 +140,7 @@ quality, not run-to-run variance).
 or decrypted TLS/application payload content — so a well-grounded model should say the evidence is
 insufficient rather than guess.
 
-## Current scope and limitations (as of T23, 2026-12-17)
+## Current scope and limitations (as of T24, 2026-12-17)
 
 **In scope now.**
 - Conditions A, B and C. All three answer in the same `GroundedAnswer` JSON and get the same 800-token output
@@ -126,10 +148,11 @@ insufficient rather than guess.
 - Automatic per-condition metrics from two checks: the citation-free content check (`verifyContent`, the
   basis for comparing A, B and C) and the citation check (`verify`, which is what `traceability_rate` and C's
   `supported_claim_pct` family measure).
-- Evidence comes end to end: the case's question goes through the NL→query step, and its result is the bundle.
+- Evidence comes end to end (the NL→query step's result is the bundle) or, with `oracle`, from each case's
+  hand-written `gold_query` (T24).
 
 **Not in scope yet.**
-- `oracle` evidence from a hand-written gold query per case (T24), and condition D, verify-then-revise (T25).
+- Condition D, verify-then-revise (T25).
 - A real run with T23. Every CSV in `results/` predates it: `summary.csv` has `C_GROUNDED` rows only, and the
   A/B run files have no `content_*` columns. Don't compare them with post-T23 runs. T12's final run happens
   once, after T25.

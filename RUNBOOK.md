@@ -1,287 +1,325 @@
-# NetPackSys — Developer Runbook
+# NetPackSys runbook
 
-Step-by-step instructions for getting NetPackSys building, tested and running on a new machine, and
-for the day-to-day development workflows the project uses. See [README.md](README.md) for the
-architecture/design write-up and [CLAUDE.md](CLAUDE.md) for the condensed version Claude Code sessions
-follow.
+This guide gets NetPackSys built, tested and running on a new Windows machine. It also covers the jobs you
+will do often after that. If you want to know how the system is designed, read [README.md](README.md).
+[CLAUDE.md](CLAUDE.md) is a short version of this guide for Claude Code sessions.
 
-## 1. Prerequisites
+The project is two separate Maven projects, not one multi-module build:
 
-| Tool | Version | Why |
+- the root folder (`pom.xml`) holds the core engine and the command-line app;
+- `ui-fx/` holds the JavaFX log viewer, which uses the core as a library.
+
+Because of that, you always build the core first and the viewer second.
+
+## 1. What you need
+
+| Tool | Version | Do I need it? |
 |---|---|---|
-| JDK | 21+ (project targets Java 21; Temurin JDK 25 is known to work via `<release>21</release>`) | Compiles both Maven projects. |
-| Maven | 3.9.x | Builds/tests both projects. |
-| Npcap (Windows) / libpcap (Linux/macOS) | any recent | Only needed for **live** packet capture; "Simulation Mode" needs neither. |
-| Administrator / root privileges | — | Only for live capture. Not needed for build, tests, or Simulation Mode. |
+| Git | any recent | Yes, to get the code. |
+| JDK | 21 or newer (Temurin JDK 25 works; the code is compiled for Java 21) | Yes. |
+| Maven | 3.9.x | Yes. |
+| Npcap (Windows) or libpcap (Linux/macOS) | any recent | Only for capturing real traffic. |
+| Administrator rights | – | Only for capturing real traffic. |
+| An LLM API key (for example Groq) | – | Only for the Ask tab and the evaluations. |
 
-No Python is used anywhere in this repo; scripted edits/tooling are PowerShell or POSIX shell.
+You can do everything else without Npcap, admin rights or a key. "Simulation Mode" makes fake but repeatable
+traffic, and the demo scenarios load ready-made data. The repo uses no Python; scripts are PowerShell or shell.
 
-## 2. First-time setup
+## 2. Run this branch from scratch
 
-1. Clone the repo.
-2. Put the JDK and Maven on `PATH`:
-   - **Generic PowerShell helper**: `.\scripts\setup-java.ps1` auto-detects a JDK 21 install in common
-     Windows locations (or pass `-JdkPath` explicitly) and sets `JAVA_HOME`/`PATH` for the current
-     session, then prints `java -version` / `mvn -v` so you can confirm it worked.
-   - **If Maven/JDK are already installed but not on this shell's `PATH`** (common right after
-     install, or in a fresh terminal): prefix commands with
-     ```powershell
-     $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User');
-     ```
-   - **Git Bash**: Windows machine/user `PATH` doesn't carry into Git Bash the same way. Use
-     `tools/mvn.sh <args>` instead of a bare `mvn` — it's a one-line wrapper that puts Maven + the JDK on
-     `PATH` for that shell before running `mvn "$@"`. (It currently hardcodes one developer's install
-     paths under `%USERPROFILE%\tools` — edit `tools/mvn.sh`'s `MAVEN_BIN`/`JDK_BIN` to match your own
-     machine if those paths don't exist on yours.)
-3. Verify: `mvn -v` and `java -version` should both resolve.
+Follow these steps in order. Each one says what you should see, so you can tell whether it worked before you
+move on. Use a normal (not admin) PowerShell window unless a step says otherwise.
 
-## 3. Building & testing — core (`/pom.xml`)
+**Step 1. Install the tools.** Install Git, a JDK 21+ (for example Temurin from <https://adoptium.net>) and
+Maven 3.9 (<https://maven.apache.org/download.cgi>). Add the JDK's `bin` folder and Maven's `bin` folder to
+your PATH. If you want live capture, also install Npcap from <https://npcap.com>.
 
-Run from the repo root.
+**Step 2. Get the code and switch to this branch.**
 
-```bash
-mvn -q test                       # all core tests
-mvn -q test -Dtest=ConfigTest     # a single test class
-mvn -q install -DskipTests        # installs the core artifact locally so ui-fx can depend on it
-mvn package                       # builds the runnable jar
-java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
+```powershell
+git clone git@github.com:shalin-rahman/NetPackSys.git
+cd NetPackSys
+git checkout dev_UI_llm
 ```
 
-**Install core before touching ui-fx** — the two are separate Maven projects, not a multi-module build,
-and `ui-fx/pom.xml` depends on the core artifact (`org.example:NetPackSys`) by Maven coordinates, not
-by a relative path. Skipping `mvn -q install -DskipTests` is the most common cause of a confusing
-"artifact not found" when building the UI for the first time, or after a core-side dependency/version bump.
+You should see `Switched to branch 'dev_UI_llm'`.
 
-**Expected test noise (not failures)**, seen in console output: an SLF4J "no-operation (NOP) logger"
-warning, a SQLite native-access warning, and (in `ui-fx`'s `mvn verify`) JaCoCo instrumentation errors on
-JDK classes. None of these indicate a test failure — check the `Tests run:` / `BUILD SUCCESS` lines, not
-the presence of warnings.
+**Step 3. Make sure this window can find Java and Maven.** A window opened before you installed them won't
+see them. Either open a new window, or run this line to reload the PATH:
 
-## 4. Building & testing — the UI (`ui-fx/pom.xml`)
+```powershell
+$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User');
+```
 
-Run from `ui-fx` (after step 3's `mvn -q install -DskipTests` at the root).
+Then check:
+
+```powershell
+java -version
+mvn -v
+```
+
+Both should print a version (Java 21 or newer, Maven 3.9). If Java isn't found, `.\scripts\setup-java.ps1`
+looks for a JDK in the usual places and sets it up for this window. Give it `-JdkPath <folder>` if your JDK is
+somewhere else.
+
+**Step 4. Build and test the core.** From the repo root:
+
+```powershell
+mvn -q test
+```
+
+The first run downloads the dependencies, so it takes a few minutes. It's fine when it ends with no
+`FAILURE` or `ERROR` lines. Some warnings are normal and are not failures: an SLF4J "NOP logger" warning
+and a SQLite native-access warning.
+
+**Step 5. Install the core so the viewer can use it.**
+
+```powershell
+mvn -q install -DskipTests
+```
+
+Don't skip this step. Without it, the viewer build fails with "artifact not found".
+
+**Step 6. Build and test the viewer.**
 
 ```powershell
 cd ui-fx
-mvn -q test           # presenter unit tests (plain Java, no JavaFX runtime needed)
-mvn verify             # also enforces the 90% JaCoCo line-coverage gate, per package
-mvn javafx:run         # runs the viewer in Simulation Mode, no elevation needed
+mvn -q test
 ```
 
-The 90% JaCoCo gate applies **per package**; `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow`
-and everything under `view/` are excluded (thin JavaFX wiring, checked by hand instead — see
-[ui-fx/README.md](ui-fx/README.md#architecture)). New logic belongs in `presenter/` (plain Java,
-unit-tested) so it's covered by the gate; keep `PacketLogViewer`/`view/` thin.
+As in step 4, this has worked if there are no `FAILURE` lines.
 
-## 5. Live capture (optional)
+**Step 7. Start the viewer.** Still in `ui-fx`:
 
-Live capture needs Administrator privileges and Npcap (Windows) / libpcap (other OSes); without them,
-use interface `sim` ("Simulation Mode") instead, which needs no special privileges and produces
-deterministic synthetic traffic.
+```powershell
+mvn javafx:run
+```
 
-Both the CLI and the viewer suggest the connected adapter (one that is up with a routable IPv4 address):
-the CLI marks it `(connected)` and offers its number as the suggestion, the viewer pre-selects it in green.
-Loopback and WAN Miniport adapters are never suggested.
+The NetPackSys window opens. The first start takes longer because JavaFX gets downloaded.
+
+**Step 8. Try it without any network setup.** In the viewer:
+
+1. Pick **File → Load demo scenario → portScan22**. The table fills up, and the title says "(synthetic data)".
+2. Open the **Security** tab. You should see a port-scan alert.
+3. Or press **Ctrl+N** (New Capture), keep **Simulation Mode**, and start. You get a short fake capture.
+
+If you got this far, the branch works. Steps 9 and 10 are optional.
+
+**Step 9 (optional). Turn on the Ask tab.** This needs an LLM key. Follow
+[section 5](#5-setting-up-the-llm-ask-tab-and-evaluations), then restart the viewer, load a demo scenario,
+open **Ask**, type a question such as "Which host sent the most packets?", and press **Send**.
+
+**Step 10 (optional). Capture real traffic.** This needs Npcap and admin rights. See
+[section 4](#4-capturing-real-traffic).
+
+## 3. Everyday commands
+
+| What you want | Where | Command |
+|---|---|---|
+| Run all core tests | repo root | `mvn -q test` |
+| Run one test class | repo root | `mvn -q test -Dtest=ConfigTest` |
+| Install the core for the viewer (after any core change) | repo root | `mvn -q install -DskipTests` |
+| Build the command-line app | repo root | `mvn package` |
+| Run the command-line app | repo root | `java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar` |
+| Run the viewer's tests | `ui-fx` | `mvn -q test` |
+| Run the viewer's tests and the coverage check | `ui-fx` | `mvn verify` |
+| Start the viewer | `ui-fx` | `mvn javafx:run` |
+| Start over after odd build errors | either | `mvn clean test` |
+
+**The command-line app** asks a few questions when it starts: which network interface to use (a number, or
+`sim` for Simulation Mode), how many seconds to capture (default 10), and which protocols to keep (default
+`ALL`). With a real adapter, it also asks whether to generate some test traffic. Press Enter to accept a
+suggestion. It writes what it sees to `packet_analysis_log.txt` in the current folder. You can open that file
+in the viewer with **File → Open Log**.
+
+**The coverage check.** `mvn verify` in `ui-fx` fails if any package has less than 90% line coverage. A few
+files are left out on purpose because they are only screen layout: `PacketLogViewer`, `LlmSettingsDialog`,
+`UserManualWindow` and everything in `view/`. You may also see JaCoCo errors about JDK classes during this run.
+Those are normal.
+
+**Git Bash users.** Git Bash doesn't always pick up the Windows PATH. Use `bash tools/mvn.sh <args>` in place
+of `mvn`. It adds Maven and the JDK to the PATH first. The two install folders are written into the script,
+so change `MAVEN_BIN` and `JDK_BIN` at its top to match your machine.
+
+## 4. Capturing real traffic
+
+You need Npcap and admin rights. The easy way to get both is this script, which asks Windows for admin rights
+and then starts the viewer:
 
 ```powershell
 cd ui-fx
-.\run_admin.ps1       # self-elevates (UAC prompt), then runs mvn clean javafx:run
+.\run_admin.ps1
 ```
 
-`run_admin.ps1` uses whatever `java` and `mvn` are on your PATH (it re-reads the Machine + User PATH, since an
-elevated shell can start with a stale one). If either is missing it prints one line naming it and exits with
-code 1. It holds no user-specific paths (T20b).
+If it can't find `java` or `mvn`, it tells you which one and stops. Fix your PATH (step 1 above) and run it
+again.
 
-## 6. LLM layer configuration
+When you start a capture, the app suggests the adapter that is actually connected (it is up and has a normal
+IPv4 address). The viewer shows it in green; the command-line app marks it `(connected)`. Loopback and
+"WAN Miniport" adapters are never suggested.
 
-The LLM-backed features (NL query, grounded answers, the UI's Ask tab, evaluation harnesses) go through
-one provider-agnostic `LlmClient`, built by `LlmClientFactory.fromEnvironment()` — never construct a
-provider client directly in new code.
+If the adapter drops out partway through, you get a "Capture stopped early" message. The packets caught up to
+that point are still loaded, but the log is incomplete.
 
-1. Copy the template: `llm.properties.example` → `llm.properties` (git-ignored; never commit a copy with
-   a real key in it — **keys never go in this file**, only the name of the env var that holds one).
-2. Edit `llm.properties`: `provider` (`GROQ` default, or `OPENAI` / `OPENROUTER` / `OPENAI_COMPATIBLE` /
-   `ANTHROPIC` / `GEMINI`), `model`, optionally `url` (required for `OPENAI_COMPATIBLE`, e.g. a local
-   Ollama server), `api_key_env` (which env var holds the key — defaults to `NPS_LLM_API_KEY`, then the
-   provider's standard variable name, e.g. `GROQ_API_KEY`), `timeout_seconds`, `max_attempts` (429/503/529
-   retry count), `reasoning_effort`.
-3. Set the actual key as an environment variable (User scope on Windows is convenient — e.g.
-   `NPS_LLM_API_KEY` or the provider-specific name) — **not** in any file.
-4. Every setting above can also be set as an `NPS_LLM_*` env var, which **overrides** the file — useful
-   for a one-off run with a different model/provider without editing `llm.properties`. The running
-   viewer's Tools → "LLM Settings…" dialog can edit the file and run a connection test, and warns which
-   `NPS_LLM_*` env vars are currently overriding it.
-   **Which file is read** (`LlmConfig.locateFile`, shared by the app and the dialog): `NPS_LLM_CONFIG` if set
-   (it must exist), else `./llm.properties`, else `../llm.properties` (the repo root, when running from
-   `ui-fx`), else `./llm.properties` (absent, so defaults and env vars only). A save in the dialog takes
-   effect on the viewer's next Ask, with no restart.
-   **Several keys / fallback models (T04h).** `api_key_env` may be a comma-separated list
-   (`api_key_env=GROQ_API_KEY,GROQ_API_KEY_2`), tried in order after `NPS_LLM_API_KEY`. Numbered `fallback.N.*`
-   entries (`provider`, `model`, `api_key_env`, optional `url`/`reasoning_effort`/`timeout_seconds`/`max_attempts`)
-   add further profiles, tried by number once the primary's keys are used up. Each uses its own provider's
-   defaults. When a key gets 429/503/529/401/403 even after its retries, calls switch to the next key or profile
-   for the rest of the process and log one `LLM: ... switching to ...` line to stderr (env var names only). The
-   settings dialog edits only the primary profile. It keeps a key list and the `fallback.*` lines when it saves.
-5. Unit tests never call a real LLM or the network — they use `ScriptedLlmClient` or a local
-   `StubHttpServer`. A real call only happens when you explicitly run the app, a settings-dialog
-   connection test, or an evaluation harness's `main()` by hand.
+## 5. Setting up the LLM (Ask tab and evaluations)
 
-**Windows PATH/env gotcha for agent/scripted sessions**: a `User`-scope environment variable set via
-PowerShell (e.g. `setx`, or the System Properties dialog) does not automatically appear in an
-already-running Git Bash session. Either start a fresh shell, or pull it in explicitly for just that
-command, e.g. in PowerShell: `$env:NPS_LLM_API_KEY=[Environment]::GetEnvironmentVariable('NPS_LLM_API_KEY','User')`.
+The Ask tab and the two evaluation programs need an LLM. Everything else works without one, and so do all the
+unit tests. Tests never call a real LLM or the network.
 
-### Groq key setup (step by step)
+### Quick setup with Groq (the default)
 
-1. Sign in at <https://console.groq.com>, open **API Keys** (<https://console.groq.com/keys>) and create a key.
-   Copy it then; the console doesn't show it again.
-2. Save it as a **User-scope** environment variable. Either use Windows' "Edit environment variables for your
-   account" dialog, or run this in your own PowerShell window and paste the key at the prompt, which keeps it out
-   of the command history:
+1. Sign in at <https://console.groq.com>, open **API Keys** and create a key. Copy it right away, because
+   Groq only shows it once.
+2. Save the key as a Windows user environment variable. Run this in your own PowerShell window and paste the
+   key when asked, which keeps it out of your command history:
    ```powershell
    [Environment]::SetEnvironmentVariable('GROQ_API_KEY', (Read-Host 'Paste key'), 'User')
    ```
-3. Create the config, if you haven't: `Copy-Item llm.properties.example llm.properties` at the repo root, then set:
+3. At the repo root, make your own settings file from the template:
+   `Copy-Item llm.properties.example llm.properties`. Then make sure it contains:
    ```properties
    provider=GROQ
    model=openai/gpt-oss-120b
    api_key_env=GROQ_API_KEY
    ```
-4. Close and reopen VS Code (or your terminal) so it sees the new variable.
-5. Check the names that are set, without printing any key:
-   ```powershell
-   [Environment]::GetEnvironmentVariables('User').Keys | Where-Object { $_ -match 'API_KEY|NPS_LLM' }
-   ```
-   An `NPS_LLM_MODEL`, `NPS_LLM_PROVIDER` or similar in that list overrides `llm.properties`.
-6. Test it: run the viewer, open Tools → "LLM Settings…" and run the connection test. It makes one real call.
+   The file names the variable that holds the key. Never put the key itself in a file. `llm.properties` is
+   ignored by Git, but keep keys out of it anyway.
+4. Close and reopen VS Code or your terminal so it sees the new variable.
+5. Test it: start the viewer, open **Tools → LLM Settings…** and run the connection test. This makes one real
+   call.
 
-**More than one key.** Add each under its own name (`GROQ_API_KEY_2`, `GROQ_API_KEY_3`, ...) and list them:
-`api_key_env=GROQ_API_KEY,GROQ_API_KEY_2,GROQ_API_KEY_3`. If `NPS_LLM_API_KEY` is set, it is tried first.
+### How the settings work
 
-**Extra keys don't always add quota.** Groq applies rate limits
-[at the organization level](https://console.groq.com/docs/rate-limits), so keys from one organization share one
-limit, and switching between them gains nothing once it is used up. Your own limits are at
-<https://console.groq.com/settings/limits>. If they are too low for a run, move to a higher Groq plan, split the
-run across days, or add a `fallback.N.*` profile for another provider (that makes a mixed-model run; see
-`eval/grounded-answer/README.md`).
+- **Which file is read:** the file named in `NPS_LLM_CONFIG` if you set it, otherwise `llm.properties` in the
+  current folder, otherwise the one in the folder above (the repo root, when you run from `ui-fx`). With no
+  file at all, the defaults and environment variables are used.
+- **Settings you can change:** `provider` (`GROQ`, `OPENAI`, `OPENROUTER`, `OPENAI_COMPATIBLE`, `ANTHROPIC` or
+  `GEMINI`), `model`, `url` (needed for `OPENAI_COMPATIBLE`, such as a local Ollama), `api_key_env`,
+  `timeout_seconds`, `max_attempts` (how many times to retry when the provider is busy) and `reasoning_effort`.
+- **Environment variables win.** Any setting can also be set as an `NPS_LLM_*` variable (for example
+  `NPS_LLM_MODEL`), and that beats the file. This is handy for a one-off run. It's also the usual reason a
+  change in the settings dialog seems to do nothing; the dialog lists any variables that are overriding it.
+- Saving in the settings dialog takes effect on the next question. You don't need to restart.
 
-**Smoke run before a long evaluation** (real calls, uses quota; the arguments are those used for T12: repo root,
-repetitions, case limit):
+To see which key variables are set without printing the keys:
+
+```powershell
+[Environment]::GetEnvironmentVariables('User').Keys | Where-Object { $_ -match 'API_KEY|NPS_LLM' }
+```
+
+### More than one key, and backups
+
+- **Several keys:** save each under its own name and list them: `api_key_env=GROQ_API_KEY,GROQ_API_KEY_2`.
+  They are tried in order (after `NPS_LLM_API_KEY`, if that's set). Keep in mind that Groq counts its limits per
+  organisation, so keys from the same organisation share one limit. Your limits are at
+  <https://console.groq.com/settings/limits>.
+- **Backup models:** add numbered `fallback.N.*` lines for another provider. When a key is rate-limited,
+  overloaded or refused (HTTP 429, 503, 529, 401 or 403) even after retries, the app moves to the next key or
+  backup and prints one `LLM: ... switching to ...` line. That line shows variable names, never keys.
+- **A local backup with Ollama:** install [Ollama](https://ollama.com), run `ollama pull gpt-oss:20b` (a
+  download of several GB), then add:
+  ```properties
+  fallback.1.provider=OPENAI_COMPATIBLE
+  fallback.1.url=http://localhost:11434/v1/chat/completions
+  fallback.1.model=gpt-oss:20b
+  ```
+  Ollama is also the only option that keeps packet data on your own machine. Every cloud provider sees the
+  data you ask about.
+
+### Free models (as reported on 2026-12-16)
+
+These limits change often, so check your own account before you rely on them.
+
+| Provider | Free models | Key variable | Reported free limit |
+|---|---|---|---|
+| Ollama (on your PC) | `gpt-oss:20b`, `llama3.1`, `qwen3` | none | none, but speed depends on your PC |
+| Groq | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | `GROQ_API_KEY` | 100–1,000 requests a day, shared per organisation |
+| Gemini (AI Studio) | Flash and Flash-Lite models | `GEMINI_API_KEY` | varies; free prompts may be used by Google |
+| OpenRouter | models whose name ends in `:free` | `OPENROUTER_API_KEY` | 50 requests a day |
+
+## 6. Running the evaluations
+
+These programs make real LLM calls and use up your quota, so try a small run first. For results you plan to
+report, use one model and no backups, so every row comes from the same model. Each evaluation folder has a
+README with the details.
+
+**Query accuracy (RQ1)**, from the repo root, in Git Bash:
+
+```bash
+bash tools/mvn.sh compile
+java -cp target/classes core.eval.QueryAccuracyEvaluator . baseline   # or json, or json_repair
+```
+
+Results go to `eval/query-accuracy/results/`. See [eval/query-accuracy/README.md](eval/query-accuracy/README.md).
+
+**Grounded answers (RQ2).** This is a small trial run: the arguments are the repo root, the number of
+repetitions and how many cases to run.
 
 ```bash
 bash tools/mvn.sh -q compile exec:java -Dexec.mainClass=core.eval.GroundedAnswerEvaluator -Dexec.args=". 1 4"
 ```
 
-| What you see | What it means |
+Results go to `eval/grounded-answer/results/`. See [eval/grounded-answer/README.md](eval/grounded-answer/README.md).
+
+## 7. Working on the code
+
+**The LLM-layer tasks** (`core.llm.*`, `core.eval.*`) are built one small task at a time from the specs in
+`specs/`:
+
+1. Open the task list in [specs/README.md](specs/README.md) and read the Handoff of the last finished task.
+2. Its "next task" rule tells you which task comes next. You don't need to choose.
+3. Start a fresh session for each task, and read only the files that the task's spec lists under Context.
+4. Write the spec's tests first and watch them fail, then write the code until they pass.
+5. Run that task's tests first, then the full suite once. The total should not drop below the last Handoff's
+   count.
+6. Mark the task with `tools/spec-status.sh <TASK_ID> DONE` (or `IN_PROGRESS`/`BLOCKED`), then fill in its
+   Handoff. The next person reads the Handoff, not your chat history.
+
+A few rules hold everywhere: don't add or upgrade dependencies; never build SQL by joining strings with user
+or LLM text (use `PreparedStatement` parameters); treat anything that comes from a packet (paths, DNS names,
+`Info`) as untrusted.
+
+**The viewer (`ui-fx`):**
+
+- Put logic in `presenter/`. That's plain Java with unit tests, and the coverage check covers it. Keep
+  `PacketLogViewer` and `view/` thin.
+- All messages for the user come from `presenter/UserMessages`. Never show a raw error message or stack trace.
+  How messages, errors and progress should look is in `specs/T13b-ui-polish.md`.
+- Animations go through `ViewFormat.motionMillis(...)` so that **View → Animations** can turn them off.
+  Nothing important may appear only inside an animation.
+- Some core services quietly swallow LLM and database errors, so don't trust a plain "success" from them.
+  `specs/T13-ui-ask-panel.md` explains the workaround.
+
+**The log format is shared by both projects.** `core/formatter/TabRowPacketFormatter` writes the log and
+`ui-fx/processor/TableLogProcessor` reads it. If you change one, change the other in the same commit, and
+keep the reader working with older logs. Protocol filter names must be `HTTP`, `DNS`, `TLS`, `TCP` or `UDP`.
+
+Log files such as `packet_analysis_log.txt` get very large. Look at them with `head` or `grep`; don't open
+them whole.
+
+## 8. When something goes wrong
+
+| What you see | What to do |
 |---|---|
-| "No API key" error | None of the listed variables is visible to this process. Redo steps 4 and 5. |
-| `LLM: ... failed with HTTP 429; switching to ...` | That key is limited, and the next one is in use. |
-| `HTTP 401` or `403` | The key is wrong or revoked. Create a new one. |
-| Every entry fails with 429 | The quota is used up (see "Extra keys don't always add quota"). Wait for the reset or add a fallback. |
+| The viewer build says the core artifact was "not found" | Run `mvn -q install -DskipTests` at the repo root first (step 5). |
+| `java` or `mvn` "not recognized" | This window has an old PATH. Open a new one or run the PATH line from step 3. |
+| "Unresolved compilation problems" | VS Code's own compiler wrote into `target/`. Run `mvn clean test`. |
+| SLF4J or SQLite warnings, JaCoCo errors about JDK classes | Normal. Look for `FAILURE`/`ERROR` lines or `BUILD SUCCESS` instead. |
+| A key variable is empty in Git Bash | It was set after that window opened. Open a new one, or for one command: `$env:NPS_LLM_API_KEY=[Environment]::GetEnvironmentVariable('NPS_LLM_API_KEY','User')` in PowerShell. |
+| "No API key" | None of the listed key variables is visible. Redo steps 4 and 5 of the Groq setup. |
+| HTTP 401 or 403 | The key is wrong or has been revoked. Make a new one. |
+| Every request fails with HTTP 429 | You've used up your quota. Wait for it to reset, or add a backup model. |
+| You saved new LLM settings, but nothing changed | An `NPS_LLM_*` variable is overriding the file. The settings dialog lists them. |
+| No network interfaces show up | Npcap isn't installed, or you're not running as admin. Use Simulation Mode, or `run_admin.ps1`. |
+| "Capture stopped early" | The adapter dropped out. Check that it's connected and turned on, then capture again. |
+| `run_admin.ps1` says java/mvn not found | Install them and add them to your PATH, then run it again. |
+| An evaluation run comes back almost all "rejected" | This may be a known issue. Read the Handoff in `specs/T08-*` or `specs/T12-*` before you report a new bug. |
 
-### Free models
+## 9. Further reading
 
-Reported as of 2026-12-16, mostly by third-party sites. Limits and model names change often, so confirm them in
-your own account before relying on them.
-
-| Provider | Free models | Key env var | Reported free limit | Catch |
-|---|---|---|---|---|
-| Ollama (runs on your PC) | `gpt-oss:20b`, `llama3.1`, `qwen3` | none | no quota | Speed depends on your hardware. |
-| [Groq](https://console.groq.com/settings/limits) | `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` | `GROQ_API_KEY` | 100 to 1,000 requests/day (sources disagree) | Shared across your organization. |
-| Gemini ([AI Studio](https://aistudio.google.com)) | Flash and Flash-Lite models | `GEMINI_API_KEY` | varies by model | Free-tier prompts may be used to improve Google's products. |
-| [OpenRouter](https://openrouter.ai/models) | model names ending in `:free` | `OPENROUTER_API_KEY` | 50 requests/day | The list of free models changes. |
-
-Cerebras and SambaNova also serve `gpt-oss-120b`. Cerebras may be a time-limited trial that needs a card, and
-SambaNova's free tier is reported as only 20 requests/day. Packet data goes to whichever provider answers; Ollama
-is the only option here that keeps it on your machine.
-
-**Groq with a local Ollama backup** (install [Ollama](https://ollama.com), then run `ollama pull gpt-oss:20b`, a
-download of several GB). Add to `llm.properties`:
-
-```properties
-fallback.1.provider=OPENAI_COMPATIBLE
-fallback.1.url=http://localhost:11434/v1/chat/completions
-fallback.1.model=gpt-oss:20b
-```
-
-For evaluation results (T08/T12), use one model and no fallback, so the rows stay comparable.
-
-## 7. LLM-layer spec-driven development workflow
-
-The Query Accuracy / Grounded Answer work (`core.llm.*`, `core.eval.*`) is built one task at a time
-against Markdown specs in `specs/`, not in one pass. This matters for anyone picking up that work:
-
-1. Read `specs/README.md`'s **Task index** and the **Handoff** of the last `DONE` task.
-2. `specs/README.md`'s **Next-task ordering** rule picks the next task deterministically (critical path
-   first, then the lowest-ID ready side branch) — don't guess or ask which of several ready tasks to do.
-3. Start a **fresh session per task**; load only the spec's own `## Context` list (never `docs/`,
-   generated logs, `target/`, or other specs wholesale).
-4. Tests first: write the spec's *Acceptance tests* exactly as given, confirm they fail, then implement
-   until green.
-5. Verify narrow → wide: `tools/mvn.sh test -Dtest=<TaskTests>` first, then the full `tools/mvn.sh test`
-   once; compare the total against the previous Handoff's baseline (a drop is a regression).
-6. Close out with `tools/spec-status.sh <TASK_ID> DONE|IN_PROGRESS|BLOCKED` (flips `Status:` in the spec
-   and its Task-index row in one step), then hand-edit the spec's own `## Handoff` section — test counts,
-   decisions, deviations, open questions for the next session. The next session reads the Handoff, not
-   chat history.
-7. A packaged `spec-task` Claude Code skill wraps this whole protocol plus the two `tools/` scripts; see
-   `.claude/skills/spec-task/SKILL.md`, or just follow `specs/README.md` directly.
-
-Global rules worth repeating here (full list in `CLAUDE.md` and `specs/README.md`): dependency versions
-are fixed (don't add/bump one — write a new task spec if one seems genuinely needed); no SQL string
-concatenation with user/LLM-derived text (`PreparedStatement` parameters only); packet-derived strings
-(HTTP Path, DNS Query, SNI, `Info`, any `app_fields` value) are untrusted data; unit tests never call a
-real LLM or the network.
-
-## 8. UI development conventions (`ui-fx`)
-
-- New logic goes in `presenter/` (plain Java, unit-tested, held to the 90% JaCoCo gate);
-  `PacketLogViewer` and `view/` stay thin JavaFX wiring.
-- User-facing errors, progress and confirmations follow `specs/T13b-ui-polish.md` → "Feedback, errors and
-  progress": the status bar for info/success/warnings, inline text for input mistakes, a dialog only for
-  errors that stop an operation, and text that always comes from `presenter/UserMessages` — never a raw
-  `e.getMessage()` or a stack trace on screen.
-- Motion goes through `ViewFormat.motionMillis(ms, animationsOn)`, honoring the View → Animations toggle;
-  nothing may be shown *only* inside an animation.
-- Core swallows some failures silently (`LlmException`/`SQLException` are dropped inside
-  `NlQueryService`/`GroundedAnswerService`), so don't trust a bare "success" from them in the UI; see
-  `specs/T13-ui-ask-panel.md` for the workaround (`RecordingLlmClient`). A failed live capture is no longer
-  swallowed (T16): `PacketAnalyzerApp.run()` throws `CaptureFailedException` with the packet count reached,
-  after the partial log is flushed, and `UserMessages` turns it into "Capture stopped early".
-- `ui-fx/README.md` carries the full current feature list, known limitations, and the UI roadmap
-  table (which spec adds what, in what order).
-
-## 9. Log format contract (spans both projects)
-
-`core/formatter/TabRowPacketFormatter` writes the tab-row log; `ui-fx/processor/TableLogProcessor` parses
-it independently (no shared dependency). **Change both together**, and keep `TableLogProcessor` tolerant
-of older log versions. Protocol filter names must match what parsers emit as `AppProto` (`HTTP`, `DNS`,
-`TLS`) or the transport name (`TCP`, `UDP`); `Config` normalizes user-facing aliases (e.g. `HTTPS` → `TLS`)
-to these names.
-
-Generated logs (`packet_analysis_log.txt`, `output.txt`) are large — inspect with `head`/`grep`, never
-open the whole file in an editor or load it wholesale.
-
-## 10. Troubleshooting quick reference
-
-| Symptom | Likely cause / fix |
-|---|---|
-| `ui-fx` build fails with the core artifact "not found" | Run `mvn -q install -DskipTests` at the repo root first (§3). |
-| `mvn`/`java` not found in a new shell | PATH wasn't picked up this session — see §2's PowerShell prefix or `tools/mvn.sh`. |
-| A `User`-scope env var (e.g. `NPS_LLM_API_KEY`) is empty in Bash/Git Bash | It was set after that shell started, or in a different shell type — see §6's gotcha. |
-| `run_admin.ps1` says "Cannot start: java/mvn not found on PATH" | Install a JDK 21+ and Maven and add both to your User or Machine PATH, then run it again (§2, §5). |
-| SLF4J/SQLite warnings, or JaCoCo errors on JDK classes in `ui-fx` | Expected noise, not a failure (§3) — check `Tests run:`/`BUILD SUCCESS`. |
-| LLM Settings saved, but Ask still uses the old model | Check for an `NPS_LLM_*` env var overriding the file (the dialog lists them); env vars win over `llm.properties`. |
-| "Capture stopped early" after a live capture | The adapter or driver failed mid-run; the packets captured before that are loaded, but the log is incomplete. Check that the adapter is connected and enabled, then re-run the capture. |
-| Live capture doesn't see any interfaces | Npcap isn't installed, or you're not elevated — use interface `sim` (Simulation Mode) instead. |
-| An `IN_PROGRESS` LLM-layer task's real run came back almost entirely "rejected" | Known, tracked finding — read the relevant task's Handoff in `specs/` before assuming it's a new bug (see `specs/T08-*`/`specs/T12-*`). |
-
-## 11. Where to go next
-
-- [README.md](README.md) — architecture, design patterns, SOLID principles, domain model.
-- [docs/USER_MANUAL.md](docs/USER_MANUAL.md) — end-user feature documentation (also shown in the viewer
-  via Help → User Manual / F1).
-- [specs/README.md](specs/README.md) — the LLM-layer task index, session protocol, and global rules.
-- [ui-fx/README.md](ui-fx/README.md) — full UI feature list, architecture, known limitations, and
-  the UI roadmap table.
-- [CLAUDE.md](CLAUDE.md) — the condensed version of this runbook that Claude Code sessions follow.
+- [README.md](README.md): architecture, design and the data model.
+- [docs/USER_MANUAL.md](docs/USER_MANUAL.md): every feature from the user's side (also in the viewer under
+  **Help → User Manual**, or F1).
+- [ui-fx/README.md](ui-fx/README.md): the viewer's features, known limits and roadmap.
+- [specs/README.md](specs/README.md): the LLM-layer task list, the session rules and the global rules.
+- [CLAUDE.md](CLAUDE.md): the short version of this guide for Claude Code sessions.

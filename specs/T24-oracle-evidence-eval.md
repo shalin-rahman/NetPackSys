@@ -1,5 +1,5 @@
 # T24 — Oracle-evidence mode for the grounded-answer eval
-Status: TODO | Depends: T23 | RQ: 2 | Size: M
+Status: DONE | Depends: T23 | RQ: 2 | Size: M
 
 ## Goal
 Measure explanation quality separately from query generation. In `oracle` mode, the grounded-answer harness
@@ -116,4 +116,13 @@ Evaluator:
 - `specs/T23-uniform-claim-scoring.md` (Contract only)
 
 ## Handoff
-(filled at close)
+**2026-12-17 — DONE.** Tests 1–9 green: `GroundedCasesGoldQueryTest` 3, `GroundedAnswerServiceTest` 14 (+5). Full root 380/380;
+ui-fx 204/204 after `install -DskipTests`; no new diagnostics.
+- `explain` and `explainWithEvidence` share a private `explainResult`, so `explain` keeps its real query outcome and early
+  return. `CaseItem` keeps a 6-arg constructor (goldQueryJson null), so existing tests are untouched. Evaluator tests 7–9
+  live in `GroundedAnswerServiceTest`, as with T23. An answerable case with no gold query is also skipped.
+- CSV: `evidence_mode` sits after `condition` in the run CSV and last in `annotation_sample.csv`, whose file name is unchanged
+  and is overwritten each run. The summary is `summary-<mode>.csv`, with an `ALL,<mode>,skipped_cases,N` row.
+- Gold queries: window start/end cases use a short time slice at the known edge (no MIN/MAX(ts) in the language). This makes
+  them easier in oracle mode; it is noted in the eval README.
+- Real-run commands (user, after T25): `java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all end_to_end` and `... . 3 all oracle`.

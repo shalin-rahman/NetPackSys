@@ -1,5 +1,6 @@
 package core.eval;
 
+import core.eval.GroundedAnswerEvaluator.EvidenceMode;
 import core.eval.GroundedAnswerEvaluator.RunRow;
 import core.llm.grounding.Claim;
 import core.llm.grounding.Condition;
@@ -31,7 +32,7 @@ public final class AnnotationExport {
 
     public static final List<String> CSV_HEADER = List.of("case_id", "scenario", "condition", "repetition",
             "claim_text", "annotator1_label", "annotator2_label", "annotator1_fact_interp_correct",
-            "annotator2_fact_interp_correct", "insufficient_evidence_flag");
+            "annotator2_fact_interp_correct", "insufficient_evidence_flag", "evidence_mode");
 
     public record Row(String caseId, String scenario, Condition condition, int repetition, String claimText) {
     }
@@ -80,7 +81,7 @@ public final class AnnotationExport {
         return sentences;
     }
 
-    public static void writeCsv(List<Row> rows, Path csvFile) throws IOException {
+    public static void writeCsv(List<Row> rows, EvidenceMode mode, Path csvFile) throws IOException {
         StringBuilder sb = new StringBuilder(String.join(",", CSV_HEADER)).append('\n');
         for (Row r : rows) {
             sb.append(csvEscape(r.caseId())).append(',')
@@ -88,7 +89,7 @@ public final class AnnotationExport {
                     .append(r.condition()).append(',')
                     .append(r.repetition()).append(',')
                     .append(csvEscape(r.claimText())).append(',')
-                    .append(",,,,").append('\n');
+                    .append(",,,,,").append(mode).append('\n');
         }
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
     }

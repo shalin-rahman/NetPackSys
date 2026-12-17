@@ -8,6 +8,8 @@ import core.llm.LlmResponse;
 import core.llm.ScriptedLlmClient;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryCompiler;
+import core.llm.query.QueryResult;
+import core.llm.query.QuerySpec;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
 import core.llm.query.RejectReason;
@@ -253,6 +255,136 @@ public class GroundedAnswerServiceTest {
             assertEquals("1", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("fact_claims")]);
             assertEquals("0", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("supported")]);
             assertEquals("1", a[GroundedAnswerEvaluator.RUN_CSV_HEADER.indexOf("unsupported")]);
+        }
+    }
+
+    // ---- T24: oracle evidence ----
+
+    private static QueryResult port22Result() {
+        return new QueryResult(List.of("frame_no", "src_ip", "dst_port"),
+                List.of(List.of(1L, "10.0.0.5", 22)), List.of(1L), 0);
+    }
+
+    @Test
+    public void explainWithEvidenceMakesOneLlmCallWithSyntheticQueryOutcome(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(C_ANSWER_JSON, 15, 25, 8, "fake-model"));
+            QuerySpec gold = QuerySpec.fromJson(PORT22_QUERY_JSON);
+            QueryResult evidence = port22Result();
+
+            ExplanationOutcome outcome = serviceFor(store, llm).explainWithEvidence(
+                    "who connected on port 22?", Role.ANALYST, "cap1", Condition.C_GROUNDED, gold, evidence);
+
+            assertEquals(1, llm.requests().size());
+            assertTrue(llm.requests().get(0).user().contains("10.0.0.5"));
+            assertEquals("", outcome.query().rawLlmOutput());
+            assertSame(gold, outcome.query().spec());
+            assertTrue(outcome.query().validation().ok());
+            assertSame(evidence, outcome.query().result());
+            assertEquals(0, outcome.query().inputTokens());
+            assertEquals(15, outcome.inputTokens());
+            assertEquals(25, outcome.outputTokens());
+            assertEquals(Set.of("query", "bundle", "llm_explain", "verify", "total"), outcome.timingsMs().keySet());
+            assertEquals(ClaimLabel.SUPPORTED, outcome.verified().get(0).label());
+        }
+    }
+
+    @Test
+    public void explainWithNullOrEmptyEvidenceGivesEmptyBundleAndParsesInsufficientEvidence(@TempDir Path dir)
+            throws Exception {
+        String insufficient = "{\"claims\":[],\"insufficient_evidence\":[\"No evidence rows about user intent\"]}";
+        QueryResult empty = new QueryResult(List.of("frame_no"), List.of(), List.of(), 0);
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            for (QueryResult evidence : java.util.Arrays.asList(null, empty)) {
+                ScriptedLlmClient llm = new ScriptedLlmClient();
+                llm.enqueue(new LlmResponse(insufficient, 5, 5, 1, "fake-model"));
+
+                ExplanationOutcome outcome = serviceFor(store, llm).explainWithEvidence(
+                        "what was the intent?", Role.VIEWER, "cap1", Condition.C_GROUNDED, null, evidence);
+
+                assertEquals(1, llm.requests().size());
+                assertNotNull(outcome.bundle());
+                assertTrue(outcome.bundle().items().isEmpty());
+                assertNotNull(outcome.query().result());
+                assertFalse(outcome.answer().parseError());
+                assertEquals(List.of("No evidence rows about user intent"), outcome.answer().insufficientEvidence());
+            }
+        }
+    }
+
+    private static GroundedAnswerEvaluator.Summary runOracle(SqliteEvidenceStore store, ScriptedLlmClient llm,
+            List<GroundedAnswerEvaluator.CaseItem> cases, int repeats) {
+        return new GroundedAnswerEvaluator().run(cases, Map.of(), serviceFor(store, llm), repeats,
+                GroundedAnswerEvaluator.EvidenceMode.ORACLE, new QueryCompiler(), new ReadOnlyExecutor(store), store);
+    }
+
+    @Test
+    public void oracleRunMakesOnlyExplanationCallsAndTagsRowsOracle(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            for (int i = 0; i < 2 * 3 * 2; i++) {
+                llm.enqueue(new LlmResponse(C_ANSWER_JSON, 15, 25, 8, "fake-model"));
+            }
+            List<GroundedAnswerEvaluator.CaseItem> cases = List.of(
+                    new GroundedAnswerEvaluator.CaseItem("c1", "cap1", "who connected on port 22?", Role.ANALYST,
+                            List.of(), true, PORT22_QUERY_JSON),
+                    new GroundedAnswerEvaluator.CaseItem("c2", "cap1", "what was the intent?", Role.VIEWER,
+                            List.of(), false, null));
+
+            GroundedAnswerEvaluator.Summary summary = runOracle(store, llm, cases, 2);
+
+            assertEquals(12, llm.requests().size());
+            assertTrue(llm.requests().stream().noneMatch(r -> r.system().contains("query compiler")));
+            assertEquals(12, summary.runs().size());
+            assertEquals(0, summary.skippedCases());
+            assertEquals(GroundedAnswerEvaluator.EvidenceMode.ORACLE, summary.evidenceMode());
+
+            Path csv = dir.resolve("runs.csv");
+            new GroundedAnswerEvaluator().writeRunCsv(summary, csv);
+            List<String> lines = Files.readAllLines(csv);
+            int modeCol = List.of(lines.get(0).split(",")).indexOf("evidence_mode");
+            assertTrue(modeCol >= 0, lines.get(0));
+            assertEquals(13, lines.size());
+            for (String line : lines.subList(1, lines.size())) {
+                assertEquals("ORACLE", line.split(",")[modeCol], line);
+            }
+        }
+    }
+
+    @Test
+    public void oracleRunSkipsCaseWithInvalidGoldQuery(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            for (int i = 0; i < 3; i++) {
+                llm.enqueue(new LlmResponse(C_ANSWER_JSON, 15, 25, 8, "fake-model"));
+            }
+            List<GroundedAnswerEvaluator.CaseItem> cases = List.of(
+                    new GroundedAnswerEvaluator.CaseItem("bad", "cap1", "q", Role.VIEWER, List.of(), true,
+                            "{\"intent\":\"LIST_HOSTS\",\"group_by\":[\"app.SNI\"],\"limit\":10}"),
+                    new GroundedAnswerEvaluator.CaseItem("c1", "cap1", "who connected on port 22?", Role.ANALYST,
+                            List.of(), true, PORT22_QUERY_JSON));
+
+            GroundedAnswerEvaluator.Summary summary = assertDoesNotThrow(() -> runOracle(store, llm, cases, 1));
+
+            assertEquals(1, summary.skippedCases());
+            assertEquals(3, summary.runs().size());
+            assertTrue(summary.runs().stream().allMatch(r -> r.caseItem().id().equals("c1")));
+        }
+    }
+
+    @Test
+    public void summaryCsvHeaderHasEvidenceMode(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            GroundedAnswerEvaluator.Summary summary = runOneCase(store);
+            Path csv = dir.resolve("summary.csv");
+            new GroundedAnswerEvaluator().writeSummaryCsv(summary, csv);
+
+            List<String> lines = Files.readAllLines(csv);
+            assertEquals("condition,evidence_mode,metric,value", lines.get(0));
+            assertTrue(lines.get(1).startsWith("A_UNGROUNDED,END_TO_END,"), lines.get(1));
         }
     }
 }
