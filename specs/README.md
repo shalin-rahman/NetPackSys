@@ -119,7 +119,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
 | T20c | Highlight + auto-select the connected capture interface (UI + CLI) | T20 | – | S | DONE |
 | T20b | ui-fx fixes from the 2026-12-16 branch review | T13j | – | M | DONE |
-| T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | IN_PROGRESS |
+| T21 | Capture traffic generator (live DNS/HTTP/HTTPS + private-IP port probe, CLI + UI opt-in) | T20 | 1,2 | L | DONE |
 | T22 | Query generation: JSON mode + validate-and-repair loop (RQ1 ablation) | T08 | 1 | L | DONE |
 | T23 | Score A/B/C the same way (structured output + citation-free content check) | T11 | 2 | M | DONE |
 | T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | DONE |
@@ -231,9 +231,11 @@ T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every vie
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
 `ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
 
-**Next up (2026-12-16).** T12 (critical path) waits on the user's extra Groq keys (T12 Handoff "next-session
-checklist"), which also closes T04h. T14b is DONE (2026-12-16), so no other task is ready: T18 waits on T12.
-All UI tasks are DONE, and no manual checks are left open (T16 and T17 passed their live checks on 2026-12-16).
+**Next up (2026-12-17).** No task is ready for an agent. T12 (critical path) needs its real run, which the user
+starts (T12 Handoff "final real-run plan": A/B/C/D in `end_to_end` and `oracle` mode, then annotation). T04h flips
+to DONE once the user's key setup works in that run's smoke step (its Handoff: `GROQ_API_KEY_2..4` were still unset
+on 2026-12-16, and Groq limits are per organisation). T18 waits on T12. T20, T20b, T20c, T21 and T22–T25 are DONE.
+All UI and capture tasks are DONE, and no manual checks are left open (T21's three live checks passed on 2026-12-17).
 Also: `docs/USER_MANUAL.md` still mentions `src/ui-fx` (agents can't edit `docs/`).
 
 T20, T20b and T21 were added 2026-12-16 by a user request ("review + capture traffic generator"). A `/code-review high`
@@ -244,6 +246,11 @@ reply false positive and it raises packet rates past the batch executor's Phaser
 decisions the same day: include an opt-in port probe (private/link-local IPv4 only, 62 ports, confirmed each
 capture), hand-built DNS queries to a resolver (default 1.1.1.1, `NPS_GEN_DNS`), and the order T20 → T21 → T20b. Baseline 2026-12-16: root
 `mvn install` green, ui-fx 180 tests + `mvn verify` gate green.
+All three were DONE by 2026-12-17. T21's live checks passed on Wi-Fi (the "network unplugged" check used a temporary
+firewall block on `java.exe`, because Windows rejoins Wi-Fi within seconds). The user changed its router-probe check
+to expect one SUSPICIOUS_TRAFFIC alert per watchlisted port (23, 445, 3389). Follow-ups done the same day: Enter at
+the CLI interface prompt now takes the suggested adapter, and ui-fx tests load Byte Buddy's agent at startup (no
+"agent loaded dynamically" warning). Baseline 2026-12-17: root 393 tests, ui-fx 204 tests + `mvn verify` gate green.
 
 T22–T25 were added 2026-12-16 by a user request: RQ1 and RQ2 are the deliverables, and the numbers on disk were
 too weak to report. The last real RQ1 run gave intent accuracy 0.029 and false-rejection rate 0.971. In T12's run,

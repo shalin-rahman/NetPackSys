@@ -163,6 +163,25 @@ class ConsoleUITest {
     }
 
     @Test
+    void blankInterfaceAnswerTakesTheSuggestion() {
+        assertEquals("5", ConsoleUI.interfaceChoice("", "5"));
+        assertEquals("5", ConsoleUI.interfaceChoice("   ", " 5 "));
+        assertEquals("5", ConsoleUI.interfaceChoice(null, "5"));
+    }
+
+    @Test
+    void typedInterfaceAnswerWinsOverTheSuggestion() {
+        assertEquals("sim", ConsoleUI.interfaceChoice("sim", "5"));
+        assertEquals("3", ConsoleUI.interfaceChoice(" 3 ", "5"));
+    }
+
+    @Test
+    void blankInterfaceAnswerWithoutSuggestionStaysInSimulation() {
+        assertEquals("sim", ConsoleUI.interfaceChoice("", null));
+        assertEquals("sim", ConsoleUI.interfaceChoice("", " "));
+    }
+
+    @Test
     void selectionCarriesTrafficChoice() {
         UserSelection s = run("30\nALL\n");
         assertFalse(s.generateTraffic());

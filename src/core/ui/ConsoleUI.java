@@ -53,10 +53,7 @@ public final class ConsoleUI implements AutoCloseable {
             }
 
             out.printf("%n-> Enter the number of the interface to capture on (Suggestion: %s), or 'sim' for simulation: ", suggestedIndex);
-            String choice = readLine();
-            if (!choice.isEmpty()) {
-                initialSelection = choice;
-            }
+            initialSelection = interfaceChoice(readLine(), suggestedIndex);
         }
 
         out.print("-> Enter capture duration in seconds (e.g., 10): ");
@@ -76,6 +73,14 @@ public final class ConsoleUI implements AutoCloseable {
 
     /** T21: the generator answers; {@code probe} is null unless a valid host was given and confirmed. */
     record TrafficChoice(boolean generate, ProbeTarget probe) {
+    }
+
+    /** A blank answer takes the suggested adapter shown in the prompt; with no suggestion it stays in simulation. */
+    static String interfaceChoice(String typed, String suggestedIndex) {
+        if (typed != null && !typed.isBlank()) {
+            return typed.strip();
+        }
+        return suggestedIndex == null || suggestedIndex.isBlank() ? DEFAULT_INTERFACE : suggestedIndex.strip();
     }
 
     /** Simulation Mode sends no real traffic, so the generator is only offered for a live adapter. */

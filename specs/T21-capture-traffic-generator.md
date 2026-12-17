@@ -1,5 +1,5 @@
 # T21 — Capture traffic generator (live capture)
-Status: IN_PROGRESS | Depends: T20 | RQ: 1,2 | Size: L
+Status: DONE | Depends: T20 | RQ: 1,2 | Size: L
 
 ## Goal
 While a live capture runs, NetPackSys can itself send a small, rate-limited mix of DNS lookups, plain HTTP GETs
@@ -155,13 +155,14 @@ Rejected probe hosts: 8.8.8.8, 127.0.0.1, 192.168.1.20 (own address), router.loc
     Start disabled; confirmation text names the host and 62 ports.
 
 ## Done when
-- [ ] Tests 1–14 green; root and ui-fx full runs green; ui-fx `mvn verify` keeps 90%; no new WARNING/ERROR lines.
-- [ ] Manual (Npcap + Admin, real adapter, protocols ALL, 30 s, generator on): log has DNS, HTTP (with `Host`)
+- [x] Tests 1–14 green; root and ui-fx full runs green; ui-fx `mvn verify` keeps 90%; no new WARNING/ERROR lines.
+- [x] Manual (Npcap + Admin, real adapter, protocols ALL, 30 s, generator on): log has DNS, HTTP (with `Host`)
       and TLS rows from the adapter's IP; console/status shows the generated summary; Security scan shows **no**
       port-scan alert (proves T20 finding 4 fixed).
-- [ ] Manual: same with the network unplugged → capture completes, summary shows failures + hint, no stack trace.
-- [ ] Manual: same with a probe of the user's own router → Security scan shows one PORT_SCAN and one SUSPICIOUS_TRAFFIC
-      alert from the adapter's IP to the router; summary shows probed/open counts.
+- [x] Manual: same with the network unplugged → capture completes, summary shows failures + hint, no stack trace.
+- [x] Manual: same with a probe of the user's own router → Security scan shows one PORT_SCAN alert and one
+      SUSPICIOUS_TRAFFIC alert per watchlisted probed port (23, 445, 3389 with the default watchlist) from the
+      adapter's IP to the router; summary shows probed/open counts.
 
 ## Context
 - `src/core/capture/*`, `src/core/PacketAnalyzerApp.java`, `src/core/ui/ConsoleUI.java`, `src/core/ui/UserSelection.java`,
@@ -191,3 +192,24 @@ WARNINGs (JDK 25 on JavaFX 21) are identical on 21.0.2, so pre-existing; still t
 and `--sun-misc-unsafe-memory-access=allow`; the JavaFX startup WARNINGs are gone. Checked: `mvn javafx:run` and run_admin.ps1 (elevated)
 both open the viewer; verify 204/0 fail. PacketLogViewer.java:470 now uses CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN (the deprecated
 CONSTRAINED_RESIZE_POLICY's documented replacement); clean compile with -Xlint deprecation is warning-free; table layout unchanged.
+2026-12-17 — manual checks 1 and 3 PASS (CLI, elevated, Wi-Fi adapter [5], 30 s, ALL, generator on; logs scanned with the viewer's
+default detectors: 50 ports / 20 hosts / 10 min, watchlist 23,445,3389,4444,6667). Check 1: `19 DNS, 19 HTTP, 18 HTTPS (0 failed)`;
+DNS 35 / HTTP 113 (18 with Host) / TLS 542 rows from the adapter IP; 0 alerts. Check 3 (probe of own gateway): `Probed 62 ports: 1 open`;
+1 PORT_SCAN (62 ports) + 3 SUSPICIOUS_TRAFFIC (ports 23, 445, 3389). The detector alerts per watchlisted port, so the user changed
+the check-3 wording from "one SUSPICIOUS_TRAFFIC" to one per watchlisted probed port. Still IN_PROGRESS: check 2 (network unplugged) is
+the user's to run. Not T21: in the CLI, Enter at the interface prompt picks `sim`, not the shown suggestion.
+2026-12-17 — DONE. Check 2 PASS: Wi-Fi disconnects did not hold (Windows rejoined within 4 s even with auto-connect off), so with the
+user's OK an elevated script added a temporary outbound firewall block on java.exe, ran the same capture, and removed the rule (verified gone).
+Result: capture completed (4800 packets), `0 DNS, 0 HTTP, 0 HTTPS (9 failed)` plus the "No generated request got through" hint, no stack
+trace. Full runs: root 390/0 fail; ui-fx verify 204/0 fail, 90% gate met; no Maven [WARNING]/[ERROR] lines. JVM noise: SLF4J and SQLite
+native access (expected), and in ui-fx "A Java agent has been loaded dynamically" (no code changed since the last entry, so not from T21;
+it is not on CLAUDE.md's expected-noise list). The New Capture dialog's tick/disable/error/confirm flow was not driven by hand; its logic
+is covered by the UserMessages/presenter tests.
+2026-12-17 — two follow-up fixes, then all 3 live checks re-run in one elevated session with a blank interface answer. (1) CLI: Enter at the
+interface prompt now takes the suggested adapter, not `sim` (`ConsoleUI.interfaceChoice`, +3 ConsoleUITest). (2) ui-fx/pom.xml: Surefire
+loads byte-buddy-agent at startup (`-javaagent:${net.bytebuddy:byte-buddy-agent:jar} -Xshare:off`, jar path from
+maven-dependency-plugin 3.7.0 `properties`). The "Java agent has been loaded dynamically" warning is gone (mockito-core 5.11 has no
+Premain-Class; -Xshare:off stops the class-sharing warning the startup agent causes). Re-run: check 1 `19 DNS, 19 HTTP, 18 HTTPS (0 failed)`,
+0 alerts; check 3 `Probed 62 ports on 192.168.68.1: 1 open`, 1 PORT_SCAN + 3 SUSPICIOUS_TRAFFIC (23, 445, 3389); check 2 (java.exe firewall
+block) `0 DNS, 0 HTTP, 0 HTTPS (9 failed)` + hint; all three on [5] Wi-Fi, no stack trace, rule removed. Root 393/0 fail; ui-fx verify
+204/0 fail, 90% gate met; the only JVM warnings left are the expected SQLite native-access lines.
