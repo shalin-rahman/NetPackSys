@@ -49,7 +49,7 @@ public final class GroundedAnswerEvaluator {
     public static final List<String> RUN_CSV_HEADER = List.of("case_id", "scenario", "condition", "evidence_mode",
             "repetition", "role", "answerable", "rejected", "fact_claims", "supported", "unsupported", "contradicted",
             "uncheckable", "traceable", "insufficient_evidence_flagged", "input_tokens", "output_tokens",
-            "query_ms", "bundle_ms", "llm_explain_ms", "verify_ms", "total_ms",
+            "query_ms", "bundle_ms", "llm_explain_ms", "llm_revise_ms", "verify_ms", "total_ms",
             "content_supported", "content_unsupported", "content_contradicted", "parse_error",
             "revised", "initial_supported", "initial_unsupported", "initial_contradicted");
     public static final List<String> SUMMARY_CSV_HEADER = List.of("condition", "evidence_mode", "metric", "value");
@@ -287,6 +287,7 @@ public final class GroundedAnswerEvaluator {
                     .append(o.timingsMs().getOrDefault("query", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("bundle", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("llm_explain", 0L)).append(',')
+                    .append(o.timingsMs().getOrDefault("llm_revise", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("verify", 0L)).append(',')
                     .append(o.timingsMs().getOrDefault("total", 0L)).append(',')
                     .append(contentSupported).append(',')

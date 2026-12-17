@@ -119,7 +119,8 @@ equals the first one. There is never a second revision, and A, B and C are never
   headline RQ2 result.
 - Run CSVs append `revised`, `initial_supported`, `initial_unsupported`, `initial_contradicted`: D's first
   answer's citation labels (other conditions: equal to the final ones). Timings gain `llm_revise` (0 with no
-  call); tokens are summed over all calls. `annotation_sample.csv` samples D like any other condition.
+  call; run-CSV column `llm_revise_ms`, after `llm_explain_ms`); tokens are summed over all calls.
+  `annotation_sample.csv` samples D like any other condition.
 - Request budget: D adds up to one call per case per repetition, so a full pass needs up to ~9 requests per
   case per repetition end-to-end, and ~5 in oracle mode.
 - Caveat: C and D are separate calls at temperature 0, so D's first answer can differ from C's in the same

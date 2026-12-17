@@ -129,4 +129,5 @@ Evaluator:
   when C or D lacks the metric. `AnnotationExport` needed no code change: it already samples every condition uniformly.
 - Updated older tests for the 4th condition/`llm_revise` key, incl. `GroundedAnswerMetricsTest` dry run (9→12 rows; T12's test class).
 - Follow-up (not done): offering D in the Ask panel (Decision 3). T12's Handoff has the final real-run plan. Docs
-  updated: root README, RUNBOOK §6, eval README, T18 RQ4/RQ5 rows, specs/README T24/T25 notes.
+  updated: root README, RUNBOOK §6, eval README, T18 RQ4/RQ5 rows, specs/README T24/T25 notes, docs/USER_MANUAL §13.
+- Added run-CSV column `llm_revise_ms` after `llm_explain_ms` (RQ5; beyond the spec's 4 columns). Root still 390/390.

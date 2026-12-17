@@ -603,6 +603,8 @@ public class GroundedAnswerServiceTest {
             assertEquals(1 + Condition.values().length, lines.size());
             String[] d = lines.stream().filter(l -> l.contains(",D_REVISED,")).findFirst().orElseThrow().split(",");
             assertEquals(header.size(), d.length);
+            assertEquals(header.indexOf("llm_explain_ms") + 1, header.indexOf("llm_revise_ms"));
+            assertTrue(Long.parseLong(d[header.indexOf("llm_revise_ms")]) >= 0);
             assertEquals("2", d[header.indexOf("supported")]);
             assertEquals("true", d[header.indexOf("revised")]);
             assertEquals("1", d[header.indexOf("initial_supported")]);

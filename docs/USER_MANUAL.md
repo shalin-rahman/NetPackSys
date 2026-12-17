@@ -257,7 +257,7 @@ For researchers measuring how well the language-model features work. They call t
 - Query accuracy: java -cp target/classes core.eval.QueryAccuracyEvaluator
   Runs the questions in eval/query-accuracy against seeded scenarios and writes CSV results.
 - Grounded answers: java -cp target/classes core.eval.GroundedAnswerEvaluator
-  Compares answers with no evidence (A), raw evidence (B) and checked, cited evidence (C), and exports a sample for manual annotation. [In progress]
+  Compares answers with no evidence (A), raw evidence (B), checked, cited evidence (C), and C plus one round of correcting the claims the checker flags (D). Exports a sample for manual annotation. [In progress]
 
 Run both from the project folder after mvn compile. Method and formulas are in each folder's README.md.
 
