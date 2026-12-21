@@ -114,7 +114,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
 | T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
-| T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12,T22 | 1–5 | M | TODO |
+| T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12,T22 | 1–5 | M | IN_PROGRESS |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
 | T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
 | T20c | Highlight + auto-select the connected capture interface (UI + CLI) | T20 | – | S | DONE |
@@ -227,6 +227,9 @@ It is the one task allowed to read files under `docs/` (the template and `propos
 keep the report in step with the proposal: all five RQs, every requirement and evaluation area mapped to evidence,
 with gaps stated (on 2026-12-15: RQ3 has no study, RQ5 has no CPU/memory data, detection accuracy has unit tests
 only, and there is no authentication).
+On 2026-12-21 the user asked for the book directly: `docs/NetPackSys_Project_Report.docx` (48 pages, 17 diagrams, a results chapter
+that is honest about the unusable early runs) is written, and T18 stays `IN_PROGRESS` until the user reviews it and fills the
+placeholders with `docs/report_info.txt` + `docs/make_report_pdf.bat`. See T18's Handoff.
 
 T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every viewer file "not on the classpath",
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level

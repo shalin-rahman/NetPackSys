@@ -1,0 +1,19 @@
+# NetPackSys report details.
+# Fill in the values after the = sign, save this file, then double-click make_report_pdf.bat.
+# Lines starting with # are ignored. Leave a value empty to keep its [TBD: ...] marker in the report.
+# The master file NetPackSys_Project_Report.docx is never changed; the tool writes new files next to it.
+
+AUTHOR_NAME=
+ROLL=
+YEAR=2026
+DATE=December 2026
+SUPERVISOR_NAME=
+SUPERVISOR_DESIGNATION=
+INSTITUTION=Department of ..., University of Dhaka
+
+# One extra paragraph for the Acknowledgements page (optional).
+EXTRA_ACK=
+
+# References: one line each, numbered REF1, REF2, ... They replace the placeholder on the References page.
+# REF1=[1] Author, "Title", Publisher, Year.
+# REF2=[2] Author, "Title", Publisher, Year.

@@ -11,20 +11,24 @@ You can read this manual inside the viewer: click "User Manual" in the toolbar o
 
 ## 1. What NetPackSys does
 
-NetPackSys is a network packet analyzer. It:
+NetPackSys is a network packet analyzer and small investigation tool. It:
 
 - captures packets from a network card, or generates realistic simulated traffic when no capture is possible;
 - decodes each packet layer by layer: frame, Ethernet link, IP, TCP/UDP, and HTTP, DNS or TLS;
 - estimates each packet's nodal delay (processing, transmission, propagation, queuing);
-- writes everything to a readable text log;
-- shows the log in a desktop viewer with packet, delay and security views;
+- writes everything to a readable text log and to a SQLite evidence store;
+- shows the log in a desktop viewer with packet, statistics, delay, security and question tabs;
 - flags port scans and traffic to suspicious ports;
-- (planned) answers plain-English questions about a capture, with every claim linked to the packets that support it.
+- answers plain-English questions about a capture, with every claim checked against the packets that should support it;
+- loads four built-in demo scenarios, and can replay an alert's evidence as an animation;
+- measures your internet connection over time and writes an evidence report for your provider (Network Monitor, section 12).
 
 There are two programs:
 
 - The Packet Log Viewer (desktop window, JavaFX). Most users only need this one.
 - The command-line analyzer (text prompts in a terminal).
+
+Everything except the Ask tab and the connection test works with no language model and no internet.
 
 ## 2. Feature status at a glance
 
@@ -32,38 +36,44 @@ Capture and decoding
 - [Available] Live capture on any network interface (needs Administrator rights and Npcap).
 - [Available] Simulation Mode: synthetic traffic, no special rights needed.
 - [Available] Duration and protocol filter (HTTP, DNS, TLS, TCP, UDP or ALL).
-- [Available] Layer decoding: frame, Ethernet/VLAN, IPv4, TCP/UDP, HTTP, DNS, TLS (SNI).
+- [Available] Layer decoding: frame, Ethernet/VLAN, IPv4, TCP/UDP, HTTP (with Host), DNS, TLS (SNI).
 - [Available] Per-packet delay model with a total nodal delay.
+- [Available] Capture failures shown as a short message instead of a silent empty capture.
+- [Available] Optional traffic generator that creates small, harmless live traffic during a capture.
 
 Viewer
-- [Available] Packets tab: packet table plus full details of the selected packet.
+- [Available] Packets tab: sortable table (numeric sort), filter box, protocol colours, layer tree, encapsulation boxes and a packet-journey delay strip.
+- [Available] Statistics tab: protocol breakdown, top talkers, port activity, hosts and delay stats, with charts. No language model needed.
 - [Available] Delay Analysis tab: per-frame bottleneck summary and every delay field.
-- [Available] Security tab: port-scan and suspicious-port detection with adjustable thresholds.
-- [Available] New Capture dialog, and View Log File to open the raw log.
-- [Available] User Manual window (this document).
-- [In progress] LLM Settings dialog: choose the language-model provider and test the connection.
-- [Planned] Menus, toolbar shortcuts, packet filter, numeric sorting, status bar, Open Log, Recent files, CSV export, friendlier errors and progress (T13b).
-- [Planned] Ask tab: questions in plain English, answers with clickable evidence citations (T13).
-- [Planned] Statistics tab with charts, port columns, layer tree and delay bar (T13c).
-- [Planned] Load demo scenario (T13d).
+- [Available] Security tab: port-scan and suspicious-port detection with adjustable thresholds, evidence jump and CSV export.
+- [Available] Ask tab: plain-English questions with labelled claims and clickable evidence.
+- [Available] File menu: Open Log, Reload, Recent files, Load demo scenario, CSV export, View Log File.
+- [Available] Evidence replay for an alert or a demo scenario, and the animated answer-pipeline strip.
+- [Available] LLM Settings dialog: provider, model, key variable, connection test, applied without a restart.
+- [Available] Network Monitor window (Tools menu) and ISP evidence report.
+- [Available] User Manual window (this document, F1).
 
-Analysis engine (no screen yet)
+Analysis engine
 - [Available] Packet evidence database (SQLite, read-only for queries).
-- [Available] Natural-language question to safe, validated query.
-- [Available] Grounded answers: claims checked against the evidence and labelled.
+- [Available] Natural-language question to safe, validated query, with optional JSON mode and repair.
+- [Available] Grounded answers: claims checked against the evidence and labelled, conditions A to D.
 - [Available] Research evaluation tools (query accuracy, grounded answers).
-- [In progress] Grounded answer evaluation results.
+- [In progress] Final evaluation results (clean full runs still to be made).
+
+Not available
+- Login or user accounts. Roles are chosen in the Ask tab, not proven.
+- A TCP conversation (flow) view.
 
 ## 3. Installing and starting
 
 Requirements
 - Java 21 or newer, and Maven.
 - For live capture only: Npcap on Windows (libpcap on Linux/macOS), and Administrator rights.
-- For questions to a language model (planned Ask tab, evaluation tools): an API key for your chosen provider.
+- For questions to a language model (Ask tab, evaluation tools): an API key for your chosen provider.
 
 First-time setup (from the project folder)
 1. Build and install the core engine: mvn -q install -DskipTests
-2. Go to the viewer folder: cd src/ui-fx
+2. Go to the viewer folder: cd ui-fx
 
 Start the viewer
 - Simulation only, or to view existing logs: mvn javafx:run
@@ -76,17 +86,42 @@ Start the command-line analyzer (from the project folder)
 
 ## 4. A tour of the viewer
 
-Top toolbar
-- New Capture: opens the capture dialog (section 5).
-- LLM Settings...: chooses the language model (section 9).
-- User Manual: opens this manual (F1 also works).
+Menus and toolbar
+- File: Open Log (Ctrl+O), Reload (F5), Recent, Load demo scenario, Export packets or alerts (CSV), View Log File, Exit.
+- Capture: New Capture (Ctrl+N).
+- View: absolute or relative time, animations on or off.
+- Tools: Network Monitor (section 12), LLM Settings.
+- Help: User Manual (F1).
 
 Tabs
-- Packets: table of packets; select a row to see its full details below.
+- Packets: table of packets; select a row to see its layers, delay strip and nested encapsulation boxes. Ctrl+F focuses the filter; Esc clears it. Type an IP, a port, a protocol or text; every term must match.
+- Statistics: five views (protocol breakdown, top talkers, port activity, hosts, delay stats) with charts. Double-click a row to jump to its packet or filter the table.
 - Delay Analysis: delay figures for the whole log (section 7).
-- Security: scan the loaded log for suspicious behaviour (section 8).
+- Security: scan the loaded log for suspicious behaviour (section 8). Double-click an alert to jump to its first evidence frame. A replay button animates the evidence.
+- Ask: questions in plain English (below).
 
-On start-up the viewer loads packet_analysis_log.txt from the folder it was started in. If there is no log yet, you will see a "log not found" message. Run a capture to create one.
+Demo scenarios
+- File > Load demo scenario: baseline, portScan22 (a port-22 scan), dnsBurst (a DNS flood), slowTls (slow TLS handshakes).
+- They show every tab on known, repeatable data without capturing. The window title says "(synthetic data)" and a SYNTHETIC badge shows in the status bar.
+
+Ask tab [Available]
+- Type a question such as "Which hosts contacted port 22?".
+- The answer is split into facts and interpretations. Each claim has a label:
+  - Supported: backed by the evidence.
+  - Unsupported: not backed.
+  - Contradicted: the evidence says otherwise.
+  - Uncheckable: cannot be checked.
+- Click a citation like [E2] to jump to that packet in the Packets tab.
+- Role selector:
+  - Analyst: full detail.
+  - Viewer: addresses, ports and protocols only; no packet payload such as HTTP paths or DNS names.
+- "How this answer was produced" shows the query that was run and the rows it returned.
+- Before the first Analyst question, a privacy prompt explains that packet details will be sent to the LLM provider.
+- Honest errors when the provider can't be reached or rate-limits you.
+
+The kinds of question it answers: list packets, list hosts, counts, top talkers, port activity, protocol breakdown and delay statistics. Questions outside these are politely declined. Questions can never change the data, because every query is validated and runs read-only.
+
+On start-up the viewer loads packet_analysis_log.txt from the folder it was started in. If there is no log yet, you will see a friendly message. Run a capture or load a demo scenario.
 
 ## 5. Capturing packets [Available]
 
@@ -101,11 +136,13 @@ On start-up the viewer loads packet_analysis_log.txt from the folder it was star
 5. Output File: where the log is written (default packet_analysis_log.txt).
 6. Click Start. When the capture finishes, the log loads into the viewer. "View Log File" opens the raw text in your editor.
 
-Things to know today (fixes are planned in T13b):
-- An existing output file is overwritten without asking.
-- An invalid duration silently becomes 10 seconds.
-- If Npcap is missing, the capture dialog may not open at all. Install Npcap or use the command-line analyzer with sim.
-- A failed live capture can look like a successful capture with 0 packets. If you get 0 packets, check Administrator rights, Npcap, and the interface choice.
+What the dialog protects you from
+- Start stays disabled until the duration is a whole number of at least 1.
+- An existing output file is not overwritten without asking (Replace, Choose another name, or Cancel).
+- The connected network card is pre-selected and shown in bold green. With none connected, the first usable card is chosen.
+- A failed live capture shows a short message. If you get 0 packets, check Administrator rights, Npcap and the interface choice.
+- Quitting during a capture asks for confirmation.
+- Tick the traffic generator option if you want the capture to contain some small, harmless live traffic.
 
 ## 6. Reading the Packets tab [Available]
 
@@ -120,16 +157,18 @@ Table columns
 
 Click a row to see every field of every layer in Packet Details.
 
-Known limitation: columns currently sort as text, so frame 10 sorts before frame 2. Numeric sorting is planned (T13b).
+Number columns (No., ports, Length, Nodal Delay) sort numerically and are right-aligned. Rows are tinted by protocol.
 
 ## 7. Delay Analysis tab [Available]
 
 For each packet, NetPackSys estimates four delay components and adds them up:
 
 - Processing: the real time the analyzer spent decoding the layer.
-- Transmission: frame size divided by link rate (a 1 Gbps link is assumed).
-- Propagation: distance divided by signal speed (100 m at 200,000 km/s is assumed).
-- Queuing: a small fixed estimate (0.001 ms per link).
+- Transmission: frame size divided by link rate.
+- Propagation: distance divided by signal speed (200,000 km/s).
+- Queuing: a small estimate.
+
+The numbers assumed differ by layer. The link layer assumes a 1 Gbps link, 100 m and 0.001 ms of queuing. The network layer assumes a 100 Mbit/s link, a 500 km hop and a random queuing value of about 0.1 to 2.1 ms. The application layers add a small random queuing value. Only the processing part is measured.
 
 The tab has two parts:
 - Per-Frame Delay Summary: each packet's totals and which component is the bottleneck.
@@ -163,9 +202,9 @@ Click Run Security Scan. Each alert shows:
 
 Lower the thresholds to see alerts on small or simulated captures.
 
-## 9. LLM Settings [In progress]
+## 9. LLM Settings [Available]
 
-The language model is used by the planned Ask tab and the evaluation tools. Click LLM Settings... to set:
+The language model is used by the Ask tab and the evaluation tools. Click LLM Settings... to set:
 
 - Provider: Groq (default), OpenAI, OpenRouter, any OpenAI-compatible server (for example Ollama or LM Studio), Anthropic, or Gemini.
 - Model: pick a suggested model or type your own.
@@ -175,11 +214,11 @@ The language model is used by the planned Ask tab and the evaluation tools. Clic
 - Timeout (seconds) and attempts on rate limit.
 
 Test connection sends one tiny request and reports success or a plain-language problem.
-Save writes llm.properties and keeps your comments.
+Save writes llm.properties and keeps your comments. The change applies without restarting the viewer.
 
 Setting your key (Windows PowerShell, once):
   [Environment]::SetEnvironmentVariable('GROQ_API_KEY','<your key>','User')
-Then restart the viewer.
+Then restart the viewer so it sees the new variable.
 
 Precedence: NPS_LLM_* environment variables override the file. The dialog lists any that are set.
 Advanced users can edit llm.properties directly. Start from llm.properties.example.
@@ -203,52 +242,19 @@ packet_analysis_log.txt is plain text, one block per packet:
 You can open it in any editor, or load it in the viewer. Logs can be large, so use a search tool rather than scrolling.
 Packet contents (HTTP paths, DNS names, server names) come straight from the network. Treat them as untrusted.
 
-## 12. Coming next
+## 12. Network Monitor and ISP evidence report [Available]
 
-T13b: polish and usability [Planned]
-- Menu bar (File, Capture, View, Help) and a toolbar: New Capture (Ctrl+N), Open Log (Ctrl+O), Reload (F5), View Log File.
-- Filter box (Ctrl+F) over IP, protocol and text; Esc clears it.
-- Numeric sorting and right-aligned numbers.
-- Status bar with file name, packet count and time span.
-- Recent files (last 5); absolute or relative time.
-- Export the visible packets, or the alerts, to CSV.
-- Clear, friendly messages: what happened, the likely cause, what to do.
-- Progress while loading or capturing, with a countdown.
-- Confirmation before overwriting a log or quitting during a capture.
-- A support log at ~/.netpacksys/ui.log.
+A lightweight monitor that tells local (Wi-Fi or LAN) faults apart from provider (ISP) faults and writes a Markdown evidence report you can send to your provider. It needs no Administrator rights, no Npcap and no language model.
 
-T13: Ask tab [Planned]
-- Type a question such as "Which hosts contacted port 22?".
-- The answer is split into facts and interpretations. Each claim has a label:
-  - Supported: backed by the evidence.
-  - Unsupported: not backed.
-  - Contradicted: the evidence says otherwise.
-  - Uncheckable: cannot be checked.
-- Click a citation like [E2] to jump to that packet in the Packets tab.
-- Role selector:
-  - Analyst: full detail.
-  - Viewer: addresses, ports and protocols only; no packet payload such as HTTP paths or DNS names.
-- "How this answer was produced" shows the query that was run and the rows it returned.
-- Before the first Analyst question, a privacy prompt explains that packet details will be sent to the LLM provider.
-- Honest errors when the provider can't be reached or rate-limits you.
+1. Optional: copy monitor.properties.example to monitor.properties in the project folder and set subscribed_down_mbps and subscribed_up_mbps to your plan. The defaults work without any file.
+2. Open Tools > Network Monitor and press Start.
+   - Every 60 seconds it pings the gateway and three public addresses, makes a TCP connection, looks up names through three resolvers, and makes one HTTPS request.
+   - Closing the window keeps monitoring. Exiting the viewer stops it.
+3. The verdict line tells where an open problem is: Local network, ISP (WAN), or DNS. When a provider event starts, a traceroute with 10 pings per hop is saved.
+4. Run speed test (manual only) downloads 25 MB and uploads 10 MB and measures latency under load.
+5. Generate ISP report (last 24 hours, 7 days or 30 days) writes ~/.netpacksys/reports/isp-report-<from>_to_<to>.md. It holds a summary of downtime, availability, loss, latency and speed against your plan, an exact timeline, hop-by-hop tables, and the gateway health during each event.
 
-The kinds of question it answers: list packets, list hosts, counts, top talkers, port activity, protocol breakdown and delay statistics. Questions outside these are politely declined. Questions can never change the data, because every query is validated and runs read-only.
-
-T13c: analysis views [Planned]
-- Statistics tab with five views:
-  - Protocol breakdown (pie chart).
-  - Top talkers (bar chart).
-  - Port activity (bar chart).
-  - Hosts.
-  - Delay statistics.
-- No language model is needed for these.
-- Src Port and Dst Port columns in the packet table.
-- Packet details as an expandable tree, one node per layer.
-- A delay bar showing the four components and the bottleneck.
-
-T13d: demo scenarios [Planned]
-- File > Load demo scenario: baseline, portScan22 (a port-22 scan), dnsBurst (a DNS flood), slowTls (slow TLS handshakes).
-- Shows the Security, Ask and Statistics features on known traffic without capturing. Marked as synthetic data.
+Data lives in ~/.netpacksys/monitor.db (SQLite). Rows older than 30 days are deleted automatically.
 
 ## 13. Research evaluation tools [Available]
 
@@ -269,17 +275,20 @@ Run both from the project folder after mvn compile. Method and formulas are in e
 The capture dialog does not open, or live capture gives 0 packets
 - Run as Administrator, install Npcap, and pick an active interface. Or use Simulation Mode.
 
-Frame 10 appears before frame 2
-- Text sorting is a known limitation. Numeric sorting is planned (T13b).
-
-The window freezes while loading
-- Big logs load on the screen thread today. Wait, or capture for a shorter time. Background loading is planned (T13b).
-
 No security alerts
 - Small or simulated captures rarely reach the defaults. Lower the thresholds.
 
 Test connection fails in LLM Settings
 - Check that the key's environment variable is set, then restart the viewer. Check the model name and, for local servers, the URL.
+
+Ask tab says it cannot reach the provider, or is rate limited
+- Open LLM Settings and press Test connection. Free provider accounts have daily and per-minute limits. Wait, or switch to another key or model.
+
+Ask tab refuses a question about the first or last packet time
+- The safe query language has no "first or last timestamp" question yet. Use the Packets tab with relative time instead.
+
+Network Monitor shows nothing
+- Press Start. The first round takes up to a minute.
 
 ## 15. Glossary
 
@@ -289,3 +298,6 @@ Test connection fails in LLM Settings
 - Evidence ID [E#]: a numbered packet row an answer cites.
 - Grounded answer: an answer whose claims are checked against captured evidence.
 - LLM: large language model, the AI service that interprets questions.
+- Role: Analyst may query every field. Viewer may not read payload-derived fields such as HTTP paths and DNS names.
+- Capture id: the name that groups the packets of one capture in the evidence store.
+- Evidence replay: an animation of the packets behind an alert or demo scenario.

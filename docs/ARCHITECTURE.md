@@ -269,8 +269,7 @@ needs no change to capture, parsing or storage.
    abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
 6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
-7. **Testing**: JUnit 5 across both projects (37 core test classes, 12 UI-fx presenter test
-   classes); JaCoCo enforces 90% line coverage per package in `ui-fx`.
+7. **Testing**: JUnit 5 across both projects (62 core test classes, 21 viewer test classes; 452 and 217 passing tests at the last recorded run, T26); JaCoCo enforces 90% line coverage per package in `ui-fx`.
 8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,
    Repository, Model–View–Presenter, record-based immutable domain modeling.
 
@@ -293,11 +292,12 @@ needs no change to capture, parsing or storage.
 - **`src/core/`** — capture (`capture/`), parsing (`parser/`), delay/output (`formatter/`,
   `output/`), evidence persistence (`evidence/`), security detection (`security/`), the LLM
   query/grounding layer (`llm/`, `llm/query/`, `llm/grounding/`), evaluation harnesses (`eval/`),
+  the network monitor (`monitor/`, T26), the traffic generator (`capture/TrafficGenerator`, T21),
   and the CLI entry point (`PacketAnalyzer`, `PacketAnalyzerApp`).
 - **`src/tests/`** — JUnit 5 tests for the above, package-mirrored.
 - **`ui-fx/`** — JavaFX log viewer: `model/`, `processor/`, `presenter/`, `service/`, plus
   `PacketLogViewer`, `LlmSettingsDialog`, `UserManualWindow` and a `tests/presenter/` suite.
-- **`specs/`** — one Markdown spec per task (`T00`…`T19`), each with a Status and
+- **`specs/`** — one Markdown spec per task (`T00`…`T26`, plus sub-tasks), each with a Status and
   Handoff section, indexed in `specs/README.md`; the LLM layer and UI work are built task-by-task
   against these specs rather than in one pass.
 
@@ -348,9 +348,29 @@ otherwise.
 The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics views, demo
 scenarios, animated visuals, evidence replay, LLM settings, capture-failure reporting) is tracked in
 specs `T13`–`T13i` and `T16`. All of it is implemented and checked in the running app. The LLM query-accuracy and grounded-answer
-evaluation work is tracked in `T08`-`T12` and `T22`-`T25`. As of 2026-12-17, T22 and T23 are done. T23 scores
-conditions A, B and C with the same automatic check. T24 (oracle evidence), T25 (condition D) and T12's final
-real run are still open, so no post-T23 grounded-answer numbers exist yet. See
+evaluation work is tracked in `T08`-`T12` and `T22`-`T25`. As of 2026-12-21, T22 to T25 are done: all four conditions (A to D) are scored with the same
+automatic check, and oracle evidence and the revise step exist. T12's final real run is still open, so no
+clean grounded-answer numbers exist yet. See
 [specs/README.md](../specs/README.md) for the full, current task index and status, and
 [ui-fx/README.md](../ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
 summary and known limitations.
+
+---
+
+# Network Monitor
+
+`core.monitor` (T26) is a separate, LLM-free tool opened from the viewer's **Tools** menu. `MonitorScheduler` runs a
+probe round every 60 seconds through `RoundProber` (pings, TCP connect, DNS, HTTPS) using the `ProbeActions` interface,
+`EventTracker` and `AnomalyDetector` decide whether a problem is local, ISP or DNS, `PathSnapshotter` saves a
+traceroute when an ISP event starts, and `IspReportGenerator` writes a Markdown report. Everything is stored in
+`~/.netpacksys/monitor.db` (`SqliteMonitorStore`). The viewer talks to it only through the `MonitorControl` interface and
+`NetworkMonitorPresenter`.
+
+---
+
+# Diagrams and the project report
+
+The full set of diagrams (layers, deployment, use cases, workflows, sequence, ERDs, class diagrams, design patterns, SOLID
+and OOP review) is in the project report, `NetPackSys_Project_Report.docx`. How to prepare and rebuild it is in
+[DOCUMENT_PREPARATION_GUIDE.md](DOCUMENT_PREPARATION_GUIDE.md). The editable draw.io source of the older class diagram is
+`NetPackSys.drawio`.

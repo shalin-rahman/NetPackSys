@@ -66,3 +66,15 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 
 # Compact instructions
 When compacting, keep test results, failing assertions, and the list of files changed.
+
+## Documents (docs/) and the project report
+- Read `docs/DOCUMENT_PREPARATION_GUIDE.md` before touching `docs/` or the report. It has the file inventory, the rebuild workflow
+  and a "when you change X, update Y" table (log format, delay model, tables, LLM settings, tabs, evaluation runs, test counts).
+- `docs/Project_Report.docx` is the University template: never edit, overwrite or re-save it. The report master is
+  `docs/NetPackSys_Project_Report.docx` (edit in Word). `docs/report_info.txt` + `docs/make_report_pdf.bat` fill the `[TBD: ...]`
+  markers and write the `_final` docx/pdf; the master stays unchanged. Diagram sources are in `docs/figures/`.
+- Report numbers (tests, evaluation results) must match the repo and `eval/*/results/`. Never invent results or references; use
+  `[TBD: ...]`. No accuracy percentage until a clean full run exists (see T18 Handoff and T12).
+- After a change that alters behaviour, update `docs/USER_MANUAL.md`, `docs/ARCHITECTURE.md` and the report in the same session,
+  then the T18 Handoff if the report changed.
+- `.ps1` scripts need `-ExecutionPolicy Bypass`; do not change the system policy. Do not stop Word or other processes you did not start.

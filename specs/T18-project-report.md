@@ -1,5 +1,5 @@
 # T18 — Project report (Word, from the supplied template)
-Status: TODO | Depends: T12, T22 | RQ: 1–5 (reports all five) | Size: M
+Status: IN_PROGRESS | Depends: T12, T22 | RQ: 1–5 (reports all five) | Size: M
 
 ## Goal
 Write the NetPackSys project report as a **new** `.docx` that follows the structure and styling of the
@@ -162,4 +162,46 @@ Follow the template first; where it is silent, follow these rules (IEEE/APA-styl
 - Use the `anthropic-skills:docx` skill to read the template and produce the new file.
 
 ## Handoff
-(filled at close)
+**2026-12-21 — report written; awaiting the user's review and the placeholder values.** Done at a direct user request
+("review whole implementation, write book as per shared template … not more than 50 pages"), so before T12 was DONE (an
+exception to the Depends rule). The user pointed at `docs/Project_Report.docx` as the template. Its SHA-256 is unchanged
+(`22d9af5f…`).
+- **Files (new, in `docs/`):** `NetPackSys_Project_Report.docx` (master, keeps the `[TBD: …]` markers) and, built from it by the
+  tool below, `NetPackSys_Project_Report_final.docx` + `.pdf`. **48 pages** (Word layout, fields updated), 22 tables, 17 figures.
+  Chapter names follow the template: Introduction, Methodology, Implementation, Results, Conclusion, References, Appendix A
+  (the template has no separate chapters for design or literature, so those are sections of Introduction and Methodology).
+- **Placeholder tool:** `docs/report_info.txt` (name, roll, year, date, supervisor, designation, institution, extra thanks,
+  `REF1…` references) + `docs/make_report_pdf.bat` → `make_report_pdf.ps1`. It opens the master in Word (COM), replaces the
+  markers with the values given, updates the contents and lists, and writes the `_final` docx and pdf. Empty values keep their
+  marker. Needs Microsoft Word. The master is never changed by it.
+- **Diagrams (drawn with System.Drawing, 300 dpi PNG, inline, within the text width, each on the same page as its caption):**
+  main parts, five layers, deployment, use cases, capture workflow, Ask-question sequence, evaluation workflow, development
+  workflow, parser chain, ERD (evidence + alerts), ERD (network monitor), query pipeline, grounded-answer pipeline, class
+  diagrams (capture/parse/output, detection/storage, LLM layer, viewer MVP). Tables for SOLID (with weak points), OOP
+  practices, design patterns, FR/NFR, use cases, project plan, traceability and abbreviations.
+- **Reviewed against a University of Dhaka master's report:** added related work, ethics and safe use, project plan (the
+  proposal's 9 modules; real dates left as `[TBD]`) and abbreviations. The template's cover, signature page, acknowledgements,
+  abstract, contents and the two lists are kept. Not added (not in the template; ask the department): a declaration-of-originality
+  page, a certificate page, and any department-specific format (margins, spacing, font) beyond the template's.
+- **Honest results chapter:** no accuracy percentage is claimed. The saved query-accuracy run (2026-12-13, 366 rows) had 204 of
+  210 safe rows rejected at ~99 ms, the signature of provider failures (pre-T04d), so it is reported as unusable. The one
+  grounded-answer run quoted (gpt-oss-120b, 52 cases, 1 repeat, A/B/C) had 40/42/42 rejected rows and only 4 FACT claims under C.
+  Open: the three T22 mode runs, a full A–D run with oracle and end-to-end evidence (T12), the RQ3 study, RQ5 CPU/memory,
+  detector precision/recall, authentication. All are listed in the report as gaps.
+- **Placeholders left for the user:** author name, roll, supervisor name/designation, institution, date/year, any extra thanks,
+  the **References** (no citations were invented) and the actual dates in the project-plan table.
+- **Not done / to check:** page layout was checked through Word's own layout data (figure width and position), not by eye;
+  flip through the PDF once. Test counts (452 core, 217 viewer) are quoted from T26's Handoff, not re-run.
+- **Generator:** the docx was produced by throwaway Node/PowerShell scripts kept outside the repo. Make later edits in Word on
+  the master, then rebuild the pdf with the batch.
+- **2026-12-21 (later, same session) — documents update at the user's request ("documents preparation guide doc, update all docs"):**
+  new `docs/DOCUMENT_PREPARATION_GUIDE.md` (inventory of `docs/`, the batch workflow, `report_info.txt` keys, editing rules, diagram
+  redraw, submission checklist, doc-to-code update table, facts to re-check). New `docs/figures/` (17 PNGs + their JSON specs +
+  `draw_figure.ps1` + README). `docs/USER_MANUAL.md` rewritten to the current build (Ask, Statistics, demo scenarios, replay, Network
+  Monitor, LLM settings applied without restart; stale "Planned"/T13 items removed; delay-model constants now per layer).
+  `docs/ARCHITECTURE.md` (test counts, monitor and generator, T22–T25 status, link to the guide), `docs/index.html` (monitor row, guide
+  link). Report fix: the delay model was described with the network layer's constants only; it now lists the link layer (1 Gbit/s, 100 m,
+  0.001 ms) and the network layer (100 Mbit/s, 500 km, random 0.1–2.1 ms queuing) separately. Unchanged on purpose: the proposal files,
+  the old report/diagram files and the template (binary or supplied). `RUNBOOK.md` already covers the monitor (§10) and was not touched.
+- **Remaining for DONE:** user review of the report, fill the placeholders (run the batch), and re-check the results chapter
+  once the T12 final run exists.
