@@ -329,7 +329,7 @@ public class GroundedAnswerServiceTest {
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
             store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
             ScriptedLlmClient llm = new ScriptedLlmClient();
-            for (int i = 0; i < 2 * 4 * 2 + 2; i++) {
+            for (int i = 0; i < 2 * 3 * 2 + 2; i++) {
                 llm.enqueue(new LlmResponse(C_ANSWER_JSON, 15, 25, 8, "fake-model"));
             }
             List<GroundedAnswerEvaluator.CaseItem> cases = List.of(
@@ -341,7 +341,7 @@ public class GroundedAnswerServiceTest {
             GroundedAnswerEvaluator.Summary summary = runOracle(store, llm, cases, 2);
 
             // c2 has an empty bundle, so D's E1 citation is UNKNOWN_ID: one revision per repetition.
-            assertEquals(18, llm.requests().size());
+            assertEquals(14, llm.requests().size()); // A, B, C: 12 explanations; D: 2 revisions
             assertTrue(llm.requests().stream().noneMatch(r -> r.system().contains("query compiler")));
             assertEquals(16, summary.runs().size());
             assertEquals(0, summary.skippedCases());
@@ -543,19 +543,64 @@ public class GroundedAnswerServiceTest {
         }
     }
 
-    /** C answers 1/2 supported; D starts the same and its revision makes both supported. */
+    // ---- D reuses C's answer ----
+
+    @Test
+    public void reviseStartsFromCsAnswerAndOnlyMakesTheRevisionCall(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            llm.enqueue(new LlmResponse(answer("23"), 15, 25, 8, "fake-model"));
+            llm.enqueue(new LlmResponse(answer("22"), 7, 9, 4, "fake-model"));
+            store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+            GroundedAnswerService service = serviceFor(store, llm);
+            ExplanationOutcome c = service.explain("who connected on port 22?", Role.ANALYST, "cap1",
+                    Condition.C_GROUNDED);
+
+            ExplanationOutcome d = service.revise(c);
+
+            assertEquals(3, llm.requests().size());
+            assertEquals(Condition.D_REVISED, d.condition());
+            assertTrue(d.revised());
+            assertEquals(c.answer(), d.initialAnswer());
+            assertEquals(c.verified(), d.initialVerified());
+            assertEquals(ClaimLabel.SUPPORTED, d.verified().get(0).label());
+            assertEquals(c.inputTokens() + 7, d.inputTokens());
+        }
+    }
+
+    @Test
+    public void reviseWithNothingFlaggedEqualsC(@TempDir Path dir) throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            ScriptedLlmClient llm = new ScriptedLlmClient();
+            llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            llm.enqueue(new LlmResponse(answer("22"), 15, 25, 8, "fake-model"));
+            store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+            GroundedAnswerService service = serviceFor(store, llm);
+            ExplanationOutcome c = service.explain("who connected on port 22?", Role.ANALYST, "cap1",
+                    Condition.C_GROUNDED);
+
+            ExplanationOutcome d = service.revise(c);
+
+            assertEquals(2, llm.requests().size());
+            assertEquals(Condition.D_REVISED, d.condition());
+            assertFalse(d.revised());
+            assertEquals(c.answer(), d.answer());
+            assertEquals(c.timingsMs(), d.timingsMs());
+        }
+    }
+
+    /** C answers 1/2 supported; D starts from that answer and its revision makes both supported. */
     private static GroundedAnswerEvaluator.Summary runOneCaseWithRevision(SqliteEvidenceStore store)
             throws Exception {
         store.insertAll(List.of(row("cap1", 1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
         ScriptedLlmClient llm = new ScriptedLlmClient();
-        for (Condition condition : Condition.values()) {
+        for (Condition condition : List.of(Condition.A_UNGROUNDED, Condition.B_RAW_CONTEXT, Condition.C_GROUNDED)) {
             llm.enqueue(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
-            boolean grounded = condition == Condition.C_GROUNDED || condition == Condition.D_REVISED;
-            llm.enqueue(new LlmResponse(grounded ? answer("22", "23") : A_B_ANSWER_JSON, 15, 25, 8, "fake-model"));
-            if (condition == Condition.D_REVISED) {
-                llm.enqueue(new LlmResponse(answer("22", "22"), 7, 9, 4, "fake-model"));
-            }
+            llm.enqueue(new LlmResponse(condition == Condition.C_GROUNDED ? answer("22", "23") : A_B_ANSWER_JSON,
+                    15, 25, 8, "fake-model"));
         }
+        llm.enqueue(new LlmResponse(answer("22", "22"), 7, 9, 4, "fake-model"));
         GroundedAnswerEvaluator.CaseItem item = new GroundedAnswerEvaluator.CaseItem(
                 "c1", "cap1", "who connected on port 22?", Role.ANALYST, List.of(), true);
         return new GroundedAnswerEvaluator().run(List.of(item), Map.of(), serviceFor(store, llm), 1);

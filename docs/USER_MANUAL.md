@@ -266,7 +266,7 @@ For researchers measuring how well the language-model features work. They call t
 - Query accuracy: java -cp target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar core.eval.QueryAccuracyEvaluator
   Runs the questions in eval/query-accuracy against seeded scenarios and writes CSV results. If the provider's quota runs out it stops; run it again later to continue.
 - Grounded answers: java -cp target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar core.eval.GroundedAnswerEvaluator
-  Compares answers with no evidence (A), raw evidence (B), checked, cited evidence (C), and C plus one round of correcting the claims the checker flags (D). Exports a sample for manual annotation. [In progress]
+  Compares answers with no evidence (A), raw evidence (B), checked, cited evidence (C), and C plus one round of correcting the claims the checker flags (D, which starts from C's answer). Exports a sample for manual annotation. It also stops when the quota runs out; run it again later to continue. [In progress]
 
 Run both from the project folder after mvn package. Method and formulas are in each folder's README.md.
 

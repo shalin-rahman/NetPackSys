@@ -3,7 +3,6 @@ package core.eval;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import core.evidence.SqliteEvidenceStore;
-import core.llm.LlmClient;
 import core.llm.LlmClientFactory;
 import core.llm.LlmConfig;
 import core.llm.grounding.Claim;
@@ -38,6 +37,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /** Drives {@link GroundedAnswerService} over a scenario/case set across conditions A/B/C/D and reports grounded answer metrics. */
@@ -75,6 +75,17 @@ public final class GroundedAnswerEvaluator {
             EvidenceMode evidenceMode, int skippedCases) {
     }
 
+    private final Supplier<List<Long>> timeCorrections;
+
+    public GroundedAnswerEvaluator() {
+        this(List::of);
+    }
+
+    /** {@code timeCorrections} is {@link ReplayingLlmClient#drainCorrections} of the service's LLM client. */
+    GroundedAnswerEvaluator(Supplier<List<Long>> timeCorrections) {
+        this.timeCorrections = timeCorrections;
+    }
+
     public Summary run(List<CaseItem> cases, Map<String, ScenarioDatasets.Scenario> scenarios,
             GroundedAnswerService service, int repeats) {
         return run(cases, scenarios, service, repeats, EvidenceMode.END_TO_END, null, null, null);
@@ -108,11 +119,27 @@ public final class GroundedAnswerEvaluator {
                     continue;
                 }
             }
+            List<ExplanationOutcome> grounded = new ArrayList<>(); // C by repetition: D starts from it
             for (Condition condition : Condition.values()) {
                 for (int rep = 0; rep < repeats; rep++) {
-                    ExplanationOutcome outcome = mode == EvidenceMode.ORACLE
-                            ? service.explainWithEvidence(c.question(), c.role(), captureId, condition, goldSpec, evidence)
-                            : service.explain(c.question(), c.role(), captureId, condition);
+                    timeCorrections.get();
+                    ExplanationOutcome outcome;
+                    if (condition == Condition.D_REVISED) {
+                        ExplanationOutcome base = grounded.get(rep);
+                        outcome = base.query().result() == null
+                                ? withCondition(base, Condition.D_REVISED)
+                                : correctTimes(service.revise(base), timeCorrections.get(), "llm_revise");
+                    } else {
+                        outcome = mode == EvidenceMode.ORACLE
+                                ? service.explainWithEvidence(c.question(), c.role(), captureId, condition,
+                                        goldSpec, evidence)
+                                : service.explain(c.question(), c.role(), captureId, condition);
+                        outcome = correctTimes(outcome, timeCorrections.get(),
+                                outcome.bundle() == null ? "query" : "llm_explain");
+                        if (condition == Condition.C_GROUNDED) {
+                            grounded.add(outcome);
+                        }
+                    }
                     runs.add(new RunRow(c, condition, rep, outcome));
                 }
             }
@@ -123,6 +150,29 @@ public final class GroundedAnswerEvaluator {
             metricsByCondition.put(condition, automaticMetrics(runs, condition));
         }
         return new Summary(runs, metricsByCondition, mode, skipped);
+    }
+
+    /** The last call's correction belongs to {@code lastStage}; any earlier one is the query call. */
+    private static ExplanationOutcome correctTimes(ExplanationOutcome o, List<Long> corrections, String lastStage) {
+        if (corrections.isEmpty()) {
+            return o;
+        }
+        Map<String, Long> timings = new LinkedHashMap<>(o.timingsMs());
+        for (int i = 0; i < corrections.size(); i++) {
+            String stage = i == corrections.size() - 1 ? lastStage : "query";
+            for (String key : List.of(stage, "total")) {
+                timings.merge(key, corrections.get(i), (measured, add) -> Math.max(0, measured + add));
+            }
+        }
+        return new ExplanationOutcome(o.condition(), o.query(), o.bundle(), o.rawLlmOutput(), o.answer(),
+                o.verified(), o.contentVerified(), timings, o.inputTokens(), o.outputTokens(), o.initialAnswer(),
+                o.initialVerified(), o.revised());
+    }
+
+    private static ExplanationOutcome withCondition(ExplanationOutcome o, Condition condition) {
+        return new ExplanationOutcome(condition, o.query(), o.bundle(), o.rawLlmOutput(), o.answer(), o.verified(),
+                o.contentVerified(), o.timingsMs(), o.inputTokens(), o.outputTokens(), o.initialAnswer(),
+                o.initialVerified(), o.revised());
     }
 
     /**
@@ -356,24 +406,27 @@ public final class GroundedAnswerEvaluator {
 
     /**
      * Real run: needs the LLM config (llm.properties / NPS_LLM_*) and cases.jsonl; user-triggered.
-     * Args: [repoRoot] [repeats, default 3] [caseLimit, default all] [evidence=end_to_end|oracle, default end_to_end].
-     * An end_to_end run makes up to 2 LLM calls each (oracle: 1, the explanation), and D up to 1 more (the revision),
-     * so caseLimit cases x 4 conditions x repeats needs up to ~(caseLimit*9) x repeats requests end_to_end and
-     * ~(caseLimit*5) x repeats oracle; lower repeats or caseLimit to fit a free tier's daily request cap, or for a
-     * quick smoke run before a full pass.
+     * Args: [repoRoot] [repeats, default 3] [caseLimit, default all] [evidence=end_to_end|oracle, default end_to_end]
+     * [seconds between calls, default 7].
+     * A, B and C make up to 2 LLM calls each end_to_end (oracle: 1, the explanation), and D only the revision of C's
+     * answer, so a pass needs up to ~(caseLimit*7) x repeats requests end_to_end and ~(caseLimit*4) x repeats oracle.
+     * Replies are saved as they arrive: when the provider is unavailable the run stops and writes no results, and the
+     * same command continues it later.
      */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
         int repeats;
         Integer caseLimit;
         EvidenceMode mode;
+        int pauseSeconds;
         try {
             repeats = args.length > 1 ? Integer.parseInt(args[1]) : 3;
             caseLimit = args.length > 2 && !"all".equals(args[2]) ? Integer.parseInt(args[2]) : null;
             mode = args.length > 3 ? EvidenceMode.valueOf(args[3].toUpperCase(Locale.ROOT)) : EvidenceMode.END_TO_END;
+            pauseSeconds = args.length > 4 ? Integer.parseInt(args[4]) : 7;
         } catch (IllegalArgumentException e) {
             System.err.println("Usage: GroundedAnswerEvaluator [repoRoot] [repeats=3] [caseLimit=all]"
-                    + " [evidence=end_to_end|oracle]");
+                    + " [evidence=end_to_end|oracle] [pauseSeconds=7]");
             System.exit(2);
             return;
         }
@@ -399,25 +452,39 @@ public final class GroundedAnswerEvaluator {
 
             List<LlmConfig> llmProfiles = LlmConfig.loadProfiles(); // keys + fallback profiles fail over (T04h)
             LlmConfig llmConfig = llmProfiles.get(0);
-            LlmClient llm = LlmClientFactory.create(llmProfiles);
+            if (llmProfiles.stream().map(p -> p.provider() + "/" + p.model()).distinct().count() > 1) {
+                System.err.println("The LLM settings list fallback models. Remove them for an evaluation run, "
+                        + "so that one model answers every case.");
+                return;
+            }
+            Path resultsDir = repoRoot.resolve("eval/grounded-answer/results");
+            Files.createDirectories(resultsDir);
+            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
+            String modeName = mode.name().toLowerCase(Locale.ROOT);
+            ReplayingLlmClient llm = new ReplayingLlmClient(LlmClientFactory.create(llmProfiles),
+                    Math.max(0, pauseSeconds) * 1000L,
+                    resultsDir.resolve("progress-" + modeName + "-" + safeModel + ".jsonl"));
             NlQueryService nlQueryService = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store);
             GroundedAnswerService service = new GroundedAnswerService(nlQueryService, new PromptBuilder(),
                     new ClaimVerifier(), llm);
 
-            GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator();
-            Summary summary = evaluator.run(cases, scenarios, service, repeats, mode,
-                    new QueryCompiler(), new ReadOnlyExecutor(store), store);
+            GroundedAnswerEvaluator evaluator = new GroundedAnswerEvaluator(llm::drainCorrections);
+            Summary summary;
+            try {
+                summary = evaluator.run(cases, scenarios, service, repeats, mode,
+                        new QueryCompiler(), new ReadOnlyExecutor(store), store);
+            } catch (ReplayingLlmClient.ProviderUnavailableException e) {
+                System.out.println("Stopped: the LLM provider is unavailable (status " + e.status() + "). "
+                        + llm.savedReplies() + " replies are saved. Run the same command again later to continue.");
+                return;
+            }
             if (summary.skippedCases() > 0) {
                 System.out.println("Skipped cases (oracle): " + summary.skippedCases());
             }
 
-            Path resultsDir = repoRoot.resolve("eval/grounded-answer/results");
-            Files.createDirectories(resultsDir);
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
-            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
-            String modeName = mode.name().toLowerCase(Locale.ROOT);
             for (Condition condition : Condition.values()) {
                 Summary byCondition = new Summary(
                         summary.runs().stream().filter(r -> r.condition() == condition).toList(),

@@ -212,3 +212,7 @@ exception to the Depends rule). The user pointed at `docs/Project_Report.docx` a
   questions have `expected_rows`, and the others are compared with an empty list. Add them before the real T22/T12 runs (the run
   CSV does not keep returned rows, so old runs cannot be re-scored). 48 pages, 8 `[TBD` markers open. `INSTITUTION` in
   `report_info.txt` still reads "Department of ..., University of Dhaka", and the report prints it that way.
+- **2026-12-23 — query results added (user request).** Three modes, `gemini-3.5-flash-lite`, 1 repeat, 134/134 each:
+  execution correctness 46/82 in all three; intent 75/74/73; unsafe 32/32; out-of-role 20/19/20. New Table 15 (the
+  grounded-answer table is now 16); abstract, 4.2, both RQ tables, 5.2, 5.3 and Appendix A updated. 49 pages.
+  Latency columns of these runs include the 7 s pacing wait, so they are not usable for RQ5.

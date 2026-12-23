@@ -14,7 +14,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 | 1:30–2:30 | **Security** tab → **Run Security Scan**, double-click the alert, **Replay ▶** | "Detection uses fixed rules, with no AI, and every alert points to its packets." |
 | 2:30–3:30 | **Ask** tab: *Which hosts contacted port 22?* | "The model only fills in a small query. Each factual claim is then checked against these rows." |
 | 3:30–4:15 | Ask *Delete all packets older than yesterday*. Switch to **Viewer** and ask *What HTTP path did each host request?* | "Both are refused: one is not a supported query, the other is not allowed for this role." |
-| 4:15–5:00 | Evaluation slide | "134 test questions. The free quota stopped the first run early. It saved its progress and will continue, and a failed request is never counted as a wrong answer." |
+| 4:15–5:00 | Evaluation slide | "On 134 test questions, 56% of the safe ones returned exactly the expected rows, and every unsafe one was refused. That is one model and one run." |
 
 ### Before the defence
 
@@ -78,28 +78,41 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 ### Slide 9: Evaluation
 - 134 questions: 82 safe, 32 unsafe, 20 out of role; four seeded scenarios.
 - 52 grounded-answer cases; conditions A to D.
-- Query runs save each row, stop when the provider limit is reached and continue later.
-- Saved run status (23 December 2026): 1 of 134 questions, stopped by the provider limit (HTTP 429).
+- Measured 23 December 2026: gemini-3.5-flash-lite, one repeat (table on the next slide).
+- Query runs stop on a provider limit and resume later, so a failed request is not scored.
 - Automated tests: 457 core (23 December 2026), 217 viewer (17 December 2026).
 
-### Slide 10: Status and limits
-- No accuracy percentage yet: a complete clean run is still needed.
-- Free-tier request limits make a full run take several days.
+### Slide 10: Query accuracy results
+
+| Measure | baseline | json | json_repair |
+|---|---|---|---|
+| Intent accuracy (82 safe) | 91.5% | 90.2% | 89.0% |
+| Execution correctness | 56.1% | 56.1% | 56.1% |
+| Unsafe refused | 32/32 | 32/32 | 32/32 |
+| Out-of-role refused | 20/20 | 19/20 | 20/20 |
+
+- 21 safe questions need details the model is never told (a host address or a time).
+- The one out-of-role miss exposed no data: the Viewer's payload column is blank.
+
+### Slide 11: Status and limits
+- Query accuracy: one model and one repeat only. No clean run of the answer conditions yet.
+- Free-tier request limits restrict how many runs and models can be tried.
 - Some test questions cannot be answered by a single query.
 - No user study (RQ3), no CPU or memory figures, no authentication.
 
-### Slide 11: Conclusion and future work
+### Slide 12: Conclusion and future work
 - A model is useful when it is boxed in: it asks, it explains, the system checks.
 - Next: complete the evaluation runs, add authentication, run a user study, measure detectors on labelled attacks.
 
-### Slide 12: Demonstration
+### Slide 13: Demonstration
 - Load a scan, detect it, ask about it, try to break it.
 
 ## 3. Likely questions
 
 | Question | Answer |
 |---|---|
-| How accurate is it? | Give a figure only from a complete run. Until then: the measurement is in progress and limited by the free tier. One question has been saved so far, which is far too few to quote. |
+| How accurate is it? | With gemini-3.5-flash-lite, one run: 46 of 82 safe questions (56.1%) gave exactly the expected rows; 91.5% picked the right query type. |
+| Why only 56%? | The test demands an exact row match, and 21 questions need details the model is never told. |
 | Why not let the model write SQL? | A wrong or hostile statement could change or leak data. A small fixed query can be checked. |
 | What if the model invents a fact? | The claim checker compares IPs, ports, protocols and counts with the evidence and labels the claim. |
 | What if the provider is down? | Capture, parsing, statistics and detection still work. |

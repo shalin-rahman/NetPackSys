@@ -329,7 +329,8 @@ to start if `llm.properties` lists `fallback.N.*` profiles with a different mode
 java -cp $jar core.eval.GroundedAnswerEvaluator . 1 4
 ```
 
-This one is not resumable. Results go to `eval/grounded-answer/results/`. See
+It saves each model reply. When the quota runs out it stops without writing results; run the same command later to
+continue. It refuses fallback models, like the query run. Results go to `eval/grounded-answer/results/`. See
 [eval/grounded-answer/README.md](eval/grounded-answer/README.md). After two people have filled in a copy of
 `annotation_sample.csv`, score it offline with `java -cp $jar core.eval.AnnotationScorer <filled.csv>`.
 

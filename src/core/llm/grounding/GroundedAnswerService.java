@@ -62,6 +62,52 @@ public final class GroundedAnswerService {
         return explainResult(question, captureId, condition, outcome, 0, totalStart);
     }
 
+    /**
+     * D built on an existing C outcome: the same query, bundle and first answer, plus the one revision round (T25).
+     * No call is made when nothing is flagged, so D then equals C. Tokens and timings include C's.
+     */
+    public ExplanationOutcome revise(ExplanationOutcome c) {
+        if (c.condition() != Condition.C_GROUNDED) {
+            throw new IllegalArgumentException("revise needs a C_GROUNDED outcome, got " + c.condition());
+        }
+        ExplanationOutcome d = new ExplanationOutcome(Condition.D_REVISED, c.query(), c.bundle(), c.rawLlmOutput(),
+                c.answer(), c.verified(), c.contentVerified(), c.timingsMs(), c.inputTokens(), c.outputTokens(),
+                c.initialAnswer(), c.initialVerified(), false);
+        List<VerifiedClaim> flagged = flagged(d.verified());
+        if (flagged.isEmpty()) {
+            return d;
+        }
+        long reviseStart = System.nanoTime();
+        Call revision = call(promptBuilder.buildRevision(d.bundle(), d.answer(), flagged));
+        long reviseMs = elapsedMs(reviseStart);
+
+        String rawLlmOutput = d.rawLlmOutput();
+        GroundedAnswer answer = d.answer();
+        List<VerifiedClaim> verified = d.verified();
+        List<VerifiedClaim> contentVerified = d.contentVerified();
+        long reverifyMs = 0;
+        boolean revised = false;
+        GroundedAnswer revisedAnswer = GroundedAnswer.fromJson(revision.text());
+        if (!revisedAnswer.parseError()) {
+            long reverifyStart = System.nanoTime();
+            rawLlmOutput = revision.text();
+            answer = revisedAnswer;
+            verified = verifier.verify(answer, d.bundle());
+            contentVerified = verifier.verifyContent(answer, d.bundle());
+            reverifyMs = elapsedMs(reverifyStart);
+            revised = true;
+        }
+
+        Map<String, Long> timings = new LinkedHashMap<>(d.timingsMs());
+        timings.put("llm_revise", reviseMs);
+        timings.merge("verify", reverifyMs, Long::sum);
+        timings.merge("total", reviseMs + reverifyMs, Long::sum);
+
+        return new ExplanationOutcome(Condition.D_REVISED, d.query(), d.bundle(), rawLlmOutput, answer, verified,
+                contentVerified, timings, d.inputTokens() + revision.inputTokens(),
+                d.outputTokens() + revision.outputTokens(), d.initialAnswer(), d.initialVerified(), revised);
+    }
+
     private ExplanationOutcome explainResult(String question, String captureId, Condition condition,
             NlQueryOutcome outcome, long queryMs, long totalStart) {
         long bundleStart = System.nanoTime();
@@ -79,39 +125,15 @@ public final class GroundedAnswerService {
         List<VerifiedClaim> contentVerified = verifier.verifyContent(answer, bundle);
         long verifyMs = elapsedMs(verifyStart);
 
-        GroundedAnswer initialAnswer = answer;
-        List<VerifiedClaim> initialVerified = verified;
         int inputTokens = outcome.inputTokens() + first.inputTokens();
         int outputTokens = outcome.outputTokens() + first.outputTokens();
-        long reviseMs = 0;
-        boolean revised = false;
+        Map<String, Long> timings = timings(queryMs, bundleMs, llmMs, 0, verifyMs, totalStart);
 
-        List<VerifiedClaim> flagged = condition == Condition.D_REVISED ? flagged(verified) : List.of();
-        if (!flagged.isEmpty()) {
-            long reviseStart = System.nanoTime();
-            Call revision = call(promptBuilder.buildRevision(bundle, answer, flagged));
-            reviseMs = elapsedMs(reviseStart);
-            inputTokens += revision.inputTokens();
-            outputTokens += revision.outputTokens();
-
-            GroundedAnswer revisedAnswer = GroundedAnswer.fromJson(revision.text());
-            if (!revisedAnswer.parseError()) {
-                long reverifyStart = System.nanoTime();
-                rawLlmOutput = revision.text();
-                answer = revisedAnswer;
-                verified = verifier.verify(answer, bundle);
-                contentVerified = verifier.verifyContent(answer, bundle);
-                verifyMs += elapsedMs(reverifyStart);
-                revised = true;
-            }
-        }
-
-        Map<String, Long> timings = timings(queryMs, bundleMs, llmMs, reviseMs, verifyMs, totalStart);
-
-        return new ExplanationOutcome(condition, outcome, bundle, rawLlmOutput, answer, verified, contentVerified,
-                timings, inputTokens, outputTokens, initialAnswer, initialVerified, revised);
+        ExplanationOutcome answered = new ExplanationOutcome(
+                condition == Condition.D_REVISED ? Condition.C_GROUNDED : condition, outcome, bundle, rawLlmOutput,
+                answer, verified, contentVerified, timings, inputTokens, outputTokens, answer, verified, false);
+        return condition == Condition.D_REVISED ? revise(answered) : answered;
     }
-
     /** FACT claims the citation-based check labelled UNSUPPORTED or CONTRADICTED: what D sends back for revision. */
     private static List<VerifiedClaim> flagged(List<VerifiedClaim> verified) {
         return verified.stream()

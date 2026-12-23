@@ -33,7 +33,15 @@ jar=target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar   # target/classes 
 java -cp $jar core.eval.GroundedAnswerEvaluator . 3 all end_to_end
 java -cp $jar core.eval.GroundedAnswerEvaluator . 3 all oracle
 ```
-Args: `[repoRoot] [repeats=3] [caseLimit=all] [evidence=end_to_end|oracle]`; a bad value prints a usage line.
+Args: `[repoRoot] [repeats=3] [caseLimit=all] [evidence=end_to_end|oracle] [pauseSeconds=7]`; a bad value prints a
+usage line.
+
+**Stopping and continuing.** Each model reply is saved to `results/progress-<evidence_mode>-<model>.jsonl`. When the
+provider is unavailable (quota, outage, rejected key) the run stops and writes no result files; run the same command
+later and it asks only for what is missing. Delete the progress file to ask everything again, and do so before a run
+with changed provider settings (for example `reasoning_effort`). Changed prompts are asked again on their own.
+Profiles with a different model (`fallback.N.*`) are refused. Latency columns hold the provider's latency, not the
+pause between calls.
 
 Writes `eval/grounded-answer/results/<timestamp>-<model>-<evidence_mode>-<condition>.csv` (one row per case x
 repetition, per condition), `eval/grounded-answer/results/summary-<evidence_mode>.csv` (one row per condition x
@@ -108,25 +116,23 @@ the manual annotation pass over `annotation_sample.csv` — fill in the two anno
 *Annotation guide* below), then score it with `core.eval.AnnotationScorer`.
 
 ### Condition D: verify, then revise (T25)
-`D_REVISED` is C plus at most one correction round. The first request is the same as C's. If `verify` labels
+`D_REVISED` is C plus at most one correction round. It starts from C's answer of the same case and repetition. If `verify` labels
 any FACT claim UNSUPPORTED or CONTRADICTED, those claims go back to the model with their labels and reason
 codes (`PromptBuilder.buildRevision`: C's system prompt and evidence block, plus the previous answer and the
 flagged claims as escaped data). A revision that parses replaces the answer and is verified again. If it
 fails or does not parse, D keeps the first answer. Nothing flagged means no second call, and D's answer
-equals the first one. There is never a second revision, and A, B and C are never revised.
+equals C's. There is never a second revision, and A, B and C are never revised. D's tokens and timings include C's.
 - Summary: D gets the same metrics as C plus `revision_rate` (share of D runs whose revision parsed). The
   `DELTA_C_TO_D` rows give `delta_supported_claim_pct`, `delta_content_supported_pct`,
   `delta_traceability_rate` and `delta_contradiction_rate` (D minus C, per evidence mode). This is the
   headline RQ2 result.
 - Run CSVs append `revised`, `initial_supported`, `initial_unsupported`, `initial_contradicted`: D's first
   answer's citation labels (other conditions: equal to the final ones). Timings gain `llm_revise` (0 with no
-  call; run-CSV column `llm_revise_ms`, after `llm_explain_ms`); tokens are summed over all calls.
+  call; run-CSV column `llm_revise_ms`, after `llm_explain_ms`); tokens are summed over all calls. Because D starts
+  from C's answer, the `DELTA_C_TO_D` rows show only what the revision changed.
   `annotation_sample.csv` samples D like any other condition.
-- Request budget: D adds up to one call per case per repetition, so a full pass needs up to ~9 requests per
-  case per repetition end-to-end, and ~5 in oracle mode.
-- Caveat: C and D are separate calls at temperature 0, so D's first answer can differ from C's in the same
-  run. Use `initial_*` to see what the revision changed within D.
-
+- Request budget: D adds at most the revision call, so a full pass needs up to ~7 requests per case per repetition
+  end-to-end, and ~4 in oracle mode.
 ## Annotation guide
 
 Two annotators label every row of `results/annotation_sample.csv` **independently** (each fills only

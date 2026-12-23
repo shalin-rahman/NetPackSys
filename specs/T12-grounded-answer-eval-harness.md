@@ -405,3 +405,12 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   with `. 1 4 <mode>`). Each covers A/B/C/D; budget is up to ~9 requests/case/rep end-to-end and ~5 oracle (D adds one
   revision call only when `verify` flags a FACT). Report `summary-<mode>.csv` incl. the `DELTA_C_TO_D` rows (RQ2
   headline). Then rename and annotate `annotation_sample.csv` (overwritten per run) and score with `AnnotationScorer`.
+- 2026-12-23: smoke run (`. 1 4`, both modes, `gemini-3.5-flash-lite`, output in a scratch folder) completed; one 429 key
+  switch. End-to-end: c003/c004 rejected in all conditions (model replied, query not accepted). Before the full run:
+  (1) no resume or stop on provider failure here (`LlmException` is swallowed), so a quota outage would be recorded as
+  results; (2) D makes its own explanation call, so `DELTA_C_TO_D` includes sampling noise even at `revision_rate` 0
+  (oracle: -0.17 content support); D's `initial_*` columns give the within-run comparison. No code changed.
+- 2026-12-23: both smoke-run problems fixed (user approved). D now starts from C's answer (`GroundedAnswerService.revise`),
+  superseding T25's separate D call; `DELTA_C_TO_D` shows only the revision. The run stops on provider failure and resumes
+  from `results/progress-<mode>-<model>.jsonl` (`ReplayingLlmClient`); latency columns exclude the pause. Root and ui-fx
+  tests and `verify` pass; a repeated 4-case run made no new calls. Next: full run, both modes.
