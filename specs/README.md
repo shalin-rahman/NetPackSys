@@ -113,7 +113,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T13j | UI defect fixes from the 2026-12-16 manual pass | T13c,T13e,T13g | – | M | DONE |
 | T14b | Port-scan detector: honour the time window | T14 | 1,2 | S | DONE |
 | T04g | Cap `Retry-After` sleeps + total retry budget | T04e | 1,2 | S | DONE |
-| T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | IN_PROGRESS |
+| T04h | Multiple LLM keys + models with automatic failover (+ docs) | T04g | 1,2 | M | DONE |
 | T18 | Project report (.docx from `docs/Project_Report.docx` template) | T12,T22 | 1–5 | M | IN_PROGRESS |
 | T19 | Move ui-fx out of `src/` (VS Code "not on the classpath") | T04h | – | M | DONE |
 | T20 | Capture path fixes from the 2026-12-16 branch review | T16,T17,T14b | 1,2 | M | DONE |
@@ -236,7 +236,7 @@ T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every vie
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
 `ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
 
-**Update (2026-12-23).** The query-accuracy runs and T12's full run are done on `gemini-3.5-flash-lite` (one repeat) and are in the report. T12 still needs human annotation; T18 needs the user's 8 placeholders (deferred by the user). The note below is history.
+**Update (2026-12-23).** The query-accuracy runs and T12's full run are done on `gemini-3.5-flash-lite` (one repeat) and are in the report. T04h is done. T12 still needs human annotation; T18 needs the user's 8 placeholders (deferred by the user). The note below is history.
 
 **Next up (2026-12-17).** No task is ready for an agent. T12 (critical path) needs its real run, which the user
 starts (T12 Handoff "final real-run plan": A/B/C/D in `end_to_end` and `oracle` mode, then annotation). T04h flips

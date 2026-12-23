@@ -1,5 +1,5 @@
 # T04h — Multiple LLM keys and models with automatic failover
-Status: IN_PROGRESS | Depends: T04g | RQ: 1,2 | Size: M
+Status: DONE | Depends: T04g | RQ: 1,2 | Size: M
 
 ## Goal
 Let the LLM config hold **several API keys** (for the same provider and model) and **several provider/model profiles**.
@@ -84,7 +84,7 @@ ui-fx: 11. Saving settings keeps an `api_key_env` list and `fallback.N.*` lines 
 - [x] `bash tools/mvn.sh test -Dtest='FailoverLlmClientTest,LlmConfigTest'` green; `bash tools/mvn.sh test` green; ui-fx
       `bash tools/mvn.sh -f ui-fx/pom.xml verify` green (coverage gate). No new warnings.
 - [x] All docs listed under Scope updated (`grep -n "fallback\.\|api_key_env" llm.properties.example RUNBOOK.md specs/_context/toolchain.md eval/*/README.md` shows the new keys)
-- [ ] User has set the extra key env vars at User scope and added the list/profiles to their local `llm.properties` (user-run; never read key values)
+- [x] User has set the extra key env vars at User scope and added the list/profiles to their local `llm.properties` (user-run; never read key values)
 - [x] T12 Handoff updated: re-run unblocked; T12 status flipped back from BLOCKED to IN_PROGRESS
 
 ## Context
@@ -118,3 +118,8 @@ the docs listed under Scope, the T04g Handoff.
   `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`. Each, and `NPS_LLM_API_KEY`, passed a list-models call. No completion was
   requested, so failover and quota are untested. No Gemini `fallback.N.*` added to `llm.properties`: run CSVs name only
   the primary model, so a mid-run switch would mix models in an evaluation. Stays IN_PROGRESS.
+- 2026-12-23: **DONE.** Last box checked: `NPS_LLM_API_KEY`, `GROQ_API_KEY_2`, `_3` and `GEMINI_API_KEY`, `_2`, `_3` are
+  set at User scope (names only checked) and local `llm.properties` lists them plus `fallback.1` (Gemini). `GROQ_API_KEY_4`
+  is listed but unset, so it is skipped as designed. Real runs printed switch lines on HTTP 429, key to key, for Groq and
+  for Gemini. A switch from the Groq profile to the Gemini profile has only been exercised by `FailoverLlmClientTest`.
+  Core 466/466, viewer 220/220 with the coverage gate met.
