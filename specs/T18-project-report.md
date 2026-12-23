@@ -205,3 +205,10 @@ exception to the Depends rule). The user pointed at `docs/Project_Report.docx` a
   the old report/diagram files and the template (binary or supplied). `RUNBOOK.md` already covers the monitor (§10) and was not touched.
 - **Remaining for DONE:** user review of the report, fill the placeholders (run the batch), and re-check the results chapter
   once the T12 final run exists.
+- **2026-12-23 — report corrected and PDF rebuilt (user request).** Fixed in the master: question counts (82 safe, not 70),
+  one repair call (not two), the size of the spec set, "every answer claim is checked" (FACT claims only), Table 6 roles for the
+  monitor and LLM settings, viewer source files added to Table 14 and the abstract, and a repeated paragraph removed.
+  Sections 2.11, 4.2, 4.6 and 5.3 now say that execution correctness and row F1 are not measurable yet: only 15 of the 82 safe
+  questions have `expected_rows`, and the others are compared with an empty list. Add them before the real T22/T12 runs (the run
+  CSV does not keep returned rows, so old runs cannot be re-scored). 48 pages, 8 `[TBD` markers open. `INSTITUTION` in
+  `report_info.txt` still reads "Department of ..., University of Dhaka", and the report prints it that way.

@@ -114,3 +114,7 @@ the docs listed under Scope, the T04g Handoff.
   smoke run (switch lines seen on stderr, no "No API key" error).
 - 2026-12-16: checked key setup (names only): `GROQ_API_KEY_2..4` still unset at User/Machine scope; local `llm.properties` list is ready. No code changed; stays IN_PROGRESS.
 - 2026-12-16: Groq docs say rate limits are per **organization**, not per key (console.groq.com/docs/rate-limits), so extra keys from one org add no quota; the "4+ keys" plan needs checking against the console's Limits page. RUNBOOK §6 now has Groq key setup steps.
+- 2026-12-23: user supplied keys; set at User scope (names only): `GROQ_API_KEY_2`, `GROQ_API_KEY_3`, `GEMINI_API_KEY`,
+  `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`. Each, and `NPS_LLM_API_KEY`, passed a list-models call. No completion was
+  requested, so failover and quota are untested. No Gemini `fallback.N.*` added to `llm.properties`: run CSVs name only
+  the primary model, so a mid-run switch would mix models in an evaluation. Stays IN_PROGRESS.

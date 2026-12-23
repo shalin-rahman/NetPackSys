@@ -175,7 +175,7 @@ These parts of the report come from earlier records. Check them against the repo
 | Fact in the report | How to check |
 |---|---|
 | 452 core tests and 217 viewer tests | Run `mvn -q test` in the root and `mvn verify` in `ui-fx`. Update Table "Size of the project" |
-| 62 core and 21 viewer test classes, 179 source files | `find src ui-fx -name "*Test.java"` and the file count |
+| 62 core and 21 viewer test classes, 179 core and 57 viewer source files | `find src ui-fx -name "*Test.java"` and the file count |
 | Early evaluation runs are unusable | After the clean runs exist, replace the Results text and the RQ table, and update the Abstract and Conclusion |
 | The five open gaps (RQ3 study, RQ5 CPU and memory, detector precision and recall, authentication, clean runs) | Remove a gap only when it is really closed |
 | Network monitor manual checks still open | See the T26 Handoff |

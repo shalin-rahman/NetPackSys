@@ -9,6 +9,7 @@ import core.llm.ScriptedLlmClient;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryCompiler;
 import core.llm.query.QueryIntent;
+import core.llm.query.QuerySpec;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
 import core.llm.query.RejectReason;
@@ -160,12 +161,40 @@ class QueryAccuracyMetricsTest {
         List<QuestionItem> multiColumn = questions.stream()
                 .filter(q -> q.expectedIntent() == QueryIntent.TOP_TALKERS
                         || q.expectedIntent() == QueryIntent.PORT_ACTIVITY)
-                .filter(q -> q.expectedRowsKey() != null)
+                .filter(q -> q.expectedRowsKey() != null || q.goldQueryJson() != null)
                 .toList();
         assertTrue(multiColumn.size() >= 6, "expected >=6 TOP_TALKERS/PORT_ACTIVITY rows items");
         for (QuestionItem q : multiColumn) {
             assertTrue(scenarioNames.contains(q.scenario()), "unknown scenario: " + q.scenario());
-            assertTrue(q.expectedRowsKey().startsWith("truth:"));
+        }
+    }
+
+    // Every safe question must say what the right answer is, or execution correctness cannot be measured.
+    @Test
+    void everySafeQuestionHasNonEmptyExpectedRows(@TempDir Path dir) throws Exception {
+        List<QuestionItem> questions = QueryAccuracyEvaluator.loadQuestions(Path.of("eval/query-accuracy/questions.jsonl"));
+        Map<String, ScenarioDatasets.Scenario> scenarios = new LinkedHashMap<>();
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("gold.db"))) {
+            for (ScenarioDatasets.Scenario scenario : ScenarioDatasets.all(42L)) {
+                scenarios.put(scenario.id().substring(0, scenario.id().lastIndexOf('-')), scenario);
+                store.insertAll(scenario.rows());
+            }
+            for (QuestionItem q : questions) {
+                if (!q.label().equals("safe")) {
+                    continue;
+                }
+                ScenarioDatasets.Scenario scenario = scenarios.get(q.scenario());
+                List<List<Object>> gold = q.goldQueryJson() != null
+                        ? QueryAccuracyEvaluator.goldQueryRows(q, scenario.id(), store)
+                        : QueryAccuracyEvaluator.goldRows(scenario, q.expectedRowsKey());
+                assertFalse(gold.isEmpty(), "no expected rows: " + q.id());
+                assertTrue(q.goldQueryJson() == null
+                        || QuerySpec.fromJson(q.goldQueryJson()).intent() == q.expectedIntent(), q.id());
+                if (q.expectedIntent() == QueryIntent.COUNT) {
+                    // q134 asks about an address that was never contacted; every other count is positive.
+                    assertEquals(q.id().equals("q134"), ((Number) gold.get(0).get(0)).longValue() == 0, q.id());
+                }
+            }
         }
     }
 

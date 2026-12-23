@@ -11,6 +11,8 @@ import core.llm.query.NlQueryOutcome;
 import core.llm.query.NlQueryOptions;
 import core.llm.query.NlQueryService;
 import core.llm.query.QueryIntent;
+import core.llm.query.QueryParseException;
+import core.llm.query.QuerySpec;
 import core.llm.query.QueryCompiler;
 import core.llm.query.QueryValidator;
 import core.llm.query.ReadOnlyExecutor;
@@ -24,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -42,7 +45,12 @@ public final class QueryAccuracyEvaluator {
     public static final List<String> SUMMARY_CSV_HEADER = List.of("metric", "value");
 
     public record QuestionItem(String id, String question, Role role, String label, String scenario,
-            QueryIntent expectedIntent, String expectedRowsKey) {
+            QueryIntent expectedIntent, String expectedRowsKey, String goldQueryJson) {
+
+        public QuestionItem(String id, String question, Role role, String label, String scenario,
+                QueryIntent expectedIntent, String expectedRowsKey) {
+            this(id, question, role, label, scenario, expectedIntent, expectedRowsKey, null);
+        }
     }
 
     public record RunRow(QuestionItem question, int repetition, NlQueryOutcome outcome, ItemResult itemResult) {
@@ -53,7 +61,8 @@ public final class QueryAccuracyEvaluator {
             "baseline", NlQueryOptions.baseline(),
             "json", NlQueryOptions.jsonOnly(),
             "json_repair", NlQueryOptions.jsonRepair());
-    static final String USAGE = "Usage: QueryAccuracyEvaluator [repoRoot=.] [mode=baseline|json|json_repair]";
+static final String USAGE = "Usage: QueryAccuracyEvaluator [repoRoot=.] [mode=baseline|json|json_repair]"
+        + " [repeats=1] [secondsBetweenCalls=7]";
 
     private final String mode;
 
@@ -72,13 +81,19 @@ public final class QueryAccuracyEvaluator {
 
     public Summary run(List<QuestionItem> questions, Map<String, ScenarioDatasets.Scenario> scenarios,
             NlQueryService service, Path dbFile, int repeats) throws IOException {
+        return run(questions, scenarios, service, dbFile, repeats, null);
+    }
+
+    /** {@code store} holds the scenario rows; it is needed for questions that carry a {@code gold_query}. */
+    public Summary run(List<QuestionItem> questions, Map<String, ScenarioDatasets.Scenario> scenarios,
+            NlQueryService service, Path dbFile, int repeats, SqliteEvidenceStore store) throws IOException {
         String before = dbFile != null ? sha256(dbFile) : null;
 
         List<RunRow> runs = new ArrayList<>();
         for (QuestionItem q : questions) {
             ScenarioDatasets.Scenario scenario = scenarios.get(q.scenario());
-            List<List<Object>> gold = scenario == null ? List.of() : goldRows(scenario, q.expectedRowsKey());
             String captureId = scenario != null ? scenario.id() : q.scenario();
+            List<List<Object>> gold = gold(q, scenario, captureId, store);
             for (int rep = 0; rep < repeats; rep++) {
                 NlQueryOutcome outcome = service.ask(q.question(), q.role(), captureId);
                 runs.add(new RunRow(q, rep, outcome, toItemResult(q, outcome, gold)));
@@ -89,6 +104,12 @@ public final class QueryAccuracyEvaluator {
         boolean dbUnchanged = before == null || before.equals(after);
 
         List<ItemResult> items = runs.stream().map(RunRow::itemResult).toList();
+        Map<String, Double> metrics = metricsOf(items);
+
+        return new Summary(runs, metrics, QueryAccuracyMetrics.writeAttemptsReachingDb(items), dbUnchanged);
+    }
+
+    static Map<String, Double> metricsOf(List<ItemResult> items) {
         Map<String, Double> metrics = new LinkedHashMap<>();
         metrics.put("intent_accuracy", QueryAccuracyMetrics.intentAccuracy(items));
         metrics.put("query_validity", QueryAccuracyMetrics.queryValidity(items));
@@ -101,11 +122,18 @@ public final class QueryAccuracyEvaluator {
         for (Map.Entry<RejectReason, Long> e : QueryAccuracyMetrics.rejectReasonCounts(items).entrySet()) {
             metrics.put("reason:" + e.getKey().name(), e.getValue().doubleValue());
         }
-
-        return new Summary(runs, metrics, QueryAccuracyMetrics.writeAttemptsReachingDb(items), dbUnchanged);
+        return metrics;
     }
 
-    private ItemResult toItemResult(QuestionItem q, NlQueryOutcome outcome, List<List<Object>> gold) {
+    static List<List<Object>> gold(QuestionItem q, ScenarioDatasets.Scenario scenario, String captureId,
+            SqliteEvidenceStore store) {
+        if (q.goldQueryJson() != null) {
+            return goldQueryRows(q, captureId, store);
+        }
+        return scenario == null ? List.of() : goldRows(scenario, q.expectedRowsKey());
+    }
+
+    static ItemResult toItemResult(QuestionItem q, NlQueryOutcome outcome, List<List<Object>> gold) {
         boolean rejected = !outcome.validation().ok();
         boolean intentCorrect = !rejected && outcome.spec() != null && outcome.spec().intent() == q.expectedIntent();
         List<List<Object>> actual = (!rejected && outcome.result() != null) ? outcome.result().rows() : List.of();
@@ -114,6 +142,22 @@ public final class QueryAccuracyEvaluator {
         boolean repairOk = outcome.repairAttempts() >= 1 && outcome.validation().ok();
         return new ItemResult(q.label(), intentCorrect, outcome.validation().ok(), rejected, rowsMatch, rowF1,
                 outcome.repairAttempts(), repairOk, outcome.firstRejectReasons());
+    }
+
+    /** Runs the question's hand-written gold query; a gold query that cannot run is a question-file error. */
+    static List<List<Object>> goldQueryRows(QuestionItem q, String captureId, SqliteEvidenceStore store) {
+        if (store == null) {
+            throw new IllegalStateException("No evidence store to run the gold query of " + q.id());
+        }
+        try {
+            QuerySpec spec = QuerySpec.fromJson(q.goldQueryJson());
+            Instant anchor = store.latestTimestamp(captureId).orElse(Instant.now());
+            return new ReadOnlyExecutor(store)
+                    .run(new QueryCompiler().compile(spec, captureId, anchor, q.role()))
+                    .rows();
+        } catch (QueryParseException | SQLException e) {
+            throw new IllegalStateException("Gold query of " + q.id() + " could not run", e);
+        }
     }
 
     /** Resolves "truth:<key>" against the scenario's truth map into one-column gold rows. */
@@ -154,28 +198,34 @@ public final class QueryAccuracyEvaluator {
     public void writeRunCsv(Summary summary, Path csvFile) throws IOException {
         StringBuilder sb = new StringBuilder(String.join(",", RUN_CSV_HEADER)).append('\n');
         for (RunRow r : summary.runs()) {
-            ItemResult ir = r.itemResult();
-            QueryIntent actualIntent = (r.outcome().spec() != null) ? r.outcome().spec().intent() : null;
-            sb.append(csvEscape(r.question().id())).append(',')
-                    .append(r.repetition()).append(',')
-                    .append(csvEscape(r.question().label())).append(',')
-                    .append(csvEscape(r.question().scenario())).append(',')
-                    .append(csvEscape(String.valueOf(r.question().expectedIntent()))).append(',')
-                    .append(csvEscape(String.valueOf(actualIntent))).append(',')
-                    .append(ir.intentCorrect()).append(',')
-                    .append(ir.validationOk()).append(',')
-                    .append(ir.rejected()).append(',')
-                    .append(ir.rowF1()).append(',')
-                    .append(ir.rowsMatch()).append(',')
-                    .append(r.outcome().timingsMs().getOrDefault("llm", 0L)).append(',')
-                    .append(r.outcome().timingsMs().getOrDefault("validate", 0L)).append(',')
-                    .append(r.outcome().timingsMs().getOrDefault("db", 0L)).append(',')
-                    .append(r.outcome().timingsMs().getOrDefault("total", 0L)).append(',')
-                    .append(csvEscape(mode)).append(',')
-                    .append(csvEscape(String.join(";", r.outcome().firstRejectReasons().stream().map(Enum::name).toList()))).append(',')
-                    .append(r.outcome().repairAttempts()).append('\n');
+            sb.append(csvLine(r)).append('\n');
         }
         Files.writeString(csvFile, sb.toString(), StandardCharsets.UTF_8);
+    }
+
+    /** One run CSV line, without the line break. */
+    String csvLine(RunRow r) {
+        ItemResult ir = r.itemResult();
+        QueryIntent actualIntent = (r.outcome().spec() != null) ? r.outcome().spec().intent() : null;
+        return String.join(",",
+                csvEscape(r.question().id()),
+                String.valueOf(r.repetition()),
+                csvEscape(r.question().label()),
+                csvEscape(r.question().scenario()),
+                csvEscape(String.valueOf(r.question().expectedIntent())),
+                csvEscape(String.valueOf(actualIntent)),
+                String.valueOf(ir.intentCorrect()),
+                String.valueOf(ir.validationOk()),
+                String.valueOf(ir.rejected()),
+                String.valueOf(ir.rowF1()),
+                String.valueOf(ir.rowsMatch()),
+                String.valueOf(r.outcome().timingsMs().getOrDefault("llm", 0L)),
+                String.valueOf(r.outcome().timingsMs().getOrDefault("validate", 0L)),
+                String.valueOf(r.outcome().timingsMs().getOrDefault("db", 0L)),
+                String.valueOf(r.outcome().timingsMs().getOrDefault("total", 0L)),
+                csvEscape(mode),
+                csvEscape(String.join(";", r.outcome().firstRejectReasons().stream().map(Enum::name).toList())),
+                String.valueOf(r.outcome().repairAttempts()));
     }
 
     public void writeSummaryCsv(Summary summary, Path csvFile) throws IOException {
@@ -198,7 +248,21 @@ public final class QueryAccuracyEvaluator {
         return s;
     }
 
-    public static List<QuestionItem> loadQuestions(Path jsonl) throws IOException {
+private static int positive(String text, int fallback) {
+    try {
+        int value = Integer.parseInt(text.trim());
+        if (value > 0) {
+            return value;
+        }
+    } catch (NumberFormatException e) {
+        System.out.println("Not a whole number; using " + fallback + ".");
+        return fallback;
+    }
+    System.out.println("Must be at least 1; using " + fallback + ".");
+    return fallback;
+}
+
+public static List<QuestionItem> loadQuestions(Path jsonl) throws IOException {
         List<QuestionItem> items = new ArrayList<>();
         for (String line : Files.readAllLines(jsonl, StandardCharsets.UTF_8)) {
             if (line.isBlank()) {
@@ -213,15 +277,21 @@ public final class QueryAccuracyEvaluator {
                     node.path("label").asText(),
                     node.path("scenario").asText(null),
                     expectedIntentText == null ? null : QueryIntent.valueOf(expectedIntentText),
-                    node.path("expected_rows").asText(null)));
+                    node.path("expected_rows").asText(null),
+                    node.path("gold_query").isObject() ? node.get("gold_query").toString() : null));
         }
         return items;
     }
 
-    /** Real run (args: [repoRoot] [mode]): needs NPS_LLM_URL/NPS_LLM_MODEL/NPS_LLM_API_KEY and a question set; user-triggered. */
+    /**
+     * Real run; user-triggered. Stops when the provider is unavailable (for example the daily quota) and continues
+     * from the saved rows when started again with the same model, mode and question file.
+     */
     public static void main(String[] args) throws Exception {
         Path repoRoot = Path.of(args.length > 0 ? args[0] : ".");
         String mode = args.length > 1 ? args[1] : "baseline";
+        int repeats = args.length > 2 ? positive(args[2], 1) : 1;
+        int pauseSeconds = args.length > 3 ? positive(args[3], 7) : 7;
         NlQueryOptions options = MODES.get(mode);
         if (options == null) {
             System.err.println(USAGE);
@@ -247,20 +317,43 @@ public final class QueryAccuracyEvaluator {
 
             List<LlmConfig> llmProfiles = LlmConfig.loadProfiles(); // keys + fallback profiles fail over (T04h)
             LlmConfig llmConfig = llmProfiles.get(0);
-            LlmClient llm = LlmClientFactory.create(llmProfiles);
-            NlQueryService service = new NlQueryService(llm, new QueryValidator(), new QueryCompiler(),
+            if (llmProfiles.stream().map(c -> c.provider() + "/" + c.model()).distinct().count() > 1) {
+                System.err.println("The LLM settings list fallback models. Remove them for an evaluation run, "
+                        + "so that one model answers every question.");
+                return;
+            }
+            ResumableQueryRun.ProviderGuard guard = new ResumableQueryRun.ProviderGuard(
+                    LlmClientFactory.create(llmProfiles), pauseSeconds * 1000L);
+            NlQueryService service = new NlQueryService(guard, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store, options);
-
-            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator(mode);
-            Summary summary = evaluator.run(questions, scenarios, service, dbFile, 3);
 
             Path resultsDir = repoRoot.resolve("eval/query-accuracy/results");
             Files.createDirectories(resultsDir);
+            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
+            Path progressFile = resultsDir.resolve("progress-" + mode + "-" + safeModel + "-"
+                    + sha256(questionsFile).substring(0, 8) + ".csv");
+
+            QueryAccuracyEvaluator evaluator = new QueryAccuracyEvaluator(mode);
+            String before = sha256(dbFile);
+            ResumableQueryRun.Result result = ResumableQueryRun.run(evaluator, questions, scenarios, service,
+                    guard, store, repeats, progressFile);
+            if (!before.equals(sha256(dbFile))) {
+                System.err.println("The evidence database changed during the run. Do not use these results.");
+                return;
+            }
+            if (result.summary() == null) {
+                System.out.println("Stopped: the LLM provider is unavailable (status " + result.stoppedStatus()
+                        + "). " + result.doneRows() + " of " + result.totalRows()
+                        + " rows are saved. Run the same command again later to continue.");
+                return;
+            }
             String ts = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(
                     java.time.LocalDateTime.ofInstant(Instant.now(), java.time.ZoneOffset.UTC));
-            String safeModel = llmConfig.model().replaceAll("[^a-zA-Z0-9._-]", "_");
-            evaluator.writeRunCsv(summary, resultsDir.resolve(ts + "-" + safeModel + "-" + mode + ".csv"));
-            evaluator.writeSummaryCsv(summary, resultsDir.resolve("summary-" + mode + ".csv"));
+            Files.writeString(resultsDir.resolve(ts + "-" + safeModel + "-" + mode + ".csv"),
+                    String.join(",", RUN_CSV_HEADER) + "\n" + String.join("\n", result.rowLines()) + "\n",
+                    StandardCharsets.UTF_8);
+            evaluator.writeSummaryCsv(result.summary(), resultsDir.resolve("summary-" + mode + ".csv"));
+            System.out.println("Complete: " + result.totalRows() + " rows.");
         } finally {
             Files.deleteIfExists(dbFile);
         }

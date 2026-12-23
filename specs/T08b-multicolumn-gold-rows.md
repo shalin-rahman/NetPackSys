@@ -88,3 +88,14 @@ Column order in each row must match `QueryCompiler`'s actual `SELECT` column ord
 - Deviations from Contract: none. Scope: none beyond the two new truth keys + the generic `Map` branch.
 - Open questions for the user: none blocking. Worth noting for whoever reports query accuracy numbers: the caveat
   above about these truth maps being whole-capture (not window-scoped) counts.
+- **2026-12-23 — expected rows for the other 67 safe questions (user request).** Only 15 of 82 safe questions had
+  `expected_rows`; the rest were scored against an empty list. Each now has a `gold_query` (QuerySpec JSON, the T24
+  convention), which `QueryAccuracyEvaluator` runs on the seeded rows. Conventions, following the question's wording:
+  "which IP sent the most" → limit 1; "top talkers" → 10; port/protocol breakdowns → 100; lists → 1000; DNS burst questions
+  use the absolute 30 s window; q134 expects a count of 0. Test `everySafeQuestionHasNonEmptyExpectedRows` added; root 453/453.
+  Known limits, not changed: q043–q056 and q064–q070 need a host address or burst time the model is not given; q015–q021
+  rank almost entirely tied talkers; q127–q130 (older `truth:portActivity`) expect 1,024 rows, above the 1,000 limit;
+  q123–q126 expect all 479 talkers. No real run since this change.
+- **2026-12-23 (later, user decision):** q123–q130 now expect the top 10 (`gold_query`) instead of the full
+  `truth:topTalkers` / `truth:portActivity` maps, so the q123–q130 limits noted above no longer apply. Ties at the
+  tail of each top 10 are still arbitrary.

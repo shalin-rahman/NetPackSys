@@ -84,3 +84,14 @@ and q132 ("what TLS server names...", `slowTls`) expect `LIST_HOSTS` grouping on
 an address `ScenarioDatasets.randomPrivateIp` never generates (a guaranteed miss). None of the four
 carry `expected_rows`: q131/q132's domain lists are large and scenario-random (not worth a new
 truth key per T08c's Scope), and existing `COUNT` questions (e.g. q008-q014) never carry one either.
+
+## Expected rows
+
+Every `safe` question says what the right answer is, in one of two ways:
+
+- `"expected_rows": "truth:<key>"` takes the rows from the scenario's ground truth (`ScenarioDatasets`).
+- `"gold_query": {...}` is a hand-written QuerySpec that the evaluator runs on the same seeded rows.
+
+A new safe question needs one of the two, or `QueryAccuracyMetricsTest` fails. Rows must match exactly, so the query's
+`limit` matters. The conventions and the questions no single query can answer are listed in the Handoff of
+`specs/T08b-multicolumn-gold-rows.md`.
