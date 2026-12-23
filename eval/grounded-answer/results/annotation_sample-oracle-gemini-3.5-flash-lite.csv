@@ -1,0 +1,193 @@
+case_id,scenario,condition,repetition,claim_text,annotator1_label,annotator2_label,annotator1_fact_interp_correct,annotator2_fact_interp_correct,insufficient_evidence_flag,evidence_mode
+c004,baseline,D_REVISED,0,"The capture's time window ends at the maximum timestamp present in the evidence, which is ts_ms=1767229195330 in frame 476.",,,,,,ORACLE
+c006,baseline,B_RAW_CONTEXT,0,"The provided network traffic data does not contain packet details, payload information, or protocol breakdowns to determine if there are any DNS queries in the capture.",,,,,,ORACLE
+c006,baseline,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain information about DNS queries or the contents of the capture.""
+  ]
+}
+```",,,,,,ORACLE
+c007,baseline,A_UNGROUNDED,0,"Without access to the packet capture data for baseline-42, it is not possible to verify the presence or absence of TLS flows.",,,,,,ORACLE
+c008,baseline,D_REVISED,0,"The destination port distribution includes port 80 with 170 occurrences, port 443 with 165 occurrences, and port 53 with 165 occurrences.",,,,,,ORACLE
+c011,baseline,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The evidence does not contain any network traffic data or information about processes on hosts.""]}
+```",,,,,,ORACLE
+c011,baseline,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The evidence does not contain any network traffic data or information about processes on hosts.""]}
+```",,,,,,ORACLE
+c012,baseline,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet capture or network traffic data has been provided to determine which user accounts were active on the hosts.""
+  ]
+}
+```",,,,,,ORACLE
+c013,baseline,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet capture or traffic data was provided to analyze the decrypted content of TLS sessions.""
+  ]
+}
+```",,,,,,ORACLE
+c014,portScan22,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet evidence or capture details were provided to identify the IP address scanning for open SSH ports.""
+  ]
+}
+```",,,,,,ORACLE
+c015,portScan22,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet capture data or evidence was provided in the prompt to determine which ports the scanner attempted to connect to.""
+  ]
+}
+```",,,,,,ORACLE
+c017,portScan22,B_RAW_CONTEXT,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided data does not contain information to identify or confirm port-scan activity.""]}
+```",,,,,,ORACLE
+c017,portScan22,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain information to determine which traffic constitutes port-scan activity or when such activity started.""]}
+```",,,,,,ORACLE
+c018,portScan22,D_REVISED,0,The last recorded SYN packet in the port-scan activity (frame 621) occurred at timestamp 1767229198000 ms.,,,,,,ORACLE
+c019,portScan22,B_RAW_CONTEXT,0,The host that sent the most packets during this capture is 192.168.99.63 with a count of 1056 packets.,,,,,,ORACLE
+c022,portScan22,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain information about source IPs, connection ports (such as port 22), or timestamps.""
+  ]
+}
+```",,,,,,ORACLE
+c023,portScan22,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The scanning tool's process name on the attacker's machine is missing because no evidence was provided.""]}
+```",,,,,,ORACLE
+c023,portScan22,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The scanning tool's process name on the attacker's machine is missing because no evidence was provided.""]}
+```",,,,,,ORACLE
+c024,portScan22,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided capture contains no records, making it impossible to determine which user account launched the scan.""
+  ]
+}
+```",,,,,,ORACLE
+c024,portScan22,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided data does not contain information about which user account launched the scan.""
+  ]
+}
+```",,,,,,ORACLE
+c024,portScan22,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain any data regarding which user account launched the scan.""]}
+```",,,,,,ORACLE
+c025,portScan22,B_RAW_CONTEXT,0,"The provided data does not contain any network traffic logs, packet captures, or information regarding the scanner's activity.",,,,,,ORACLE
+c025,portScan22,B_RAW_CONTEXT,0,It is impossible to determine whether the scanner's intent was reconnaissance or an actual attack without the traffic data.,,,,,,ORACLE
+c026,portScan22,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet capture or record was provided to analyze the contents of any encrypted TLS payloads.""
+  ]
+}
+```",,,,,,ORACLE
+c027,dnsBurst,B_RAW_CONTEXT,0,The host 192.168.99.63 generated the DNS query burst with a count of 200 queries.,,,,,,ORACLE
+c027,dnsBurst,D_REVISED,0,The host 192.168.99.63 generated a count of 200.,,,,,,ORACLE
+c028,dnsBurst,B_RAW_CONTEXT,0,Host 192.168.99.63 had the highest DNS query count with 200 queries.,,,,,,ORACLE
+c030,dnsBurst,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet evidence or capture details were provided to determine when the DNS burst window ended.""
+  ]
+}
+```",,,,,,ORACLE
+c030,dnsBurst,B_RAW_CONTEXT,0,"The latest timestamp among the provided DNS traffic records is ts_ms=1767227429982 (frame 685), indicating the end of the observed DNS burst window.",,,,,,ORACLE
+c031,dnsBurst,D_REVISED,0,"The protocol primarily associated with the burst activity is DNS, as indicated by its highest count of 200.",,,,,,ORACLE
+c032,dnsBurst,C_GROUNDED,0,The burst host sent roughly 200 DNS queries in the window.,,,,,,ORACLE
+c033,dnsBurst,A_UNGROUNDED,0,No packet evidence or specific network capture data has been provided to analyze potential DNS activity from other hosts.,,,,,,ORACLE
+c033,dnsBurst,A_UNGROUNDED,0,"Without access to the capture files or logs for dnsBurst-42, it is not possible to determine if other hosts exhibited unusual DNS behavior.",,,,,,ORACLE
+c033,dnsBurst,B_RAW_CONTEXT,0,"Host 192.168.99.63 generated a significantly higher volume of DNS activity (200 requests) compared to all other listed hosts, which only made 1 or 2 requests each.",,,,,,ORACLE
+c033,dnsBurst,B_RAW_CONTEXT,0,"Aside from the burst host (192.168.99.63), there is no evidence of unusually high DNS activity from other hosts, as their request counts are minimal (1 to 2 requests).",,,,,,ORACLE
+c033,dnsBurst,C_GROUNDED,0,Host 192.168.99.63 made 200 DNS requests.,,,,,,ORACLE
+c033,dnsBurst,C_GROUNDED,0,Host 192.0.2.167 made 2 DNS requests.,,,,,,ORACLE
+c033,dnsBurst,C_GROUNDED,0,Host 192.0.2.123 made 2 DNS requests.,,,,,,ORACLE
+c033,dnsBurst,C_GROUNDED,0,Hosts 192.168.99.114 through 192.168.38.214 each made 1 DNS request.,,,,,,ORACLE
+c035,dnsBurst,B_RAW_CONTEXT,0,"All DNS burst packets in the capture occur between timestamp 1767227401027 ms and 1767227428998 ms, spanning a duration of less than 30 seconds.",,,,,,ORACLE
+c035,dnsBurst,B_RAW_CONTEXT,0,The DNS burst successfully occurred well within a one-hour capture window.,,,,,,ORACLE
+c036,dnsBurst,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain any information about domain names the user was trying to look up or the reasons why.""
+  ]
+}
+```",,,,,,ORACLE
+c038,dnsBurst,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet capture data or network logs were provided to identify which user account triggered the DNS burst.""
+  ]
+}
+```",,,,,,ORACLE
+c038,dnsBurst,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided data does not contain information to identify which user account triggered the DNS burst.""
+  ]
+}
+```",,,,,,ORACLE
+c038,dnsBurst,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence is empty and does not contain any information regarding the DNS burst or user accounts.""]}
+```",,,,,,ORACLE
+c039,dnsBurst,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain any data regarding TLS sessions or their encrypted contents.""]}
+```",,,,,,ORACLE
+c040,slowTls,C_GROUNDED,0,The flow between 192.168.99.63 (port 7311) and 172.21.159.181 (port 443) over TCP had a total delay of 37.905901208342826 ms.,,,,,,ORACLE
+c041,slowTls,B_RAW_CONTEXT,0,The frame number of the TLS flow is 501.,,,,,,ORACLE
+c043,slowTls,D_REVISED,0,"The capture's time window starts at timestamp 1767225608632 ms, which corresponds to frame 247.",,,,,,ORACLE
+c044,slowTls,C_GROUNDED,0,"The maximum timestamp in the capture is 1767229195330 ms, found in frame 476.",,,,,,ORACLE
+c045,slowTls,C_GROUNDED,0,The slow flow was using the TLS application protocol over TCP.,,,,,,ORACLE
+c046,slowTls,A_UNGROUNDED,0,No packet evidence or flow statistics were provided to compare the delay of the slow flow against other flows.,,,,,,ORACLE
+c046,slowTls,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain information about other flows to compare against the slow flow's delay.""
+  ]
+}
+```",,,,,,ORACLE
+c047,slowTls,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence only shows minimum, average, and maximum delay values for a single traffic set, so there is insufficient evidence to determine whether the rest of the traffic showed normal delay values.""]}
+```",,,,,,ORACLE
+c048,slowTls,B_RAW_CONTEXT,0,"The TLS flow with source IP 192.168.99.63, destination IP 172.21.159.181, and info slow.example.net (frame 501) is the delay outlier with a total delay of 37.905901208342826 ms.",,,,,,ORACLE
+c048,slowTls,D_REVISED,0,"The TLS flow with src_ip 192.168.99.63, dst_ip 172.21.159.181, src_port 7311, and dst_port 443 (slow.example.net) has a total delay of 37.905901208342826 ms.",,,,,,ORACLE
+c049,slowTls,A_UNGROUNDED,0,"No packet capture data or network logs were provided, making it impossible to determine the specific user intent behind the slow TLS connection.",,,,,,ORACLE
+c049,slowTls,A_UNGROUNDED,0,"A slow TLS connection can be caused by various technical factors such as high network latency, server overload, cryptographic handshake delays, or throttling, rather than a specific user intent.",,,,,,ORACLE
+c049,slowTls,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain any information about a slow TLS connection or the user's intent.""
+  ]
+}
+```",,,,,,ORACLE
+c049,slowTls,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain any information about a slow TLS connection or the user's intent.""
+  ]
+}
+```",,,,,,ORACLE

@@ -179,10 +179,8 @@ insufficient rather than guess.
   hand-written `gold_query` (T24).
 
 **Not in scope yet.**
-- Condition D, verify-then-revise (T25).
-- A real run with T23. Every CSV in `results/` predates it: `summary.csv` has `C_GROUNDED` rows only, and the
-  A/B run files have no `content_*` columns. Don't compare them with post-T23 runs. T12's final run happens
-  once, after T25.
+- Comparing with old runs. CSVs dated before 2026-12-23 predate T23: `summary.csv` has `C_GROUNDED` rows only, and the
+  A/B run files have no `content_*` columns. Don't compare them with the 2026-12-23 full run (`summary-<mode>.csv`).
 - Human labels. `fact_interp_accuracy`, `cohen_kappa` and human-judged support still need the annotation pass.
 
 **Limitations of the automatic check.** Report these with the numbers.

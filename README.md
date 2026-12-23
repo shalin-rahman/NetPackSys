@@ -89,7 +89,7 @@ OpenAI-compatible endpoint, Anthropic and Gemini, with failover across several k
 | CI (core tests on Linux and Windows) | `.github/workflows/ci.yml` | Added, not yet run on GitHub |
 | Published package, GitHub Release | – | Planned |
 
-Test suites at the time of writing: 457 core tests and 217 viewer tests, all passing.
+Test suites at the time of writing: 465 core tests and 220 viewer tests, all passing.
 
 ## Limits
 

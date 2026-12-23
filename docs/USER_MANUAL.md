@@ -114,6 +114,8 @@ Ask tab [Available]
   - Unsupported: not backed.
   - Contradicted: the evidence says otherwise.
   - Uncheckable: cannot be checked.
+- If a fact is marked unsupported or contradicted, the model is asked once to revise the answer. A note above the claims
+  says so and lists what was flagged. A revision can remove claims. If it fails, you see the first answer.
 - Click a citation like [E2] to jump to that packet in the Packets tab.
 - Role selector:
   - Analyst: full detail.

@@ -414,3 +414,7 @@ Contract sections of T03, T10, T11; CSV conventions in `specs/T08-rq1-eval-harne
   superseding T25's separate D call; `DELTA_C_TO_D` shows only the revision. The run stops on provider failure and resumes
   from `results/progress-<mode>-<model>.jsonl` (`ReplayingLlmClient`); latency columns exclude the pause. Root and ui-fx
   tests and `verify` pass; a repeated 4-case run made no new calls. Next: full run, both modes.
+- 2026-12-23: full run done, both modes, 52 cases, 1 repeat, `gemini-3.5-flash-lite` (`*-100224-*` end_to_end, `*-102103-*`
+  oracle). Oracle C->D: supported claims 0.667->1.0; 4/52 revised: c027/c028 corrected, c032/c033 dropped their FACT claims
+  (27->22 facts), so report both. End_to_end rejects differ by condition (A 19, B 23, C 20) because each makes its own query,
+  so A/B/C are not on the same case set. Open: annotation (`annotation_sample-<mode>-*.csv`), T18 report update.

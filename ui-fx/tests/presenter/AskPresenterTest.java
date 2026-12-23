@@ -80,6 +80,57 @@ class AskPresenterTest {
         }
     }
 
+    private static final String WRONG_PORT_ANSWER = "{\"claims\":[{\"text\":\"Host 10.0.0.5 connected on port 23\","
+            + "\"kind\":\"FACT\",\"evidence\":[\"E1\"]}],\"insufficient_evidence\":[]}";
+
+    private static AskPresenter.AskViewModel askWithFlaggedClaim(Path dir, QueuedLlmClient fake, Object third)
+            throws Exception {
+        try (SqliteEvidenceStore store = new SqliteEvidenceStore(dir.resolve("evidence.db"))) {
+            store.insertAll(List.of(row(1, Instant.parse("2026-01-01T00:10:00Z"), "10.0.0.5", 22)));
+            fake.response(new LlmResponse(PORT22_QUERY_JSON, 10, 20, 5, "fake-model"));
+            fake.response(new LlmResponse(WRONG_PORT_ANSWER, 15, 25, 8, "fake-model"));
+            if (third instanceof LlmException e) {
+                fake.error(e);
+            } else {
+                fake.response(new LlmResponse((String) third, 7, 9, 4, "fake-model"));
+            }
+            return presenterFor(store, new RecordingLlmClient(fake), Role.ANALYST).ask("who connected on port 22?");
+        }
+    }
+
+    @Test
+    void ask_flaggedClaim_isRevisedAndTheFirstWordingIsShownInTheNote(@TempDir Path dir) throws Exception {
+        AskPresenter.AskViewModel vm = askWithFlaggedClaim(dir, new QueuedLlmClient(),
+                WRONG_PORT_ANSWER.replace("port 23", "port 22"));
+
+        assertEquals("OK", vm.status());
+        assertEquals("Host 10.0.0.5 connected on port 22", vm.facts().get(0).text());
+        assertEquals("SUPPORTED", vm.facts().get(0).label());
+        assertTrue(vm.revisionNote().startsWith(AskPresenter.REVISED));
+        assertTrue(vm.revisionNote().contains("connected on port 23"));
+        assertTrue(vm.revisionNote().contains("contradicted"));
+        assertTrue(vm.llmRequestsText().contains("Call 3 of 3 (revise the answer)"));
+    }
+
+    @Test
+    void ask_revisionCallFails_keepsTheFirstAnswer(@TempDir Path dir) throws Exception {
+        AskPresenter.AskViewModel vm = askWithFlaggedClaim(dir, new QueuedLlmClient(),
+                new LlmException("Too many requests", 429));
+
+        assertEquals("OK", vm.status());
+        assertEquals("CONTRADICTED", vm.facts().get(0).label());
+        assertEquals(AskPresenter.NOT_REVISED, vm.revisionNote());
+    }
+
+    @Test
+    void ask_unreadableRevision_keepsTheFirstAnswer(@TempDir Path dir) throws Exception {
+        AskPresenter.AskViewModel vm = askWithFlaggedClaim(dir, new QueuedLlmClient(), "not json");
+
+        assertEquals("OK", vm.status());
+        assertEquals("CONTRADICTED", vm.facts().get(0).label());
+        assertEquals(AskPresenter.NOT_REVISED, vm.revisionNote());
+    }
+
     @Test
     void ask_unreadableExplanation_isErrorWithQueryRowsKept(@TempDir Path dir) throws Exception {
         Instant anchor = Instant.parse("2026-01-01T00:10:00Z");
@@ -127,6 +178,7 @@ class AskPresenterTest {
             assertEquals(List.of("Could not confirm the destination range"), vm.insufficient());
             assertTrue(vm.llmRequestsText().contains("Call 1 of 2"));
             assertTrue(vm.llmRequestsText().contains("Call 2 of 2"));
+            assertEquals("", vm.revisionNote());
             assertTrue(vm.llmRequestsText().contains("fake-model"));
             assertTrue(vm.llmRequestsText().contains("max_tokens"));
             assertTrue(vm.llmRequestsText().contains("who connected on port 22?"));

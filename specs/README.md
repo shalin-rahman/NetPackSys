@@ -125,6 +125,7 @@ Status: TODO | Depends: … | RQ: … | Size: S/M (S ≈ ≤4 files, M ≈ ≤8 
 | T24 | Oracle-evidence mode for the grounded-answer eval (`gold_query` per case) | T23 | 2 | M | DONE |
 | T25 | Condition D: verify, then revise (C→D deltas) | T23,T24 | 2 | M | DONE |
 | T26 | Network health monitor + ISP evidence report (ui-fx Tools menu, no LLM) | T21 | – | L | IN_PROGRESS |
+| T13k | Ask panel: revise flagged claims (condition D) | T13, T25 | 1,2 | S | DONE |
 
 Critical path: T00 → T01 → T05 → T06 → T07 → T08 (query accuracy result) → T09 → T10 → T11 → T12
 (grounded answer result).

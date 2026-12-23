@@ -53,6 +53,7 @@ public final class AskPane extends VBox {
     private final VBox resultCard = new VBox(10);
     private final Label badgeLabel = new Label();
     private final Label rejectionLabel = new Label();
+    private final Label revisionLabel = new Label();
     private final VBox factsBox = new VBox(4);
     private final Label factsHeader = new Label();
     private final VBox interpretationsBox = new VBox(4);
@@ -134,6 +135,10 @@ public final class AskPane extends VBox {
         rejectionLabel.setVisible(false);
         rejectionLabel.managedProperty().bind(rejectionLabel.visibleProperty());
 
+        revisionLabel.setWrapText(true);
+        revisionLabel.getStyleClass().add("hint-label");
+        revisionLabel.managedProperty().bind(revisionLabel.visibleProperty());
+
         factsHeader.getStyleClass().add("section-title");
         interpretationsHeader.getStyleClass().add("section-title");
         insufficientHeader.getStyleClass().add("section-title");
@@ -164,7 +169,7 @@ public final class AskPane extends VBox {
         tokensLabel.getStyleClass().add("hint-label");
 
         pipelineStrip = new PipelineStrip(host::animationsOn, this::revealTransparencyPart);
-        resultCard.getChildren().addAll(badgeLabel, pipelineStrip, rejectionLabel,
+        resultCard.getChildren().addAll(badgeLabel, pipelineStrip, rejectionLabel, revisionLabel,
                 factsHeader, factsBox, interpretationsHeader, interpretationsBox,
                 insufficientHeader, insufficientBox, transparencyPane, footer);
         resultCard.setVisible(false);
@@ -335,6 +340,9 @@ public final class AskPane extends VBox {
                 rejectionLabel.setVisible(true);
             }
         }
+
+        revisionLabel.setText(vm.revisionNote());
+        revisionLabel.setVisible(!vm.revisionNote().isEmpty());
 
         factsHeader.setText("Facts (" + vm.facts().size() + ")");
         renderClaims(factsBox, vm.facts(), vm.facts().isEmpty() ? "No factual claims" : null);

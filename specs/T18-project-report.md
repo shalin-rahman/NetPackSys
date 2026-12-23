@@ -216,3 +216,6 @@ exception to the Depends rule). The user pointed at `docs/Project_Report.docx` a
   execution correctness 46/82 in all three; intent 75/74/73; unsafe 32/32; out-of-role 20/19/20. New Table 15 (the
   grounded-answer table is now 16); abstract, 4.2, both RQ tables, 5.2, 5.3 and Appendix A updated. 49 pages.
   Latency columns of these runs include the 7 s pacing wait, so they are not usable for RQ5.
+- **2026-12-23 — RQ2 results added (user request).** Section 4.3 and Table 16 now hold the full `gemini-3.5-flash-lite` run
+  (both modes) with its caveats; abstract, RQ tables, 3.9, 4.1, Table 14, 5.2, 5.3 and the traceability table updated; Ask
+  panel revision (T13k) noted; test counts 465/220. 49 pages, final PDF rebuilt, 8 `[TBD` markers open. Layout not checked by eye.

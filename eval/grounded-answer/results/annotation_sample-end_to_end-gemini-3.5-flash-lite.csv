@@ -1,0 +1,126 @@
+case_id,scenario,condition,repetition,claim_text,annotator1_label,annotator2_label,annotator1_fact_interp_correct,annotator2_fact_interp_correct,insufficient_evidence_flag,evidence_mode
+c006,baseline,B_RAW_CONTEXT,0,"There are no DNS queries in this capture, as the packet count is zero.",,,,,,END_TO_END
+c006,baseline,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The evidence indicates a count of 0, but does not explicitly state whether this count represents DNS queries or network traffic in general [E1].""
+  ]
+}
+```",,,,,,END_TO_END
+c007,baseline,A_UNGROUNDED,0,"Without the packet capture data or packet evidence, it is not possible to determine if there are any TLS flows in the baseline-42 capture.",,,,,,END_TO_END
+c008,baseline,D_REVISED,0,Destination port 80 has a count of 170.,,,,,,END_TO_END
+c008,baseline,D_REVISED,0,Destination port 443 has a count of 165.,,,,,,END_TO_END
+c008,baseline,D_REVISED,0,Destination port 53 has a count of 165.,,,,,,END_TO_END
+c015,portScan22,A_UNGROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No packet evidence or capture details were provided to determine the specific ports the scanner attempted to connect to.""
+  ]
+}
+```",,,,,,END_TO_END
+c017,portScan22,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain information about port-scan activity or when it started.""]}
+```",,,,,,END_TO_END
+c019,portScan22,B_RAW_CONTEXT,0,The host that sent the most packets during this capture is 192.168.99.63 with a count of 1056 packets.,,,,,,END_TO_END
+c019,portScan22,B_RAW_CONTEXT,0,"The second highest senders were 192.0.2.70 and 192.0.2.116, each sending 3 packets.",,,,,,END_TO_END
+c022,portScan22,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain information about the destination ports or the timestamps of the connections to determine which source IPs connected on port 22 within the last ten minutes.""]}
+```",,,,,,END_TO_END
+c027,dnsBurst,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No network traffic data or logs were provided to identify the host that generated the DNS query burst.""
+  ]
+}
+```",,,,,,END_TO_END
+c027,dnsBurst,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain any data regarding network traffic, hosts, or DNS queries.""]}
+```",,,,,,END_TO_END
+c028,dnsBurst,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""No network traffic data or 30-second window logs were provided to determine the DNS query count for any host.""
+  ]
+}
+```",,,,,,END_TO_END
+c031,dnsBurst,D_REVISED,0,"DNS is the protocol with the highest count (365), indicating it is primarily associated with the traffic activity.",,,,,,END_TO_END
+c032,dnsBurst,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The evidence does not provide information on the number of DNS queries sent by the burst host in the window.""
+  ]
+}
+```",,,,,,END_TO_END
+c033,dnsBurst,A_UNGROUNDED,0,No packet evidence was provided to analyze whether other hosts exhibited unusual DNS activity.,,,,,,END_TO_END
+c033,dnsBurst,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided data only lists a set of IP addresses and contains no traffic volume, query types, frequency, or context to determine whether any host exhibited unusual DNS activity.""
+  ]
+}
+```",,,,,,END_TO_END
+c033,dnsBurst,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence lists various host IP addresses but does not contain information regarding DNS activity or identify a burst host.""
+  ]
+}
+```",,,,,,END_TO_END
+c035,dnsBurst,B_RAW_CONTEXT,0,"The count of events related to the query is zero, indicating that no DNS burst occurred within the capture's one-hour window.",,,,,,END_TO_END
+c040,slowTls,C_GROUNDED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not identify which specific flow had the unusually high delay.""
+  ]
+}
+```",,,,,,END_TO_END
+c041,slowTls,B_RAW_CONTEXT,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided data does not contain information about TLS flows or frame numbers.""]}
+```",,,,,,END_TO_END
+c046,slowTls,A_UNGROUNDED,0,No packet evidence or flow statistics have been provided to evaluate the anomaly or delay of the slow flow compared to other flows.,,,,,,END_TO_END
+c046,slowTls,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain information about other flows to compare against the slow flow's delay.""
+  ]
+}
+```",,,,,,END_TO_END
+c047,slowTls,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The evidence provides summary delay statistics (min, avg, max) but lacks baseline or contextual information to determine whether the rest of the traffic showed normal delay values.""
+  ]
+}
+```",,,,,,END_TO_END
+c048,slowTls,B_RAW_CONTEXT,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided traffic data does not contain delay metrics (min_delay, avg_delay, max_delay) to identify a TLS flow delay outlier.""
+  ]
+}
+```",,,,,,END_TO_END
+c048,slowTls,D_REVISED,0,"```json
+{
+  ""claims"": [],
+  ""insufficient_evidence"": [
+    ""The provided evidence does not contain delay values for any TLS flow, so the delay outlier cannot be identified.""
+  ]
+}
+```",,,,,,END_TO_END
+c049,slowTls,C_GROUNDED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain any information about a slow TLS connection or the user's intent.""]}
+```",,,,,,END_TO_END
+c049,slowTls,D_REVISED,0,"```json
+{""claims"":[],""insufficient_evidence"":[""The provided evidence does not contain any information about a slow TLS connection or the user's intent.""]}
+```",,,,,,END_TO_END

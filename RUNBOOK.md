@@ -96,7 +96,7 @@ mvn -q test
 ```
 
 The first run downloads everything the project needs. It worked if it finishes without any `FAILURE` or `ERROR`
-lines. At the time of writing there are 457 core tests. These warnings are normal: "SLF4J NOP logger" and
+lines. At the time of writing there are 465 core tests. These warnings are normal: "SLF4J NOP logger" and
 "restricted method ... has been called" (SQLite and JNA loading native code).
 
 ### Step 5. Install the core so the viewer can use it
@@ -115,7 +115,7 @@ cd ui-fx
 mvn verify
 ```
 
-`verify` runs the 217 viewer tests and the 90% coverage check. It worked if it ends with `BUILD SUCCESS` and
+`verify` runs the 220 viewer tests and the 90% coverage check. It worked if it ends with `BUILD SUCCESS` and
 "All coverage checks have been met". JaCoCo errors that mention JDK classes are normal.
 
 ### Step 7. Start the viewer

@@ -74,13 +74,14 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - Answers are split into claims marked FACT or INTERPRETATION.
 - Factual claims are checked against evidence rows and labelled.
 - The checker looks at single values; it does not prove a whole answer is correct.
+- Oracle evidence, supported claims: 48% raw (B), 52% cited (C), 73% after one revision (D). Part of that gain is removed claims.
 
 ### Slide 9: Evaluation
 - 134 questions: 82 safe, 32 unsafe, 20 out of role; four seeded scenarios.
 - 52 grounded-answer cases; conditions A to D.
 - Measured 23 December 2026: gemini-3.5-flash-lite, one repeat (table on the next slide).
 - Query runs stop on a provider limit and resume later, so a failed request is not scored.
-- Automated tests: 457 core (23 December 2026), 217 viewer (17 December 2026).
+- Automated tests: 465 core and 220 viewer (23 December 2026).
 
 ### Slide 10: Query accuracy results
 
@@ -95,7 +96,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - The one out-of-role miss exposed no data: the Viewer's payload column is blank.
 
 ### Slide 11: Status and limits
-- Query accuracy: one model and one repeat only. No clean run of the answer conditions yet.
+- Query and answer results: one model and one repeat only; answer scores are automatic, with no human annotation yet.
 - Free-tier request limits restrict how many runs and models can be tried.
 - Some test questions cannot be answered by a single query.
 - No user study (RQ3), no CPU or memory figures, no authentication.

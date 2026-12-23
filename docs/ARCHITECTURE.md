@@ -269,7 +269,7 @@ needs no change to capture, parsing or storage.
    abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
 6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
-7. **Testing**: JUnit 5 across both projects (63 core test classes, 21 viewer test classes; 457 and 217 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
+7. **Testing**: JUnit 5 across both projects (64 core test classes, 21 viewer test classes; 465 and 220 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
 8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,
    Repository, Model–View–Presenter, record-based immutable domain modeling.
 
@@ -349,8 +349,8 @@ The UI roadmap (polish and friendly errors, the LLM "Ask" panel, statistics view
 scenarios, animated visuals, evidence replay, LLM settings, capture-failure reporting) is tracked in
 specs `T13`–`T13i` and `T16`. All of it is implemented and checked in the running app. The LLM query-accuracy and grounded-answer
 evaluation work is tracked in `T08`-`T12` and `T22`-`T25`. As of 2026-12-21, T22 to T25 are done: all four conditions (A to D) are scored with the same
-automatic check, and oracle evidence and the revise step exist. T12's final real run is still open, so no
-clean grounded-answer numbers exist yet. The query-accuracy evaluator saves each finished row and resumes after a quota
+automatic check, oracle evidence and the revise step exist, and the Ask tab uses the revise step. T12's full run was done on 2026-12-23 (one model, one repeat);
+its human annotation is still open. The query-accuracy evaluator saves each finished row and resumes after a quota
 stop (`ResumableQueryRun`), and all 82 safe questions now have expected rows. See
 [specs/README.md](../specs/README.md) for the full, current task index and status, and
 [ui-fx/README.md](../ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only

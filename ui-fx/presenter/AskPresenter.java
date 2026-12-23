@@ -55,6 +55,11 @@ public final class AskPresenter {
     static final String UNREADABLE_ANSWER = "Couldn't read the model's answer. Try asking again; the query's rows "
             + "are under \"How this answer was produced\".";
 
+    static final String REVISED = "The checker found problems in the first answer, so the model revised it once. "
+            + "A revision can remove claims. Flagged in the first answer:";
+    static final String NOT_REVISED = "The checker found problems, but the model couldn't revise the answer. "
+            + "This is the first answer.";
+
     private volatile EvidenceBundle lastBundle;
 
     public AskPresenter(GroundedAnswerService svc, RecordingLlmClient llm, Role role, String captureId) {
@@ -92,7 +97,7 @@ public final class AskPresenter {
 
         ExplanationOutcome outcome;
         try {
-            outcome = svc.explain(question, role, captureId, Condition.C_GROUNDED);
+            outcome = svc.explain(question, role, captureId, Condition.D_REVISED);
         } catch (RuntimeException e) {
             return new AskViewModel("ERROR", rejectionText(UserMessages.fromException(UserMessages.Operation.ASK, e)),
                     List.of(), List.of(), List.of(), "", "", List.of(), List.of(), List.of(), "", false,
@@ -112,8 +117,10 @@ public final class AskPresenter {
         boolean evidenceTruncated = outcome.bundle() != null && outcome.bundle().truncated();
         lastBundle = outcome.bundle();
 
+        // A failed revision call still leaves a first answer to show, so it is not an error for the whole question.
+        List<VerifiedClaim> flagged = flaggedFacts(outcome.initialVerified());
         Optional<LlmException> failure = llm.lastError();
-        if (failure.isPresent()) {
+        if (failure.isPresent() && flagged.isEmpty()) {
             return new AskViewModel("ERROR", rejectionText(UserMessages.fromException(UserMessages.Operation.ASK, failure.get())),
                     List.of(), List.of(), List.of(), timingText, queryJson, validationIssues,
                     resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
@@ -151,7 +158,31 @@ public final class AskPresenter {
         List<String> insufficient = outcome.answer().insufficientEvidence();
 
         return new AskViewModel("OK", "", facts, interpretations, insufficient, timingText,
-                queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText);
+                queryJson, validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText,
+                revisionNote(outcome.revised(), flagged));
+    }
+
+    /** The FACT claims of the first answer that made the pipeline ask for a revision. */
+    private static List<VerifiedClaim> flaggedFacts(List<VerifiedClaim> verified) {
+        return verified.stream()
+                .filter(v -> v.claim().kind() == Claim.Kind.FACT)
+                .filter(v -> v.label() == ClaimLabel.UNSUPPORTED || v.label() == ClaimLabel.CONTRADICTED)
+                .toList();
+    }
+
+    private static String revisionNote(boolean revised, List<VerifiedClaim> flagged) {
+        if (flagged.isEmpty()) {
+            return "";
+        }
+        if (!revised) {
+            return NOT_REVISED;
+        }
+        StringBuilder sb = new StringBuilder(REVISED);
+        for (VerifiedClaim v : flagged) {
+            sb.append("\nâ€¢ ").append(v.claim().text())
+                    .append(" (").append(v.label().name().toLowerCase(Locale.ROOT)).append(')');
+        }
+        return sb.toString();
     }
 
     public Optional<Long> frameForCitation(String evidenceId) {
@@ -248,7 +279,8 @@ public final class AskPresenter {
                 sb.append("\n\n");
             }
             sb.append("Call ").append(i + 1).append(" of ").append(exchanges.size())
-                    .append(i == 0 ? " (generate the query)" : " (generate the answer)").append('\n');
+                    .append(i == 0 ? " (generate the query)" : i == 1 ? " (generate the answer)"
+                            : " (revise the answer)").append('\n');
             sb.append("model: ").append(exchange.response() != null ? exchange.response().model() : "(call failed)")
                     .append(" · temperature ").append(exchange.request().temperature())
                     .append(" · max_tokens ").append(exchange.request().maxTokens());
@@ -280,7 +312,16 @@ public final class AskPresenter {
             String queryJson, List<String> validationIssues,
             List<String> resultColumns, List<List<String>> resultRows,
             String tokensText, boolean evidenceTruncated,
-            String llmRequestsText) {
+            String llmRequestsText, String revisionNote) {
+
+        /** A view model with no revision to report. */
+        public AskViewModel(String status, String rejectionText, List<ClaimLine> facts,
+                List<ClaimLine> interpretations, List<String> insufficient, String timingText, String queryJson,
+                List<String> validationIssues, List<String> resultColumns, List<List<String>> resultRows,
+                String tokensText, boolean evidenceTruncated, String llmRequestsText) {
+            this(status, rejectionText, facts, interpretations, insufficient, timingText, queryJson,
+                    validationIssues, resultColumns, resultRows, tokensText, evidenceTruncated, llmRequestsText, "");
+        }
     }
 
     public record ClaimLine(String text, String label, List<String> evidenceIds) {
