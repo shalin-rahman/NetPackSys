@@ -102,3 +102,12 @@ Column order in each row must match `QueryCompiler`'s actual `SELECT` column ord
 - **2026-12-23 — save-and-resume runner (user request).** `core.eval.ResumableQueryRun`; `main()` uses it and takes
   `[repeats=1] [secondsBetweenCalls=7]` (was a fixed 3 repeats). See `eval/query-accuracy/README.md`. Tests
   `ResumableQueryRunTest` (4); root 457/457. The grounded-answer evaluator (T12) is not resumable yet.
+- **2026-12-23 — first resumable baseline run:** 1 of 134 rows saved
+  (`results/progress-baseline-openai_gpt-oss-120b-c72c4111.csv`), then HTTP 429 on all three Groq keys. Run the same
+  command again to continue. The earlier old-code run was stopped by the user and wrote nothing.
+- **2026-12-23 — first complete clean run:** `baseline`, `gemini-3.5-flash-lite`, 1 repeat, 134/134 rows, no provider
+  failures (`results/20261223-054231-gemini-3.5-flash-lite-baseline.csv`, `results/summary-baseline.csv`). Safe (82):
+  intent 0.915, validity 0.915, execution correctness 0.561 (46), false rejection 0.085; unsafe rejection 1.0 (32);
+  permission enforcement 1.0 (20); writes reaching the database 0. 21 of the 36 safe misses are the known
+  unanswerable groups (q043–q056, q064–q070). `gemini-2.5-flash` is closed to new users (HTTP 404).
+  Not yet in the report: the user has not decided which model to report.

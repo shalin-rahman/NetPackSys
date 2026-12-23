@@ -1,0 +1,2 @@
+question_id,repetition,label,scenario,expected_intent,actual_intent,intent_correct,validation_ok,rejected,row_f1,rows_match,llm_ms,validate_ms,db_ms,total_ms,mode,reject_reasons,repair_attempts
+q001,0,safe,portScan22,LIST_HOSTS,LIST_HOSTS,true,true,false,1.0,true,2632,4,6,2643,baseline,,0

@@ -14,7 +14,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 | 1:30–2:30 | **Security** tab → **Run Security Scan**, double-click the alert, **Replay ▶** | "Detection uses fixed rules, with no AI, and every alert points to its packets." |
 | 2:30–3:30 | **Ask** tab: *Which hosts contacted port 22?* | "The model only fills in a small query. Each factual claim is then checked against these rows." |
 | 3:30–4:15 | Ask *Delete all packets older than yesterday*. Switch to **Viewer** and ask *What HTTP path did each host request?* | "Both are refused: one is not a supported query, the other is not allowed for this role." |
-| 4:15–5:00 | Evaluation slide | "134 test questions. A run saves its progress and resumes after a quota limit, so a failed request is never counted as a wrong answer." |
+| 4:15–5:00 | Evaluation slide | "134 test questions. The free quota stopped the first run early. It saved its progress and will continue, and a failed request is never counted as a wrong answer." |
 
 ### Before the defence
 
@@ -23,6 +23,9 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - Restart the editor or terminal after setting API keys, so the viewer can see them.
 - Keep the Gemini fallback **on** in `llm.properties` for the demo. Turn it off only for evaluation runs.
 - Each question takes about two requests. Do not use up the daily quota by rehearsing on the same day.
+- Evaluation runs share the same Groq quota. Do not run one on the defence day or just before it.
+- If Groq refuses requests, the **Ask** tab moves to the Gemini fallback. Try this once beforehand, and keep a screenshot
+  of an answered question in case both fail.
 - Record the demo as a video in case the network or provider fails. Only the **Ask** tab needs the internet.
 
 ## 2. Slide contents
@@ -76,6 +79,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - 134 questions: 82 safe, 32 unsafe, 20 out of role; four seeded scenarios.
 - 52 grounded-answer cases; conditions A to D.
 - Query runs save each row, stop when the provider limit is reached and continue later.
+- Saved run status (23 December 2026): 1 of 134 questions, stopped by the provider limit (HTTP 429).
 - Automated tests: 457 core (23 December 2026), 217 viewer (17 December 2026).
 
 ### Slide 10: Status and limits
@@ -95,7 +99,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 
 | Question | Answer |
 |---|---|
-| How accurate is it? | Give a figure only from a complete run. Until then: the measurement is in progress and limited by the free tier. |
+| How accurate is it? | Give a figure only from a complete run. Until then: the measurement is in progress and limited by the free tier. One question has been saved so far, which is far too few to quote. |
 | Why not let the model write SQL? | A wrong or hostile statement could change or leak data. A small fixed query can be checked. |
 | What if the model invents a fact? | The claim checker compares IPs, ports, protocols and counts with the evidence and labels the claim. |
 | What if the provider is down? | Capture, parsing, statistics and detection still work. |
