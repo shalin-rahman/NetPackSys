@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-NetPackSys has no tagged release yet. Only the latest commit on the default branch gets security fixes.
+NetPackSys has one pre-release, v1.0.0. Only the latest commit on the default branch gets security fixes.
 
 ## Reporting a vulnerability
 

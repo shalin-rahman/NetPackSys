@@ -15,7 +15,7 @@ network access or admin rights. Each packet goes through a chain of parsers (fra
 Every layer gets a processing, transmission, propagation and queuing delay. Results go to a readable log and a SQLite evidence store.
 A JavaFX viewer shows the packets, statistics and alerts, and an Ask panel turns questions into validated, read-only queries.
 
-It is pre-release research code. There is no published package and no tagged release yet.
+It is pre-release research code. The first tagged release is the [v1.0.0 pre-release](https://github.com/shalin-rahman/NetPackSys/releases/tag/v1.0.0); there is no package on Maven or GitHub Packages.
 
 ## Why
 
@@ -86,8 +86,9 @@ OpenAI-compatible endpoint, Anthropic and Gemini, with failover across several k
 | Evaluation harnesses for query accuracy and grounded answers | [eval/](eval/query-accuracy/README.md) | Run once with one model; [human annotation is open](specs/T12-grounded-answer-eval-harness.md) |
 | Network monitor and ISP evidence report | viewer, Tools menu | Done |
 | Project report | [T18](specs/T18-project-report.md) | Written, under review |
-| CI (core tests on Linux and Windows) | `.github/workflows/ci.yml` | Added, not yet run on GitHub |
-| Published package, GitHub Release | – | Planned |
+| CI (core tests on Linux and Windows, viewer tests on Windows) | `.github/workflows/ci.yml` | Added, not yet run on GitHub |
+| GitHub Release | [v1.0.0](https://github.com/shalin-rahman/NetPackSys/releases/tag/v1.0.0) | Pre-release |
+| Published Maven package | – | Planned |
 
 Test suites at the time of writing: 466 core tests and 220 viewer tests, all passing.
 

@@ -1,10 +1,12 @@
-# Core tests on JDK 21. The ui-fx viewer is not built here: it needs JavaFX and a display for some checks.
+# Core tests on JDK 21 (Linux and Windows), plus the ui-fx tests and coverage gate on Windows.
+# The viewer's window classes need a display, so they are not tested here.
 name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev_UI_llm]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,3 +32,18 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: mvn -B -q test
+
+  viewer:
+    name: viewer tests and coverage (windows-latest, JDK 21)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # ui-fx depends on the core artifact, so install it first.
+      - run: mvn -B -q install -DskipTests
+      - run: mvn -B -q verify
+        working-directory: ui-fx
