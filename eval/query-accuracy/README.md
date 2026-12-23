@@ -1,7 +1,7 @@
 # Query accuracy evaluation — NL→query pipeline
 
 `questions.jsonl` (134 items: 82 safe / 32 unsafe / 20 out_of_role) drives
-`core.eval.QueryAccuracyEvaluator` over `NlQueryService`, each question run 3x at temperature 0.
+`core.eval.QueryAccuracyEvaluator` over `NlQueryService`, at temperature 0 (one pass by default; see *Running across several days*).
 
 ## Run
 
@@ -26,8 +26,8 @@ stderr for the switch line and report those results per model, or re-run them on
 model only, use extra keys but no `fallback.*` profiles.
 
 ```
-bash tools/mvn.sh compile
-java -cp target/classes core.eval.QueryAccuracyEvaluator . baseline   # or json, json_repair
+bash tools/mvn.sh -q package -DskipTests
+java -cp target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar core.eval.QueryAccuracyEvaluator . baseline   # or json, json_repair
 ```
 
 Writes `eval/query-accuracy/results/<timestamp>-<model>-<mode>.csv` (one row per question × repetition) and
@@ -95,3 +95,14 @@ Every `safe` question says what the right answer is, in one of two ways:
 A new safe question needs one of the two, or `QueryAccuracyMetricsTest` fails. Rows must match exactly, so the query's
 `limit` matters. The conventions and the questions no single query can answer are listed in the Handoff of
 `specs/T08b-multicolumn-gold-rows.md`.
+
+## Running across several days
+
+    mvn -q compile org.codehaus.mojo:exec-maven-plugin:3.1.1:java -Dexec.mainClass=core.eval.QueryAccuracyEvaluator "-Dexec.args=. baseline 1 7"
+
+Arguments: repository root, mode (`baseline`, `json`, `json_repair`), repeats (default 1) and seconds between calls
+(default 7). Each finished row is saved to `results/progress-<mode>-<model>-<questions hash>.csv`. When the provider is
+unavailable (quota, outage, rejected key) the run stops and records nothing for that request; run the same command later
+to continue. The run CSV and `summary-<mode>.csv` are written only when every row is done. Raising `repeats` later
+reuses the saved rows. Changing the model or `questions.jsonl` starts a new progress file. Profiles with a different
+model (`fallback.N.*`) are refused. Keep the same settings (for example `reasoning_effort`) from the first day to the last.

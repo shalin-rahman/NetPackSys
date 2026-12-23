@@ -99,3 +99,6 @@ Column order in each row must match `QueryCompiler`'s actual `SELECT` column ord
 - **2026-12-23 (later, user decision):** q123–q130 now expect the top 10 (`gold_query`) instead of the full
   `truth:topTalkers` / `truth:portActivity` maps, so the q123–q130 limits noted above no longer apply. Ties at the
   tail of each top 10 are still arbitrary.
+- **2026-12-23 — save-and-resume runner (user request).** `core.eval.ResumableQueryRun`; `main()` uses it and takes
+  `[repeats=1] [secondsBetweenCalls=7]` (was a fixed 3 repeats). See `eval/query-accuracy/README.md`. Tests
+  `ResumableQueryRunTest` (4); root 457/457. The grounded-answer evaluator (T12) is not resumable yet.

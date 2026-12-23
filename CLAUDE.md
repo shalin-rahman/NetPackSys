@@ -27,6 +27,7 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 
 ## Conventions
 - Generated logs (`packet_analysis_log.txt`, `output.txt`) are large; inspect with `head`/`grep`, never read whole.
+- Never read `~\AppData\Local\Temp\claude\s\942324395323\scratchpad\report.txt` whole (about 67 KB). Search it, or read only the lines you need.
 - Add or update JUnit 5 tests alongside any parser/formatter/filter change.
 
 ## Clean build, console and Problems panel

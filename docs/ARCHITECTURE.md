@@ -269,7 +269,7 @@ needs no change to capture, parsing or storage.
    abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
 6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
-7. **Testing**: JUnit 5 across both projects (62 core test classes, 21 viewer test classes; 452 and 217 passing tests at the last recorded run, T26); JaCoCo enforces 90% line coverage per package in `ui-fx`.
+7. **Testing**: JUnit 5 across both projects (63 core test classes, 21 viewer test classes; 457 and 217 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
 8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,
    Repository, Model–View–Presenter, record-based immutable domain modeling.
 
@@ -306,7 +306,7 @@ needs no change to capture, parsing or storage.
 # User Manual
 
 See [docs/USER_MANUAL.md](USER_MANUAL.md) for every current and planned feature. The viewer
-also shows it: click **User Manual** in the toolbar or press F1.
+also shows it: choose **Help → User Manual** or press F1.
 
 A staged update reflecting the current implementation, pending merge into `docs/USER_MANUAL.md`, is in
 [USER_MANUAL_DRAFT.md](../USER_MANUAL_DRAFT.md) (see that file's header for why it's separate for now).
@@ -318,7 +318,7 @@ A staged update reflecting the current implementation, pending merge into `docs/
 [RUNBOOK.md](../RUNBOOK.md) has step-by-step instructions for everything in this section and more:
 first-time setup, building/testing both projects in the right order, running live capture, configuring
 the LLM layer, the spec-driven development workflow for the Query Accuracy/Grounded Answer work, UI
-conventions, and a troubleshooting quick reference.
+conventions, troubleshooting, a demonstration script and the full dependency list.
 
 ---
 
@@ -350,7 +350,8 @@ scenarios, animated visuals, evidence replay, LLM settings, capture-failure repo
 specs `T13`–`T13i` and `T16`. All of it is implemented and checked in the running app. The LLM query-accuracy and grounded-answer
 evaluation work is tracked in `T08`-`T12` and `T22`-`T25`. As of 2026-12-21, T22 to T25 are done: all four conditions (A to D) are scored with the same
 automatic check, and oracle evidence and the revise step exist. T12's final real run is still open, so no
-clean grounded-answer numbers exist yet. See
+clean grounded-answer numbers exist yet. The query-accuracy evaluator saves each finished row and resumes after a quota
+stop (`ResumableQueryRun`), and all 82 safe questions now have expected rows. See
 [specs/README.md](../specs/README.md) for the full, current task index and status, and
 [ui-fx/README.md](../ui-fx/README.md#roadmap-specs-in-specs-run-in-this-order) for a UI-only
 summary and known limitations.
@@ -374,3 +375,9 @@ The full set of diagrams (layers, deployment, use cases, workflows, sequence, ER
 and OOP review) is in the project report, `NetPackSys_Project_Report.docx`. How to prepare and rebuild it is in
 [DOCUMENT_PREPARATION_GUIDE.md](DOCUMENT_PREPARATION_GUIDE.md). The editable draw.io source of the older class diagram is
 `NetPackSys.drawio`.
+
+## Query evaluation across days
+
+`ResumableQueryRun` wraps the LLM client in a `ProviderGuard` (Decorator) that spaces the calls and notes when the
+provider is unavailable. Each finished row is appended to a progress file, so a run stopped by a quota continues later
+without scoring the failed request. See `eval/query-accuracy/README.md`.

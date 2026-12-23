@@ -19,6 +19,7 @@ Last updated: 2026-12-21.
 | `figures/` | The 17 report diagrams as images, with the small files that draw them | `draw_figure.ps1` | Edit the `.json`, redraw (section 5) |
 | `ARCHITECTURE.md` | Design overview: parts, patterns, SOLID, concurrency, tools | Written by hand | Update when design or packages change (section 7) |
 | `USER_MANUAL.md` | The user manual. The viewer shows it under Help or F1 | Written by hand | Update when a feature or screen changes |
+| `DEFENCE_PRESENTATION.md` | Five-minute demo script, slide contents and likely questions | Written by hand | Update when a screen, a test count or an evaluation result changes |
 | `proposal_doc_LLM.txt`, `*proposal*.docx`, `*.pdf` | The approved proposal (the report is checked against it) | Supplied | Do not change |
 | `report_document.doc`, `Concurrent_Network_Packet_Analyzer_FULL_Final.docx` | Older report and earlier project document | Supplied | Keep for history |
 | `NetPackSys.drawio`, `NetPackSys.png`, `uml_cd.png`, `mermaid_cd.png`, `docs.png`, `proposal.jpg` | Older diagrams and pictures | Supplied | Keep. The new diagrams are in `figures/` |
@@ -161,7 +162,9 @@ When you change the code, update the matching document in the same change.
 | The network monitor | `RUNBOOK.md` section 10, `USER_MANUAL.md` section 12, `ARCHITECTURE.md` |
 | A class or interface in a diagram | The matching `figures/*.json` and the report's class diagram |
 | An evaluation run | `eval/*/README.md`, report Chapter 4 and the RQ table, the T12 and T18 specs |
-| The number of tests | Report "Software tests" and `ARCHITECTURE.md` |
+| The number of tests | Report "Software tests", `ARCHITECTURE.md`, `README.md`, `RUNBOOK.md` section 2 |
+| A dependency, plugin or tool version | `RUNBOOK.md` sections 1 and 11 |
+| Demo scenarios, detectors or menu names | `RUNBOOK.md` section 9 (it quotes scenario counts and alerts) |
 | Any task status | `specs/<task>.md` (Status and Handoff) and the Task index in `specs/README.md` |
 
 Status words used in the manual: **[Available]** works now, **[In progress]** usable but unfinished, **[Planned]** not built.

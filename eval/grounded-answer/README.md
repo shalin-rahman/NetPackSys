@@ -28,9 +28,10 @@ stderr for the switch line and report those results per model, or re-run them on
 model only, use extra keys but no `fallback.*` profiles.
 
 ```
-bash tools/mvn.sh compile
-java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all end_to_end
-java -cp target/classes core.eval.GroundedAnswerEvaluator . 3 all oracle
+bash tools/mvn.sh -q package -DskipTests
+jar=target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar   # target/classes alone lacks the libraries
+java -cp $jar core.eval.GroundedAnswerEvaluator . 3 all end_to_end
+java -cp $jar core.eval.GroundedAnswerEvaluator . 3 all oracle
 ```
 Args: `[repoRoot] [repeats=3] [caseLimit=all] [evidence=end_to_end|oracle]`; a bad value prints a usage line.
 

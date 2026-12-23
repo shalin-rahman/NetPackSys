@@ -62,7 +62,8 @@ cd ui-fx
 mvn javafx:run
 ```
 
-[RUNBOOK.md](RUNBOOK.md) walks through setup on a clean Windows machine, step by step.
+[RUNBOOK.md](RUNBOOK.md) walks through setup on a clean Windows machine, lists every dependency and gives a
+[demonstration script](RUNBOOK.md#9-demonstration).
 
 ## Use the Ask panel (optional)
 
@@ -83,11 +84,12 @@ OpenAI-compatible endpoint, Anthropic and Gemini, with failover across several k
 | Natural-language query with validation and read-only execution | Ask panel | Done |
 | Claim-by-claim answer verification | Ask panel | Done |
 | Evaluation harnesses for query accuracy and grounded answers | [eval/](eval/query-accuracy/README.md) | Harness done; final grounded-answer run is [pending](specs/T12-grounded-answer-eval-harness.md) |
-| Project report | [T18](specs/T18-project-report.md) | Planned |
+| Network monitor and ISP evidence report | viewer, Tools menu | Done |
+| Project report | [T18](specs/T18-project-report.md) | Written, under review |
 | CI (core tests on Linux and Windows) | `.github/workflows/ci.yml` | Added, not yet run on GitHub |
 | Published package, GitHub Release | – | Planned |
 
-Test suites at the time of writing: 393 core tests and 204 viewer tests, all passing.
+Test suites at the time of writing: 457 core tests and 217 viewer tests, all passing.
 
 ## Limits
 
@@ -106,7 +108,7 @@ capture can be tied back to evidence.
 
 | If you want to... | Read |
 |---|---|
-| Set up and run on a new machine | [RUNBOOK.md](RUNBOOK.md) |
+| Set up, run and demonstrate on a new machine | [RUNBOOK.md](RUNBOOK.md) |
 | Use the viewer | [docs/USER_MANUAL.md](docs/USER_MANUAL.md), [ui-fx/README.md](ui-fx/README.md) |
 | Understand the design | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | See task status and decisions | [specs/README.md](specs/README.md) |

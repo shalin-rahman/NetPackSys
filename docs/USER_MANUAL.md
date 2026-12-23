@@ -7,7 +7,7 @@ Each feature carries a status tag:
 - [In progress]: usable, but still being finished.
 - [Planned]: specified and scheduled, not built yet.
 
-You can read this manual inside the viewer: click "User Manual" in the toolbar or press F1.
+You can read this manual inside the viewer: choose Help > User Manual or press F1.
 
 ## 1. What NetPackSys does
 
@@ -77,21 +77,24 @@ First-time setup (from the project folder)
 
 Start the viewer
 - Simulation only, or to view existing logs: mvn javafx:run
-- With live capture: run .\run_admin.ps1 and accept the Windows UAC prompt.
-  Note: this script currently contains a fixed JDK path from another machine. If it fails, open a terminal as Administrator and run mvn javafx:run instead.
+- With live capture: run .\run_admin.ps1 and accept the Windows UAC prompt. It uses the java and mvn found on your PATH.
+- One step from the project folder: run_viewer.bat (closes a viewer that is already open, builds the core, starts the viewer).
 
 Start the command-line analyzer (from the project folder)
 - mvn package
 - java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar
+
+The project's RUNBOOK.md has the full setup steps, the list of dependencies and a demonstration script.
 
 ## 4. A tour of the viewer
 
 Menus and toolbar
 - File: Open Log (Ctrl+O), Reload (F5), Recent, Load demo scenario, Export packets or alerts (CSV), View Log File, Exit.
 - Capture: New Capture (Ctrl+N).
-- View: absolute or relative time, animations on or off.
-- Tools: Network Monitor (section 12), LLM Settings.
-- Help: User Manual (F1).
+- View: absolute or relative time, animations on or off, Replay demo scenario.
+- Tools: LLM Settings, Network Monitor (section 12).
+- Help: About, User Manual (F1).
+- Toolbar: New Capture, Open Log, Reload, View Log File and the filter box.
 
 Tabs
 - Packets: table of packets; select a row to see its layers, delay strip and nested encapsulation boxes. Ctrl+F focuses the filter; Esc clears it. Type an IP, a port, a protocol or text; every term must match.
@@ -204,7 +207,7 @@ Lower the thresholds to see alerts on small or simulated captures.
 
 ## 9. LLM Settings [Available]
 
-The language model is used by the Ask tab and the evaluation tools. Click LLM Settings... to set:
+The language model is used by the Ask tab and the evaluation tools. Choose Tools > LLM Settings... to set:
 
 - Provider: Groq (default), OpenAI, OpenRouter, any OpenAI-compatible server (for example Ollama or LM Studio), Anthropic, or Gemini.
 - Model: pick a suggested model or type your own.
@@ -226,7 +229,7 @@ Advanced users can edit llm.properties directly. Start from llm.properties.examp
 ## 10. Command-line analyzer [Available]
 
 Run it as shown in section 3. It asks three questions:
-1. The interface number from the list, or sim for simulation. Pressing Enter chooses sim.
+1. The interface number from the list, or sim for simulation. Pressing Enter takes the suggested adapter shown in the prompt. Type sim for simulation.
 2. The duration in seconds. Default 10.
 3. The protocols, for example HTTP,DNS or ALL. Default ALL.
 
@@ -260,12 +263,12 @@ Data lives in ~/.netpacksys/monitor.db (SQLite). Rows older than 30 days are del
 
 For researchers measuring how well the language-model features work. They call the real LLM provider, so they take time and may cost money.
 
-- Query accuracy: java -cp target/classes core.eval.QueryAccuracyEvaluator
-  Runs the questions in eval/query-accuracy against seeded scenarios and writes CSV results.
-- Grounded answers: java -cp target/classes core.eval.GroundedAnswerEvaluator
+- Query accuracy: java -cp target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar core.eval.QueryAccuracyEvaluator
+  Runs the questions in eval/query-accuracy against seeded scenarios and writes CSV results. If the provider's quota runs out it stops; run it again later to continue.
+- Grounded answers: java -cp target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar core.eval.GroundedAnswerEvaluator
   Compares answers with no evidence (A), raw evidence (B), checked, cited evidence (C), and C plus one round of correcting the claims the checker flags (D). Exports a sample for manual annotation. [In progress]
 
-Run both from the project folder after mvn compile. Method and formulas are in each folder's README.md.
+Run both from the project folder after mvn package. Method and formulas are in each folder's README.md.
 
 ## 14. Troubleshooting
 
