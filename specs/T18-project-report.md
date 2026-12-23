@@ -219,3 +219,7 @@ exception to the Depends rule). The user pointed at `docs/Project_Report.docx` a
 - **2026-12-23 — RQ2 results added (user request).** Section 4.3 and Table 16 now hold the full `gemini-3.5-flash-lite` run
   (both modes) with its caveats; abstract, RQ tables, 3.9, 4.1, Table 14, 5.2, 5.3 and the traceability table updated; Ask
   panel revision (T13k) noted; test counts 465/220. 49 pages, final PDF rebuilt, 8 `[TBD` markers open. Layout not checked by eye.
+- **2026-12-23 — layout and counts.** Table 15 caption now stays with its table and Table 16's "Supported" header no longer
+  wraps; test counts 466/220. Correction to the pacing note above: the grounded runs' totals average 1.4-2.9 s, so their
+  latency columns do not include the 7 s wait (`ReplayingLlmClient` corrects it). Only the query-accuracy runs' do.
+- **2026-12-23 — stale text cleared** (traceability row, closing remark, demo slides, README, document guide). The user deferred the 8 placeholders.

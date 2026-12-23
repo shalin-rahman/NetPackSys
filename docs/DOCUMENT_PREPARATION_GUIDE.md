@@ -11,7 +11,7 @@ Last updated: 2026-12-21.
 
 | File or folder | What it is | How it is made | How to update it |
 |---|---|---|---|
-| `NetPackSys_Project_Report.docx` | The **master** project report (48 pages), built on the University template. Still holds the `[TBD: ...]` markers. | Generated once, then edited in Word | Edit in Word, then rebuild the final PDF (section 3) |
+| `NetPackSys_Project_Report.docx` | The **master** project report (49 pages, limit 50), built on the University template. Still holds the `[TBD: ...]` markers. | Generated once, then edited in Word | Edit in Word, then rebuild the final PDF (section 3) |
 | `NetPackSys_Project_Report_final.docx` / `.pdf` | The report with your details filled in | Made by `make_report_pdf.bat` | Never edit by hand. Rebuild it |
 | `report_info.txt` | Your details: name, roll, supervisor, date, references | Typed by you | Edit in any text editor |
 | `make_report_pdf.bat`, `make_report_pdf.ps1` | The tool that fills the markers and builds the PDF | Part of the repo | Change only if the markers change |
@@ -177,10 +177,10 @@ These parts of the report come from earlier records. Check them against the repo
 
 | Fact in the report | How to check |
 |---|---|
-| 457 core tests and 217 viewer tests | Run `mvn -q test` in the root and `mvn verify` in `ui-fx`. Update Table "Size of the project" |
-| 63 core and 21 viewer test classes, 181 core and 57 viewer source files | `find src ui-fx -name "*Test.java"` and the file count |
-| Early evaluation runs are unusable | After the clean runs exist, replace the Results text and the RQ table, and update the Abstract and Conclusion |
-| The five open gaps (RQ3 study, RQ5 CPU and memory, detector precision and recall, authentication, clean runs) | Remove a gap only when it is really closed |
+| 466 core tests and 220 viewer tests | Run `mvn -q test` in the root and `mvn verify` in `ui-fx`. Update Table "Size of the project" |
+| 64 core and 21 viewer test classes, 183 core and 57 viewer source files | `find src ui-fx -name "*Test.java"` and the file count |
+| Results in Chapter 4 (one model, one repeat) | `eval/*/results/`. A new run changes Tables 15 and 16, the RQ table, the Abstract and the Conclusion |
+| The five open gaps (RQ3 study, RQ5 CPU and memory, detector precision and recall, authentication, repeats and human annotation) | Remove a gap only when it is really closed |
 | Network monitor manual checks still open | See the T26 Handoff |
 
 ---

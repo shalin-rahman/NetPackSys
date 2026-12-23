@@ -96,7 +96,7 @@ mvn -q test
 ```
 
 The first run downloads everything the project needs. It worked if it finishes without any `FAILURE` or `ERROR`
-lines. At the time of writing there are 465 core tests. These warnings are normal: "SLF4J NOP logger" and
+lines. At the time of writing there are 466 core tests. These warnings are normal: "SLF4J NOP logger" and
 "restricted method ... has been called" (SQLite and JNA loading native code).
 
 ### Step 5. Install the core so the viewer can use it

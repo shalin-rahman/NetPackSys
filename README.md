@@ -83,13 +83,13 @@ OpenAI-compatible endpoint, Anthropic and Gemini, with failover across several k
 | JavaFX viewer: table, filter, packet detail, statistics, demo scenarios | `ui-fx` | Done |
 | Natural-language query with validation and read-only execution | Ask panel | Done |
 | Claim-by-claim answer verification | Ask panel | Done |
-| Evaluation harnesses for query accuracy and grounded answers | [eval/](eval/query-accuracy/README.md) | Harness done; final grounded-answer run is [pending](specs/T12-grounded-answer-eval-harness.md) |
+| Evaluation harnesses for query accuracy and grounded answers | [eval/](eval/query-accuracy/README.md) | Run once with one model; [human annotation is open](specs/T12-grounded-answer-eval-harness.md) |
 | Network monitor and ISP evidence report | viewer, Tools menu | Done |
 | Project report | [T18](specs/T18-project-report.md) | Written, under review |
 | CI (core tests on Linux and Windows) | `.github/workflows/ci.yml` | Added, not yet run on GitHub |
 | Published package, GitHub Release | – | Planned |
 
-Test suites at the time of writing: 465 core tests and 220 viewer tests, all passing.
+Test suites at the time of writing: 466 core tests and 220 viewer tests, all passing.
 
 ## Limits
 

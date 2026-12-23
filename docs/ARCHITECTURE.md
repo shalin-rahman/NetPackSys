@@ -269,7 +269,7 @@ needs no change to capture, parsing or storage.
    abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
 6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
-7. **Testing**: JUnit 5 across both projects (64 core test classes, 21 viewer test classes; 465 and 220 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
+7. **Testing**: JUnit 5 across both projects (64 core test classes, 21 viewer test classes; 466 and 220 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
 8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,
    Repository, Model–View–Presenter, record-based immutable domain modeling.
 

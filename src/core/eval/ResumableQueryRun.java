@@ -40,6 +40,7 @@ public final class ResumableQueryRun {
         private long lastCallNanos;
         private boolean called;
         private Integer unavailableStatus;
+        private final List<Long> waitsMs = new ArrayList<>();
 
         public ProviderGuard(LlmClient delegate, long minIntervalMs) {
             this.delegate = delegate;
@@ -61,6 +62,7 @@ public final class ResumableQueryRun {
 
         private void pace() throws LlmException {
             long waitMs = called ? minIntervalMs - (System.nanoTime() - lastCallNanos) / 1_000_000 : 0;
+            long waitStart = System.nanoTime();
             if (waitMs > 0) {
                 try {
                     Thread.sleep(waitMs);
@@ -70,6 +72,7 @@ public final class ResumableQueryRun {
                     throw new LlmException("interrupted while pacing requests", e);
                 }
             }
+            waitsMs.add((System.nanoTime() - waitStart) / 1_000_000);
             called = true;
             lastCallNanos = System.nanoTime();
         }
@@ -112,11 +115,13 @@ public final class ResumableQueryRun {
                 ScenarioDatasets.Scenario scenario = scenarios.get(q.scenario());
                 String captureId = scenario != null ? scenario.id() : q.scenario();
                 List<List<Object>> gold = QueryAccuracyEvaluator.gold(q, scenario, captureId, store);
+                guard.waitsMs.clear();
                 NlQueryOutcome outcome = service.ask(q.question(), q.role(), captureId);
                 if (guard.unavailableStatus != null) {
                     stoppedStatus = guard.unavailableStatus;
                     continue;
                 }
+                outcome = withoutWaits(outcome, guard.waitsMs);
                 RunRow row = new RunRow(q, rep, outcome, QueryAccuracyEvaluator.toItemResult(q, outcome, gold));
                 String line = evaluator.csvLine(row);
                 Files.writeString(progressFile, line + "\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
@@ -132,6 +137,19 @@ public final class ResumableQueryRun {
                     QueryAccuracyMetrics.writeAttemptsReachingDb(items), true);
         }
         return new Result(lines.size(), total, stoppedStatus, lines, summary);
+    }
+
+    /** The outcome with this row's pauses taken out: the first wait was in "llm", a second one in "llm_repair". */
+    private static NlQueryOutcome withoutWaits(NlQueryOutcome o, List<Long> waitsMs) {
+        Map<String, Long> timings = new LinkedHashMap<>(o.timingsMs());
+        String[] stages = {"llm", "llm_repair"};
+        for (int i = 0; i < waitsMs.size() && i < stages.length; i++) {
+            long waitMs = waitsMs.get(i);
+            timings.computeIfPresent(stages[i], (k, v) -> Math.max(0, v - waitMs));
+            timings.computeIfPresent("total", (k, v) -> Math.max(0, v - waitMs));
+        }
+        return new NlQueryOutcome(o.question(), o.role(), o.rawLlmOutput(), o.spec(), o.validation(), o.result(),
+                timings, o.inputTokens(), o.outputTokens(), o.repairAttempts(), o.firstRejectReasons());
     }
 
     /** Saved rows by "question id#repetition". A line cut short by a crash is dropped and its row is run again. */

@@ -81,7 +81,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - 52 grounded-answer cases; conditions A to D.
 - Measured 23 December 2026: gemini-3.5-flash-lite, one repeat (table on the next slide).
 - Query runs stop on a provider limit and resume later, so a failed request is not scored.
-- Automated tests: 465 core and 220 viewer (23 December 2026).
+- Automated tests: 466 core and 220 viewer (23 December 2026).
 
 ### Slide 10: Query accuracy results
 
@@ -103,7 +103,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 
 ### Slide 12: Conclusion and future work
 - A model is useful when it is boxed in: it asks, it explains, the system checks.
-- Next: complete the evaluation runs, add authentication, run a user study, measure detectors on labelled attacks.
+- Next: more repeats and models, human check of the answers, authentication, a user study, detectors measured on labelled attacks.
 
 ### Slide 13: Demonstration
 - Load a scan, detect it, ask about it, try to break it.
@@ -114,6 +114,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 |---|---|
 | How accurate is it? | With gemini-3.5-flash-lite, one run: 46 of 82 safe questions (56.1%) gave exactly the expected rows; 91.5% picked the right query type. |
 | Why only 56%? | The test demands an exact row match, and 21 questions need details the model is never told. |
+| Does grounding help? | With hand-written evidence queries, supported claims went from 48% (raw) to 52% (cited) and 73% after one revision. Citations mainly add traceability, and part of the revision gain is removed claims. One run, automatic scoring. |
 | Why not let the model write SQL? | A wrong or hostile statement could change or leak data. A small fixed query can be checked. |
 | What if the model invents a fact? | The claim checker compares IPs, ports, protocols and counts with the evidence and labels the claim. |
 | What if the provider is down? | Capture, parsing, statistics and detection still work. |

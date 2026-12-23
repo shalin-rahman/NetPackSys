@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ResumableQueryRunTest {
 
@@ -53,10 +54,14 @@ class ResumableQueryRunTest {
     }
 
     private ResumableQueryRun.Result run(LlmClient client, int repeats) throws Exception {
+        return run(client, repeats, 0);
+    }
+
+    private ResumableQueryRun.Result run(LlmClient client, int repeats, long intervalMs) throws Exception {
         ScenarioDatasets.Scenario baseline = ScenarioDatasets.baseline(42L);
         try (SqliteEvidenceStore store = new SqliteEvidenceStore(Files.createTempFile(dir, "eval", ".db"))) {
             store.insertAll(baseline.rows());
-            ProviderGuard guard = new ProviderGuard(client, 0);
+            ProviderGuard guard = new ProviderGuard(client, intervalMs);
             NlQueryService service = new NlQueryService(guard, new QueryValidator(), new QueryCompiler(),
                     new ReadOnlyExecutor(store), store, NlQueryOptions.baseline());
             return ResumableQueryRun.run(new QueryAccuracyEvaluator(), QUESTIONS, Map.of("baseline", baseline),
@@ -105,6 +110,16 @@ class ResumableQueryRunTest {
         assertNull(result.stoppedStatus());
         assertEquals(3, result.doneRows());
         assertEquals(1.0 / 3, result.summary().metrics().get("false_rejection_rate"), 1e-9);
+    }
+
+    @Test
+    void pacingWaitIsNotCountedAsResponseTime() throws Exception {
+        ResumableQueryRun.Result result = run(failingAfter(10, 429, new AtomicInteger()), 1, 300);
+        for (String line : result.rowLines()) {
+            String[] cells = line.split(",", -1);
+            assertTrue(Long.parseLong(cells[11]) < 300, "llm_ms includes the pause: " + line);
+            assertTrue(Long.parseLong(cells[14]) < 300, "total_ms includes the pause: " + line);
+        }
     }
 
     @Test

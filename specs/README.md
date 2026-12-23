@@ -236,6 +236,8 @@ T19 was added 2026-12-15 by a user request after T04h: VS Code flagged every vie
 because the root pom's `src` source folder contained `src/ui-fx`. Done the same day: the viewer moved to top-level
 `ui-fx/` (see T19's Handoff); only the user's VS Code reload and `javafx:run` checks remain.
 
+**Update (2026-12-23).** The query-accuracy runs and T12's full run are done on `gemini-3.5-flash-lite` (one repeat) and are in the report. T12 still needs human annotation; T18 needs the user's 8 placeholders (deferred by the user). The note below is history.
+
 **Next up (2026-12-17).** No task is ready for an agent. T12 (critical path) needs its real run, which the user
 starts (T12 Handoff "final real-run plan": A/B/C/D in `end_to_end` and `oracle` mode, then annotation). T04h flips
 to DONE once the user's key setup works in that run's smoke step (its Handoff: `GROQ_API_KEY_2..4` were still unset

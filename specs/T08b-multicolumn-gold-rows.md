@@ -112,4 +112,4 @@ Column order in each row must match `QueryCompiler`'s actual `SELECT` column ord
   unanswerable groups (q043–q056, q064–q070). `gemini-2.5-flash` is closed to new users (HTTP 404).
   Not yet in the report: the user has not decided which model to report.
 - **2026-12-23 — `json` and `json_repair` complete** on `gemini-3.5-flash-lite` (134/134 each); results are now in the
-  report. Known fault: `ProviderGuard` paces inside `complete()`, so `llm_ms`/`total_ms` include the wait.
+  report. Fixed 2026-12-23: the pacing wait is now taken out of `llm_ms`/`total_ms` (`ResumableQueryRun.withoutWaits`); rows in the Gemini runs recorded before the fix still include it, so do not use their latencies.
