@@ -49,13 +49,13 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
-            <version>5.11.0</version>
+            <version>5.25.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
-            <version>5.11.0</version>
+            <version>5.25.0</version>
             <scope>test</scope>
         </dependency>
 
@@ -94,7 +94,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.11.0</version>
+                <version>3.16.0</version>
                 <configuration>
                     <release>21</release>
                     <excludes>
@@ -106,7 +106,7 @@
                 <!-- Sets ${net.bytebuddy:byte-buddy-agent:jar} so Surefire can load it as an agent (below). -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.11.0</version>
                 <executions>
                     <execution>
                         <goals>
@@ -118,7 +118,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.2.5</version>
+                <version>3.7.0</version>
                 <configuration>
                     <!-- Mockito's inline mock maker needs Byte Buddy's agent. Loading it at startup avoids the
                          "Java agent has been loaded dynamically" warning on JDK 21+ (mockito-core 5.11 has no
@@ -130,7 +130,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.11</version>
+                <version>0.8.16</version>
                 <executions>
                     <execution>
                         <goals>
