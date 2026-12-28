@@ -4,7 +4,7 @@ Thanks for taking the time. This file covers how changes get into the repository
 
 ## Before you start
 
-- You need JDK 21 or newer and Maven 3.9. [RUNBOOK.md](RUNBOOK.md) has a step-by-step setup guide for a new machine.
+- You need JDK 25 (the latest LTS release) and Maven 3.9. [RUNBOOK.md](RUNBOOK.md) has a step-by-step setup guide for a new machine.
 - Run the core tests with `mvn -q test` in the repository root. Run the viewer tests with `mvn -q test` in `ui-fx`
   (install the core first with `mvn -q install -DskipTests`).
 - You don't need Npcap, Administrator rights or an LLM key for any of the tests. Live capture and the Ask panel need them; the rest doesn't.

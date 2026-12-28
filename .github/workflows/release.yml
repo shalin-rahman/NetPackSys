@@ -1,0 +1,36 @@
+# Pushing a tag like v1.2.3 tests both projects, builds the Windows package and publishes it as a pre-release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-package:
+    name: Windows package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # ui-fx depends on the core artifact, so install it first.
+      - run: mvn -B -q install
+      - run: mvn -B -q verify
+        working-directory: ui-fx
+      - name: Build the package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
+      - name: Publish the pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = (Get-Item dist/*.zip).FullName
+          $notes = 'Windows 64-bit. Extract the zip and run NetPackSys.exe; Java is included. To capture real traffic, run install-npcap.cmd first. See README.txt inside the zip.'
+          gh release create $env:GITHUB_REF_NAME $zip --prerelease --verify-tag --title "NetPackSys $env:GITHUB_REF_NAME" --notes $notes

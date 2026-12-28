@@ -9,7 +9,7 @@
     <version>1.0-SNAPSHOT</version>
 
     <name>NetPackSys</name>
-    <description>Java 21 network packet analyzer: layer-by-layer parsing with pcap4j, nodal delay per layer, SQLite evidence store, port-scan detection and grounded natural-language queries.</description>
+    <description>Java 25 network packet analyzer: layer-by-layer parsing with pcap4j, nodal delay per layer, SQLite evidence store, port-scan detection and grounded natural-language queries.</description>
     <url>https://github.com/shalin-rahman/NetPackSys</url>
     <scm>
         <url>https://github.com/shalin-rahman/NetPackSys</url>
@@ -21,8 +21,8 @@
     </issueManagement>
 
     <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
@@ -67,13 +67,13 @@
         <testSourceDirectory>src/tests</testSourceDirectory>
         <plugins>
 
-            <!-- Compiler plugin for Java 21 -->
+            <!-- Compiler plugin for Java 25 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.11.0</version>
+                <version>3.14.1</version>
                 <configuration>
-                    <release>21</release>
+                    <release>25</release>
                     <excludes>
                         <exclude>tests/**</exclude>
                     </excludes>

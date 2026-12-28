@@ -66,8 +66,18 @@ Not available
 
 ## 3. Installing and starting
 
+Ready-made Windows package (64-bit, no Java or Maven needed)
+1. Download NetPackSys-<version>-windows-x64.zip from https://github.com/shalin-rahman/NetPackSys/releases
+2. Extract it to a folder you can write to, such as Documents.
+3. Run NetPackSys.exe (the viewer) or NetPackSys-cli.exe (the command line).
+4. For live capture only: run install-npcap.cmd. It downloads Npcap from npcap.com, checks its signature and starts the installer. You may also need to run NetPackSys.exe as administrator.
+
+The programs are not code-signed, so Windows may show a warning the first time.
+
+To build from the source instead:
+
 Requirements
-- Java 21 or newer, and Maven.
+- Java 25 (the latest LTS release), and Maven.
 - For live capture only: Npcap on Windows (libpcap on Linux/macOS), and Administrator rights.
 - For questions to a language model (Ask tab, evaluation tools): an API key for your chosen provider.
 

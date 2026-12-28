@@ -223,3 +223,5 @@ exception to the Depends rule). The user pointed at `docs/Project_Report.docx` a
   wraps; test counts 466/220. Correction to the pacing note above: the grounded runs' totals average 1.4-2.9 s, so their
   latency columns do not include the 7 s wait (`ReplayingLlmClient` corrects it). Only the query-accuracy runs' do.
 - **2026-12-23 — stale text cleared** (traceability row, closing remark, demo slides, README, document guide). The user deferred the 8 placeholders.
+- **2026-12-28 — Java 25.** The master now says Java 25 (built with JDK 25) and JavaFX 25, and Figure 3 was replaced from the
+  updated `docs/figures/figD.png`. `_final` docx/pdf rebuilt: 49 pages, 8 `[TBD` markers open. Layout not checked by eye.

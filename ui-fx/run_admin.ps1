@@ -9,7 +9,7 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
 $missing = @('java', 'mvn') | Where-Object { -not (Get-Command $_ -ErrorAction SilentlyContinue) }
 if ($missing) {
-    Write-Host "Cannot start: $($missing -join ' and ') not found on PATH; install a JDK 21+ and Maven and add them to PATH."
+    Write-Host "Cannot start: $($missing -join ' and ') not found on PATH; install JDK 25 and Maven and add them to PATH."
     Write-Host "Press any key to exit..."
     $null = $host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
     exit 1

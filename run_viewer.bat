@@ -8,7 +8,7 @@ setlocal
 set "ROOT=%~dp0"
 set "UI_DIR=%ROOT%ui-fx"
 
-where java >nul 2>nul || (echo Cannot start: java not found on PATH. Install a JDK 21+ and add it to PATH. & pause & exit /b 1)
+where java >nul 2>nul || (echo Cannot start: java not found on PATH. Install JDK 25 and add it to PATH. & pause & exit /b 1)
 where mvn >nul 2>nul || (echo Cannot start: mvn not found on PATH. Install Maven and add it to PATH. & pause & exit /b 1)
 
 echo Closing earlier NetPackSys viewers...

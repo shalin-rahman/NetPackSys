@@ -24,7 +24,7 @@ The viewer needs the core, so you always build the core first and the viewer sec
 |---|---|---|
 | Windows 10 or 11 (64-bit) | – | This guide. CI also tests the core on Linux (not the viewer). |
 | Git | any recent (checked with 2.56) | To get the code. Git Bash, which comes with it, runs the `.sh` scripts. |
-| JDK | 21 or newer (checked with Temurin 25.0.5; the code is compiled for Java 21) | Always. |
+| JDK | 25 (latest LTS; checked with Temurin 25.0.5) | Always. |
 | Maven | 3.9.x (checked with 3.9.16) | Always. |
 | Npcap (Windows) or libpcap (Linux/macOS) | any recent | Capturing real traffic only. |
 | Administrator rights | – | Capturing real traffic only. |
@@ -82,9 +82,9 @@ java -version
 mvn -v
 ```
 
-Both should print a version: Java 21 or newer, and Maven 3.9. Check the "Java version" line of `mvn -v` too. If
+Both should print a version: Java 25, and Maven 3.9. Check the "Java version" line of `mvn -v` too. If
 it shows an older Java than `java -version`, set `JAVA_HOME` to your new JDK folder. If Java isn't found at all,
-`.\scripts\setup-java.ps1` looks for a JDK 21 in the usual places and sets it up for this window. For another
+`.\scripts\setup-java.ps1` looks for a JDK 25 in the usual places and sets it up for this window. For another
 version or folder, add `-JdkPath <folder>`.
 
 ### Step 4. Build and test the core
@@ -160,6 +160,12 @@ pressing Enter at the first question: with Npcap installed, Enter picks the sugg
 ### Step 10 (optional). Turn on the Ask tab and live capture
 
 See [section 5](#5-setting-up-the-llm-ask-tab-and-evaluations) and [section 4](#4-capturing-real-traffic).
+
+### Building and publishing the Windows package
+
+1. Build: `mvn -q install` in the project folder, then `mvn -q verify` in `ui-fx`.
+2. Package: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-windows.ps1 -Version 1.1.0`. The zip is written to `dist\`.
+3. Publish: push a new tag such as `v1.1.0`. The Release workflow tests, packages and publishes it as a pre-release.
 
 ### Starting over
 
@@ -359,7 +365,7 @@ Log files get very large. Search them; don't open them whole.
 |---|---|
 | The viewer build says the core artifact was "not found" | Run `mvn -q install -DskipTests` at the repo root (step 5). |
 | `java` or `mvn` "not recognized" | This window has an old PATH. Open a new one or run the PATH line from step 3. |
-| "release version 21 not supported" | Maven is using an older JDK. Set `JAVA_HOME` to a JDK 21+. |
+| "release version 25 not supported" | Maven is using an older JDK. Set `JAVA_HOME` to a JDK 25. |
 | "running scripts is disabled on this system" | Run the script with `powershell -ExecutionPolicy Bypass -File <script>`. |
 | "Unresolved compilation problems" | The IDE's compiler wrote into `target/`. Run `mvn clean test`. |
 | `NoClassDefFoundError` when running an evaluator | Run it from the fat jar, not `target/classes` (section 6). |
@@ -509,7 +515,7 @@ Versions are those resolved on 2026-12-23. The `pom.xml` files are the source of
 | Library | Version | Used for |
 |---|---|---|
 | `org.example:NetPackSys` | 1.0-SNAPSHOT | The core (installed by step 5) |
-| `org.openjfx:javafx-controls`, `javafx-graphics`, `javafx-base` | 21.0.13, Windows (`win`) builds | The window. Maven picks the build for your OS |
+| `org.openjfx:javafx-controls`, `javafx-graphics`, `javafx-base` | 25.0.5.1, Windows (`win`) builds | The window. Maven picks the build for your OS |
 
 ### Test only
 

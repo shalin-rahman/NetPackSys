@@ -1,6 +1,6 @@
 # NetPackSys
 
-Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, not a multi-module build:
+Java 25 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, not a multi-module build:
 - `/pom.xml` — core engine + CLI (`src/core`, tests in `src/tests`), artifact `org.example:NetPackSys`.
 - `ui-fx/pom.xml` — JavaFX viewer; depends on the core artifact, so core must be installed first.
 
@@ -12,7 +12,7 @@ Java 21 packet analyzer (pcap4j) with a JavaFX log viewer. Two Maven projects, n
 - Live capture needs Admin + Npcap; use interface `sim` / "Simulation Mode" otherwise.
 
 ## Local toolchain (Windows)
-- Temurin JDK 25 (compiles to Java 21 via `<release>21</release>`) and Maven 3.9.16 (`%USERPROFILE%\tools`),
+- Temurin JDK 25 (compiles for Java 25 via `<release>25</release>`) and Maven 3.9.16 (`%USERPROFILE%\tools`),
   both on the user PATH. Agent shells can start with a stale PATH, so in PowerShell prefix commands with
   `$env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User');`
 - There is no Python; use PowerShell, sed or the Edit tool for scripted edits.

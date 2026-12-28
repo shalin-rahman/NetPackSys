@@ -50,7 +50,7 @@ the scanner is `192.168.99.63`, and the security scan raises 4 alerts.
 - RQ5: extra time and resources.
 
 ### Slide 4: Architecture
-- Core engine (Java 21) and a separate JavaFX viewer.
+- Core engine (Java 25) and a separate JavaFX viewer.
 - Capture → parsers → log and SQLite evidence store → detectors → LLM layer.
 - Monitoring works with the LLM switched off.
 - Figure: `figures/` main parts diagram (report Figure 1).

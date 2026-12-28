@@ -1,5 +1,5 @@
 # Records assets/demo.gif. Run from the repository root:  vhs scripts/demo.tape
-# Needs VHS (https://github.com/charmbracelet/vhs), a JDK 21+ on PATH, and the built jar:
+# Needs VHS (https://github.com/charmbracelet/vhs), a JDK 25 on PATH, and the built jar:
 #   mvn -q package -DskipTests
 Output assets/demo.gif
 Require java

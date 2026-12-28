@@ -8,7 +8,7 @@
   <rect width="1280" height="640" fill="url(#bg)"/>
   <rect x="0" y="0" width="12" height="640" fill="#2dd4bf"/>
 
-  <text x="80" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="40" font-weight="600" fill="#2dd4bf">Java 21 · pcap4j · JavaFX</text>
+  <text x="80" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="40" font-weight="600" fill="#2dd4bf">Java 25 · pcap4j · JavaFX</text>
   <text x="80" y="250" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" fill="#ffffff">NetPackSys</text>
   <text x="80" y="320" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="38" fill="#cbd5e1">Packet analyzer that shows where each</text>
   <text x="80" y="370" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="38" fill="#cbd5e1">layer spends its time, and answers</text>

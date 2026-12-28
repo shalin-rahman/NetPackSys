@@ -22,8 +22,8 @@
     </issueManagement>
     
     <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     
@@ -31,12 +31,12 @@
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>21.0.13</version>
+            <version>25.0.5.1</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-graphics</artifactId>
-            <version>21.0.13</version>
+            <version>25.0.5.1</version>
         </dependency>
         
         <!-- Testing dependencies -->
@@ -49,13 +49,13 @@
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-core</artifactId>
-            <version>5.11.0</version>
+            <version>5.25.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.mockito</groupId>
             <artifactId>mockito-junit-jupiter</artifactId>
-            <version>5.11.0</version>
+            <version>5.25.0</version>
             <scope>test</scope>
         </dependency>
 
@@ -94,9 +94,9 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.11.0</version>
+                <version>3.14.1</version>
                 <configuration>
-                    <release>21</release>
+                    <release>25</release>
                     <excludes>
                         <exclude>tests/**</exclude>
                     </excludes>
@@ -121,7 +121,7 @@
                 <version>3.2.5</version>
                 <configuration>
                     <!-- Mockito's inline mock maker needs Byte Buddy's agent. Loading it at startup avoids the
-                         "Java agent has been loaded dynamically" warning on JDK 21+ (mockito-core 5.11 has no
+                         "Java agent has been loaded dynamically" warning on JDK 21+ (mockito-core has no
                          Premain-Class of its own). -Xshare:off: class-data sharing cannot work once an agent appends
                          to the boot class path, as Mockito's setup notes say. @{argLine} keeps JaCoCo's agent. -->
                     <argLine>@{argLine} -javaagent:${net.bytebuddy:byte-buddy-agent:jar} -Xshare:off</argLine>
@@ -130,7 +130,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.11</version>
+                <version>0.8.14</version>
                 <executions>
                     <execution>
                         <goals>
@@ -186,7 +186,7 @@
     </build>
 
     <profiles>
-        <!-- JDK 23+ warns at startup that JavaFX 21 loads native code and uses sun.misc.Unsafe. Grant both
+        <!-- JDK 23+ warns at startup that JavaFX loads native code and uses sun.misc.Unsafe. Grant both
              explicitly for javafx:run (also used by run_admin.ps1). Older JDKs reject the Unsafe flag, hence the profile. -->
         <profile>
             <id>jdk23-javafx-access</id>

@@ -314,7 +314,7 @@ tests/presenter/...  one test class per presenter
 ```
 
 ## Global rules (apply to every task)
-- Java 21 language level, JUnit 5. Dependencies are fixed: sqlite-jdbc 3.55.0.0 + jackson-databind 2.23.1
+- Java 25 language level, JUnit 5. Dependencies are fixed: sqlite-jdbc 3.55.0.0 + jackson-databind 2.23.1
   (added in T00). Don't add or bump any dependency; if one seems needed, write a `T0Xb` spec instead.
 - Contract first: implement exactly the signatures in the spec's *Contract*, with no extra public API,
   options or abstractions. Anything the spec leaves open: pick the simplest option and record it in Handoff.

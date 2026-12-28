@@ -260,14 +260,14 @@ needs no change to capture, parsing or storage.
 
 # Technologies Used
 
-1. **Language**: Java 21 (compiled with Temurin JDK 25 via `<release>21</release>`).
+1. **Language**: Java 25 (compiled with Temurin JDK 25 via `<release>25</release>`).
 2. **Capture**: pcap4j (`pcap4j-core`, `pcap4j-packetfactory-static`).
 3. **Concurrency**: `Executors.newVirtualThreadPerTaskExecutor()`, `Phaser`-coordinated structured
    batch completion, `AtomicLong` counters.
 4. **Persistence**: SQLite (`org.xerial:sqlite-jdbc`) for the evidence and alert stores.
 5. **LLM layer**: Jackson (`jackson-databind`) for JSON; a provider-agnostic `LlmClient`
    abstraction over Groq/OpenAI-compatible, Anthropic and Gemini HTTP APIs, with key/model failover.
-6. **UI**: JavaFX 21 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
+6. **UI**: JavaFX 25 (`javafx-controls`, `javafx-graphics`) with an MVP split (`presenter/`,
    `view/`, `model/`, `processor/`, `service/`).
 7. **Testing**: JUnit 5 across both projects (64 core test classes, 21 viewer test classes; 466 and 220 passing tests on 2026-12-23); JaCoCo enforces 90% line coverage per package in `ui-fx`.
 8. **Patterns applied**: Strategy, Chain of Responsibility, Factory, Adapter, Facade/Pipeline,

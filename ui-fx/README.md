@@ -81,7 +81,7 @@ A JavaFX-based Graphical User Interface for the **NetPackSys** Network Analyzer.
 
 ## Requirements
 
--   **Java 21+**
+-   **Java 25**
 -   **Maven**
 -   **Npcap** (for Windows) or **libpcap** (for Linux/macOS) installed for live capture.
 -   **Administrator Privileges** are required for live network capture.

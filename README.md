@@ -3,7 +3,7 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
 [![CI](https://github.com/shalin-rahman/NetPackSys/actions/workflows/ci.yml/badge.svg)](https://github.com/shalin-rahman/NetPackSys/actions/workflows/ci.yml)
-![Java 21](https://img.shields.io/badge/Java-21-blue)
+![Java 25](https://img.shields.io/badge/Java-25-blue)
 ![JavaFX viewer](https://img.shields.io/badge/UI-JavaFX-informational)
 
 **A Java packet analyzer that parses traffic layer by layer, shows where each layer spends its time, and answers plain-English questions about a capture with answers checked against the captured evidence.**
@@ -15,7 +15,7 @@ network access or admin rights. Each packet goes through a chain of parsers (fra
 Every layer gets a processing, transmission, propagation and queuing delay. Results go to a readable log and a SQLite evidence store.
 A JavaFX viewer shows the packets, statistics and alerts, and an Ask panel turns questions into validated, read-only queries.
 
-It is pre-release research code. The first tagged release is the [v1.0.0 pre-release](https://github.com/shalin-rahman/NetPackSys/releases/tag/v1.0.0); there is no package on Maven or GitHub Packages.
+It is pre-release research code. [Releases](https://github.com/shalin-rahman/NetPackSys/releases) are marked pre-release; there is no package on Maven or GitHub Packages.
 
 ## Why
 
@@ -25,9 +25,13 @@ It is pre-release research code. The first tagged release is the [v1.0.0 pre-rel
 - **Explanations are checked.** The grounded-answer pipeline verifies each claim against the evidence before showing it.
 - **Add a protocol with one class.** Application parsers and capture sources sit behind small interfaces ([design notes](docs/ARCHITECTURE.md)).
 
+## Download for Windows
+
+Get `NetPackSys-<version>-windows-x64.zip` from [Releases](https://github.com/shalin-rahman/NetPackSys/releases) (v1.1.0 or later), extract it and run `NetPackSys.exe`. Java is included. For live capture, run `install-npcap.cmd` once. The programs are not code-signed, so Windows may warn the first time.
+
 ## Quick start (from a checkout)
 
-You need JDK 21 or newer and Maven 3.9. There is no package to install yet.
+You need JDK 25 (the latest LTS release) and Maven 3.9.
 
 ```bash
 git clone https://github.com/shalin-rahman/NetPackSys.git
@@ -87,7 +91,7 @@ OpenAI-compatible endpoint, Anthropic and Gemini, with failover across several k
 | Network monitor and ISP evidence report | viewer, Tools menu | Done |
 | Project report | [T18](specs/T18-project-report.md) | Written, under review |
 | CI (core tests on Linux and Windows, viewer tests on Windows) | `.github/workflows/ci.yml` | Passing on GitHub |
-| GitHub Release | [v1.0.0](https://github.com/shalin-rahman/NetPackSys/releases/tag/v1.0.0) | Pre-release |
+| GitHub Release with a Windows package | [Releases](https://github.com/shalin-rahman/NetPackSys/releases), `.github/workflows/release.yml` | Pre-release |
 | Published Maven package | – | Planned |
 
 Test suites at the time of writing: 466 core tests and 220 viewer tests, all passing.
