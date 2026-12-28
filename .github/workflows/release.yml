@@ -32,5 +32,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $zip = (Get-Item dist/*.zip).FullName
-          $notes = 'Windows 64-bit. Extract the zip and run NetPackSys.exe; Java is included. To capture real traffic, run install-npcap.cmd first. See README.txt inside the zip.'
+          $notes = 'Windows 64-bit. Extract the zip and run NetPackSys.exe; Java is included. To capture real traffic, run install-npcap.cmd first. See README.txt inside the zip. Code signing policy: https://github.com/shalin-rahman/NetPackSys#code-signing-policy'
           gh release create $env:GITHUB_REF_NAME $zip --prerelease --verify-tag --title "NetPackSys $env:GITHUB_REF_NAME" --notes $notes

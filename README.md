@@ -27,7 +27,7 @@ It is pre-release research code. [Releases](https://github.com/shalin-rahman/Net
 
 ## Download for Windows
 
-Get `NetPackSys-<version>-windows-x64.zip` from [Releases](https://github.com/shalin-rahman/NetPackSys/releases) (v1.1.0 or later), extract it and run `NetPackSys.exe`. Java is included. For live capture, run `install-npcap.cmd` once. The programs are not code-signed, so Windows may warn the first time.
+Get `NetPackSys-<version>-windows-x64.zip` from [Releases](https://github.com/shalin-rahman/NetPackSys/releases) (v1.1.0 or later), extract it and run `NetPackSys.exe`. Java is included. For live capture, run `install-npcap.cmd` once. The programs are not code-signed, so Windows may warn the first time; see the [Code signing policy](#code-signing-policy).
 
 ## Quick start (from a checkout)
 

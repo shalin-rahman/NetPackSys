@@ -14,11 +14,11 @@
 <meta property="og:title" content="NetPackSys: Java packet analyzer with per-layer delay and grounded LLM queries">
 <meta property="og:description" content="Parse packets layer by layer, see where each layer spends its time, and ask questions whose answers are checked against the captured evidence.">
 <meta property="og:url" content="https://shalin-rahman.github.io/NetPackSys/">
-<meta property="og:image" content="https://raw.githubusercontent.com/shalin-rahman/NetPackSys/master/assets/social-preview.png">
+<meta property="og:image" content="https://raw.githubusercontent.com/shalin-rahman/NetPackSys/HEAD/assets/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="NetPackSys: Java packet analyzer with per-layer delay and grounded LLM queries">
 <meta name="twitter:description" content="Parse packets layer by layer, see where each layer spends its time, and ask questions whose answers are checked against the captured evidence.">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/shalin-rahman/NetPackSys/master/assets/social-preview.png">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/shalin-rahman/NetPackSys/HEAD/assets/social-preview.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -71,16 +71,31 @@ java -jar target/NetPackSys-1.0-SNAPSHOT-jar-with-dependencies.jar</pre>
     <tr><td>JavaFX viewer (table, packet detail, statistics, alerts, demo scenarios)</td><td>Done</td></tr>
     <tr><td>Network Monitor and ISP evidence report (no LLM needed)</td><td>Done; manual screen checks open</td></tr>
     <tr><td>Natural-language questions with claim-by-claim verification</td><td>Done; final evaluation numbers still pending</td></tr>
-    <tr><td>Published package or release</td><td>Planned</td></tr>
+    <tr><td>Published package or release</td><td>Pre-release on GitHub; Windows package from v1.1.0</td></tr>
   </table>
+
+  <h2 id="code-signing-policy">Code signing policy</h2>
+  <p>Current packages are not signed. The policy below applies once SignPath Foundation accepts the project.</p>
+  <p>Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a></p>
+  <ul>
+    <li>Committer, reviewer and approver: <a href="https://github.com/shalin-rahman">shalin-rahman</a></li>
+    <li>Privacy: NetPackSys sends data to other systems only through features you start:
+      <ul>
+        <li><strong>Ask panel and LLM queries</strong>, once you configure an API key: your question and data from the capture, which can include IP addresses, go to the LLM provider you chose.</li>
+        <li><strong>Traffic generator</strong> (optional during a live capture): sends DNS queries and small connections to test hosts such as <code>example.com</code> and <code>1.1.1.1</code>.</li>
+        <li><strong>Network Monitor</strong> (after you press Start or run its speed test): contacts public DNS servers and Cloudflare to measure your connection.</li>
+      </ul>
+    </li>
+  </ul>
 
   <h2>Links</h2>
   <ul>
     <li><a href="https://github.com/shalin-rahman/NetPackSys">Source on GitHub</a></li>
-    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/master/RUNBOOK.md">Runbook: build, test and run on a new machine</a></li>
-    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/master/docs/ARCHITECTURE.md">Architecture and design</a></li>
-    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/master/docs/USER_MANUAL.md">User manual</a></li>
-    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/master/docs/DOCUMENT_PREPARATION_GUIDE.md">Document preparation guide (report, manual, diagrams)</a></li>
+    <li><a href="https://github.com/shalin-rahman/NetPackSys/releases">Downloads</a></li>
+    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/HEAD/RUNBOOK.md">Runbook: build, test and run on a new machine</a></li>
+    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/HEAD/docs/ARCHITECTURE.md">Architecture and design</a></li>
+    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/HEAD/docs/USER_MANUAL.md">User manual</a></li>
+    <li><a href="https://github.com/shalin-rahman/NetPackSys/blob/HEAD/docs/DOCUMENT_PREPARATION_GUIDE.md">Document preparation guide (report, manual, diagrams)</a></li>
   </ul>
   <footer>NetPackSys is pre-release and released under the MIT license.</footer>
 </main>
