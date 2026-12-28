@@ -127,6 +127,18 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 If NetPackSys is useful to you, a star helps other people find it. To cite it, use the "Cite this repository" button
 ([CITATION.cff](CITATION.cff)).
 
+## Code signing policy
+
+Current packages are not signed. The policy below applies once SignPath Foundation accepts the project.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+- Committer, reviewer and approver: [shalin-rahman](https://github.com/shalin-rahman)
+- Privacy: NetPackSys sends data to other systems only through features you start:
+  - **Ask panel and LLM queries**, once you configure an API key: your question and data from the capture, which can include IP addresses, go to the LLM provider you chose.
+  - **Traffic generator** (optional during a live capture): sends DNS queries and small connections to test hosts such as `example.com` and `1.1.1.1`.
+  - **Network Monitor** (after you press Start or run its speed test): contacts public DNS servers and Cloudflare to measure your connection.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
